@@ -166,4 +166,11 @@ globalThis.fetch = async u => {
 };
 const found = (await net.ioda()).map(d => d.name).sort();
 assert.deepEqual(found, ["Táchira, Venezuela", "Venezuela"]);
+// A feed that never says how much it's sending is still cut off, and ordinary replies split mid-character still read correctly.
+{ const real = globalThis.fetch, chunk = new Uint8Array(1e6).fill(32); let sent = 0;
+  globalThis.fetch = async () => new Response(new ReadableStream({ pull(c) { sent++; c.enqueue(chunk); } }));
+  await assert.rejects(src.getJSON("https://example.org/endless"), /far too much/); assert.ok(sent < 30, "stopped early");
+  const b = new TextEncoder().encode('{"a":"Bogotá"}'); globalThis.fetch = async () => new Response(new ReadableStream({ start(c) { c.enqueue(b.slice(0, 12)); c.enqueue(b.slice(12)); c.close(); } }));
+  assert.equal((await src.getJSON("https://example.org/split")).a, "Bogotá"); globalThis.fetch = real; }
+
 console.log("All checks passed");

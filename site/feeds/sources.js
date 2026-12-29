@@ -4,13 +4,17 @@ import { readPage } from "../core/html.js";
 import { store } from "../core/state.js";
 import { findPlace, ccAt, km, countryByName, regionPoint, ctry, mentions, norm } from "../core/geo.js";
 
+/** Reads a reply while counting it, because a feed doesn't have to say how much it's sending. */
+async function readCapped(r, c, max = 20e6) {
+  const from = r.body.getReader(), text = new TextDecoder(); let size = 0, out = "";
+  for (;;) { const { done, value } = await from.read(); if (done) return out + text.decode(); if ((size += value.length) > max) { c.abort(); throw new Error("sent far too much data"); } out += text.decode(value, { stream: true }); }
+}
 export async function getJSON(url, ms = 25000) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
   try {
     const r = await fetch(url, { signal: c.signal, credentials: "omit", referrerPolicy: "no-referrer" });
     if (!r.ok) throw new Error("answered with error " + r.status);
-    if (+r.headers.get("content-length") > 20e6) throw new Error("sent far too much data");
-    return await r.json();
+    return JSON.parse(await readCapped(r, c));
   } catch (e) { throw new Error(e.name === "AbortError" ? "took too long to answer" : e.name === "TypeError" ? "couldn't be reached" : e.message); }
   finally { clearTimeout(t); }
 }
