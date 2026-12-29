@@ -22,6 +22,7 @@ function find(q) {
   add("Countries", lands.map(c => { const r = rated(c.cc); return { t: c.name, s: r ? `Risk ${r.score}` : "", d: { open: "country:" + c.cc } }; }));
   if (!areas && k.length > 2) loadRegional().then(() => { if (!$("#hits").hidden) draw(); }, () => {});   // so regions show up in later searches too
   add("Regions", (areas || []).filter(a => k.length > 2 && (norm(a.name).startsWith(k) || a.also.some(n => n.startsWith(k)))).sort((a, b) => norm(b.name).startsWith(k) - norm(a.name).startsWith(k)).slice(0, 5).map(a => { const r = D.regional.find(x => x.id === a.id); return { t: `${a.name}, ${ctry.get(a.cc)?.name || ""}`, s: r?.score ? `Risk ${r.score}` : "", d: { open: "region:" + a.id } }; }));
+  add("Breaking", D.stories.filter(s => has(s.title)).slice(0, 3).map(s => ({ t: s.title, s: `${s.outlets.length} newsroom${s.outlets.length === 1 ? "" : "s"}`, d: { open: "story:" + s.id } })));
   add("Events", D.events.filter(e => has(e.title + " " + e.place)).sort((a, b) => b.sev - a.sev || b.time - a.time).slice(0, 5).map(e => ({ t: e.title, s: when(e), d: { open: "event:" + e.id } })));
   add("Quiet spots", D.quiet.filter(x => has(x.name)).slice(0, 3).map(x => ({ t: x.name, s: "gone quiet", d: { open: "quiet:" + x.id } })));
   add("Sites and waterways", [...D.plants.filter(p => has(p.name)).slice(0, 3).map(p => ({ t: p.name + " nuclear plant", s: ctry.get(p.cc)?.name, d: { open: "plant:" + p.id } })), ...D.chokes.filter(c => has(c.name)).map(c => ({ t: c.name, s: "waterway", d: { open: "choke:" + c.name } }))]);

@@ -10,6 +10,8 @@ import { loadRegional, blueprint } from "./feeds/local.js";
 import * as an from "./intel/analysis.js";
 import * as rel from "./intel/relations.js";
 import { pressure, SIGNS } from "./intel/home.js";
+import { lasting } from "./intel/blueprint.js";
+import { stories, breaking } from "./intel/stories.js";
 import { rateRegions } from "./intel/regional.js";
 import { sitrep } from "./intel/report.js";
 import * as gl from "./ui/map.js";
@@ -31,10 +33,10 @@ const later = () => { if (!due) due = setTimeout(() => { due = 0; think(); paint
 function think() {
   D.events = src.mergeEvents([D.feeds.usgs, D.feeds.gdacs, D.feeds.eonet, D.feeds.nws, D.feeds.who, src.groupReports([...D.reports.news, ...D.reports.wiki])].map(x => x || []));
   const told = new Set(), outages = [...D.reports.news, ...D.reports.wiki].filter(r => r.kind === "outage" && r.place && !told.has(r.text) && told.add(r.text)).map(r => ({ ...r.place, cat: "outage", sev: 2, title: r.text, place: r.place.name, time: r.time, dayOnly: r.dayOnly, url: r.url, outlet: r.outlet }));
-  D.quiet = net.quietSpots(D, D.events, outages); judge();
+  D.quiet = net.quietSpots(D, D.events, outages); D.stories = stories(D.reports.news, { events: D.events, shared: D.shared }); judge();
 }
 function judge() {
-  const t = now(); D.ratings = an.rate(D, t); D.regional = rateRegions(D, t); D.links = rel.links([...D.reports.wiki, ...D.reports.news], t); D.activity = rel.activity(D.links, D.markets); D.home = pressure([...D.reports.wiki, ...D.reports.news], D.quiet, t);
+  const t = now(); D.ratings = an.rate(D, t); D.regional = rateRegions(D, t); D.links = rel.links([...D.reports.wiki, ...D.reports.news], t); D.activity = rel.activity(D.links, D.markets); D.home = pressure([...D.reports.wiki, ...D.reports.news], D.quiet, t, 14, false, lasting(D.blueprint));
   D.near = an.plantsAtRisk(D.plants, D.events, D.quiet, t); D.chokes = an.chokepoints(D.events, D.markets, t); D.brief = an.brief(D, t);
 }
 
@@ -131,7 +133,7 @@ $("#alerts").onclick = async () => {
     if (!("Notification" in window)) return dialog("Alerts aren't available here", html`<p>This browser can't show notifications from web pages. On an iPhone, use Share, then Add to Home Screen, and open it from there.</p>`);
     if (await Notification.requestPermission() !== "granted") return dialog("Notifications are blocked", html`<p>Allow notifications for this site in your browser settings, then try again.</p>`);
   }
-  S.alerts = !S.alerts; change(); if (S.alerts) dialog("Alerts are on", html`<p>You'll hear about severe events, earthquakes of magnitude 6.5 or more, and places where two separate signs of an outage appear together.</p><p>For countries on your watchlist, you'll also hear when the rating jumps 10 points, its government shows a new warning sign at home, the UK travel warning changes, or somewhere goes quiet online.</p><p>Keep this page open. Alerts stop when it's closed.</p>`); else toast("Alerts are off");
+  S.alerts = !S.alerts; change(); if (S.alerts) dialog("Alerts are on", html`<p>You'll hear about breaking stories once four newsrooms have them, severe events, earthquakes of magnitude 6.5 or more, and places where two separate signs of an outage appear together.</p><p>For countries on your watchlist, you'll also hear when the rating jumps 10 points, its government shows a new warning sign at home, the UK travel warning changes, or somewhere goes quiet online.</p><p>Keep this page open. Alerts stop when it's closed.</p>`); else toast("Alerts are off");
 };
 // Phone: drag the sheet by its handle.
 { let from = null; for (const h of ["#workhead", "#insp"]) $(h).addEventListener("pointerdown", e => { if (!phone() || !e.target.closest(".workhead,.ihead") || e.target.closest("button")) return; from = { y: e.clientY, h: $(details.ref ? "#insp" : "#work").offsetHeight, id: e.pointerId, moved: 0 }; });
@@ -140,7 +142,7 @@ $("#alerts").onclick = async () => {
 
 /* ---------- Links to a particular view ---------- */
 let pending = null;
-const readHash = () => { let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* broken link */ } if (h.startsWith("s:") && Object.hasOwn(SECTIONS, h.slice(2))) { S.section = h.slice(2); S.panel = true; } else if (/^(country|region|plan|event|quiet|node|plant|choke|link|g):.{1,300}$/.test(h)) pending = { r: h, until: Date.now() + 60000 }; };
+const readHash = () => { let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* broken link */ } if (h.startsWith("s:") && Object.hasOwn(SECTIONS, h.slice(2))) { S.section = h.slice(2); S.panel = true; } else if (/^(country|region|plan|story|event|quiet|node|plant|choke|link|g):.{1,300}$/.test(h)) pending = { r: h, until: Date.now() + 60000 }; };
 const tryPending = () => { if (!pending) return; if (details.openRef(pending.r) || Date.now() > pending.until) pending = null; };
 on("route", () => { if (!pending) history.replaceState(null, "", details.ref ? "#" + encodeURIComponent(details.ref) : location.pathname + location.search); });
 addEventListener("hashchange", () => { readHash(); tryPending(); change(); });
@@ -151,6 +153,7 @@ function alerts() {
   if (T.at) return; const news = [], add = (id, t, body, o, color, r) => { if (known.has(id)) return; known.add(id); if (primed) news.push({ id, t, body, o, color, r }); };
   for (const e of D.events) if ((e.sev === 3 || e.mag >= 6.5) && !e.ongoing && !e.dayOnly && Date.now() - e.time < 36e5) add(e.id, e.title, e.place, e, SEV[e.sev].color, "event:" + e.id); else known.add(e.id);
   for (const q of D.quiet) if (!q.known && (q.kinds > 1 || S.watch.includes(q.cc))) add(q.id, q.name + " has gone quiet", q.signals.map(s => s.says).join(". "), q, "#b79bff", "quiet:" + q.id);
+  for (const s of breaking(D.stories)) { const told = s.items.some(i => known.has(i.url)); s.items.forEach(i => known.add(i.url)); if (!told) add("story:" + s.id, "Breaking: " + s.title, `${s.outlets.length} newsrooms: ${s.outlets.slice(0, 5).join(", ")}`, s.place, "#6fb1e4", "story:" + s.id); }
   for (const cc of S.watch) {
     const r = D.ratings.find(x => x.cc === cc), c = geo.ctry.get(cc), a = D.advice[cc], old = was.get(cc); if (!c) continue;
     if (r && (old === undefined || r.score < old)) was.set(cc, r.score); else if (r && r.score >= old + 10) { was.set(cc, r.score); add(`rate:${cc}:${r.score}`, `${c.name}'s risk rating is up ${r.score - old} points`, `Now ${r.score} of 100. ${r.parts[0].why[0]}`, c, r.level.color, "country:" + cc); }
@@ -170,7 +173,7 @@ function start() {
   HEALTH.news = { name: "Live headlines (Bluesky)", state: "wait" };
   const news = () => src.headlines((items, fresh) => {
     const seen = new Set(D.reports.news.map(n => n.url)); for (const i of items) if (!seen.has(i.url)) { seen.add(i.url); i.isNew = fresh; D.reports.news.push(i); }
-    if (D.reports.news.length > 900) D.reports.news = D.reports.news.sort((a, b) => b.time - a.time).slice(0, 700); later();
+    if (D.reports.news.length > 1600) D.reports.news = D.reports.news.sort((a, b) => b.time - a.time).slice(0, 1300); later();
   }, up => { Object.assign(HEALTH.news, { state: up ? "good" : "bad", at: up ? Date.now() : HEALTH.news.at, why: up ? "" : "connection dropped, reconnecting" }); emit("health"); }).catch(e => { Object.assign(HEALTH.news, { state: "bad", why: e.message }); emit("health"); setTimeout(news, 60000); }); news();
   feed("wars", "Deadliest conflicts (Wikipedia)", 43200, async () => { await new Promise(f => setTimeout(f, 2500)); D.wars = await src.wars(); });
   feed("ioda", "Internet outage detection (IODA)", 300, async () => { D.drops = await net.ioda(); });
@@ -184,6 +187,9 @@ function start() {
     await Promise.all(Array.from({ length: 4 }, async () => { for (let a; (a = todo.shift());) { try { Object.assign(a, await src.adviceFor(a.slug)); } catch { continue; } if (todo.length % 12 === 0) later(); } }));
     store.set("advice", Object.fromEntries(Object.values(list).filter(a => a.level !== undefined).map(a => [a.cc, { changed: a.changed, level: a.level, words: a.words }])));
   }, false);
+  feed("shared", "News shared on Mastodon", 600, async () => { D.shared = await src.shared(); }, false);
+  feed("trends", "Trending topics (Bluesky)", 600, async () => { D.trends = await src.trends(); }, false);
+  feed("official", "Cloud providers' own status pages", 300, async () => { D.official = await net.official(); if (Object.values(D.official).every(o => !o.readable)) throw new Error("no status page answered"); }, false);
   feed("rising", "Wikipedia reading spikes", 21600, async () => { D.rising = await src.rising(); }, false);
   feed("pizza", "Pentagon pizza chatter (Bluesky)", 1800, async () => { D.pizza = await src.pizza(); }, false);
   feed("chatter", "Posting rates (Bluesky)", 300, async () => {

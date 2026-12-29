@@ -1,6 +1,6 @@
 // Is the internet still up, and where isn't it?
 import { CLOUDS, KNOWN_DOWN, SERVICES, CHECK_FROM } from "../config.js";
-import { getJSON } from "./sources.js";
+import { getJSON, getText } from "./sources.js";
 import { airports, findPlace, ctry, regionPoint, regionCountry, km, ccAt } from "../core/geo.js";
 
 import { store } from "../core/state.js";
@@ -8,13 +8,15 @@ import { store } from "../core/state.js";
 /* ---------- Cloudflare's own status for each of its locations ---------- */
 const CF = { operational: ["ok", "Working normally"], degraded_performance: ["slow", "Running slowly"], partial_outage: ["down", "Offline, traffic sent elsewhere"], major_outage: ["down", "Offline"], under_maintenance: ["work", "Planned maintenance"] };
 export async function cloudflare() {
-  const d = await getJSON("https://www.cloudflarestatus.com/api/v2/components.json");
+  const d = await getJSON("https://www.cloudflarestatus.com/api/v2/summary.json"), notes = new Map();
+  // Notices name a site by its airport code, as in "YYZ (Toronto) on 2026-12-29".
+  for (const n of [...d.incidents || [], ...(d.scheduled_maintenances || []).filter(m => m.status === "in_progress" || m.status === "verifying")]) for (const [, code] of n.name.matchAll(/\b([A-Z]{3})\b(?= \()/g)) notes.set(code, { text: n.name, planned: n.impact === "maintenance", until: Date.parse(n.scheduled_until) || null, url: n.shortlink });
   return d.components.flatMap(c => {
     const m = c.name.match(/^(.*?)\s*-?\s*\(([A-Z]{3})\)\s*$/); if (!m) return [];
     let at = airports[m[2]] && { lon: airports[m[2]][0], lat: airports[m[2]][1] }; const p = findPlace(m[1]);
     if (p && !p.rough && (!at || km(at, p) > 400)) at = p; at ||= p; if (!at) return [];
-    const [state, words] = CF[c.status] || CF.operational;
-    return [{ id: "cf:" + m[2], net: "Cloudflare", name: m[1], code: m[2], lon: at.lon, lat: at.lat, state, words, since: Date.parse(c.updated_at) }];
+    let [state, words] = CF[c.status] || CF.operational; const posted = notes.get(m[2]); if (posted?.planned) { state = "work"; words = "Planned maintenance"; }
+    return [{ cc: ccAt(at.lon, at.lat) || p?.cc, posted, id: "cf:" + m[2], net: "Cloudflare", name: m[1], code: m[2], lon: at.lon, lat: at.lat, state, words, since: Date.parse(c.updated_at) }];
   });
 }
 
@@ -43,6 +45,33 @@ export async function clouds(onEach) {
   if (offline) out.forEach(r => { if (r.state === "down") { r.state = "unknown"; r.words = "Couldn't check"; delete memory[r.id].down; } });
   store.set("regions", memory);
   return { rows: out, offline };
+}
+
+/* ---------- What the providers say about themselves ---------- */
+/** Open problems on AWS's status feed, by region. Each notice is tagged with its service and region, newest first. */
+export function parseAws(xml) {
+  const threads = new Map();
+  for (const [, item] of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const get = t => (item.match(new RegExp(`<${t}[^>]*>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${t}>`)) || [])[1]?.trim() || "", tag = /#(.+)_(\d{9,11})$/.exec(get("guid")); if (!tag) continue;
+    (threads.get(tag[1]) || threads.set(tag[1], []).get(tag[1])).push({ title: get("title"), t: +tag[2] * 1000 });
+  }
+  const out = {};
+  for (const [tag, l] of threads) {
+    l.sort((a, b) => b.t - a.t); if (/operating normally|\[resolved\]/i.test(l[0].title)) continue;
+    const code = /(?:^|-)((?:us|eu|ap|sa|ca|me|af|il|mx|cn)-(?:gov-)?[a-z]+-\d)$/.exec(tag)?.[1] || "global", fixed = l.findIndex(x => /operating normally/i.test(x.title)), open = fixed < 0 ? l : l.slice(0, fixed), major = /^service disruption/i.test(l[0].title);
+    if (out[code]?.major && !major) continue; out[code] = { text: l[0].title.replace(/^[^:]{5,40}:\s*/, "").slice(0, 200), major, since: open.at(-1).t, last: l[0].t, url: "https://health.aws.amazon.com/health/status" };
+  }
+  return out;
+}
+export function parseOracle(d) {
+  const out = {}; for (const r of d.regionHealthReports || []) { const bad = r.serviceHealthReports.filter(s => s.serviceStatus !== "NormalPerformance"); if (bad.length) out[r.regionCanonicalName] = { text: `${bad.length} service${bad.length === 1 ? "" : "s"} affected, including ${bad[0].serviceName}`.slice(0, 200), major: bad.length > 4 || bad.some(s => /outage|unavailable/i.test(s.serviceStatus)), since: null, url: "https://ocistatus.oraclecloud.com" }; } return out;
+}
+/** Each provider's own account of its regions. Azure and Alibaba don't let web pages read theirs. */
+export async function official() {
+  const say = async (url, run) => { try { return { readable: true, url, regions: await run() }; } catch { return { readable: false, failed: true, url, regions: {} }; } }, shut = url => ({ readable: false, url, regions: {} });
+  const [aws, oracle] = await Promise.all([say("https://health.aws.amazon.com/health/status", async () => { const x = await getText("https://status.aws.amazon.com/rss/all.rss"); if (!x.includes("<channel>")) throw new Error("page layout changed"); return parseAws(x); }),
+    say("https://ocistatus.oraclecloud.com", async () => (await getJSON("https://ocistatus.oraclecloud.com/api/v2/status.json")).status.indicator === "none" ? {} : parseOracle(await getJSON("https://ocistatus.oraclecloud.com/api/v2/components.json")))]);
+  return { aws, oracle, azure: shut("https://azure.status.microsoft"), alibaba: shut("https://status.alibabacloud.com") };
 }
 
 /* ---------- Internet outage detection by Georgia Tech (IODA) ---------- */
@@ -99,7 +128,7 @@ export async function gcp() {
 /** Overall internet threat level from the SANS Internet Storm Center: green, yellow, orange or red. */
 export const infocon = async () => { const s = (await getJSON("https://isc.sans.edu/api/infocon?json")).status; return ["green", "yellow", "orange", "red"].includes(s) ? s : null; };
 export async function services() {
-  const rows = await Promise.all(Object.entries(SERVICES).map(async ([name, u]) => { try { const s = (await getJSON(u + "/api/v2/status.json", 12000)).status; return { name, url: u, level: s.indicator, words: s.description }; } catch { return { name, url: u, level: "unknown", words: "Status page not answering" }; } }));
+  const rows = await Promise.all(Object.entries(SERVICES).map(async ([name, u]) => { try { const d = await getJSON(u + "/api/v2/summary.json", 12000); return { name, url: u, level: d.status.indicator, words: d.status.description, open: (d.incidents || []).filter(i => i.impact !== "none").map(i => ({ text: String(i.name).slice(0, 160), url: i.shortlink || u, since: Date.parse(i.started_at || i.created_at) })).slice(0, 3), planned: (d.scheduled_maintenances || []).filter(m => m.status === "in_progress").length }; } catch { return { name, url: u, level: "unknown", words: "Status page not answering" }; } }));
   try { const g = await gcp(); rows.push({ name: "Google Cloud", url: "https://status.cloud.google.com/", level: g.length ? "major" : "none", words: g.length ? `${g.length} open incident${g.length > 1 ? "s" : ""}` : "No open incidents" }); } catch { rows.push({ name: "Google Cloud", url: "https://status.cloud.google.com/", level: "unknown", words: "Status page not answering" }); }
   if (rows.every(r => r.level === "unknown")) throw new Error("no status page answered");
   return rows;
@@ -112,7 +141,7 @@ const WIDE = new Set(["US", "RU", "CA", "CN", "BR", "AU", "IN"]);
 export function quietSpots({ drops = [], pops = [], regions = [] }, events, outages = [], now = Date.now()) {
   const sig = [
     ...drops.map(d => ({ ...d, kind: "internet", weight: d.weak ? .5 : d.drop > .5 ? 2 : 1 })),
-    ...pops.filter(p => p.state === "down" && now - p.since < 432e5).map(p => ({ id: p.id, name: p.name, lon: p.lon, lat: p.lat, since: p.since, says: `Cloudflare's ${p.code} location went offline`, kind: "cdn", weight: .6, url: "https://www.cloudflarestatus.com" })),
+    ...pops.filter(p => p.state === "down" && now - p.since < 432e5).map(p => ({ id: p.id, cc: p.cc, name: p.name, lon: p.lon, lat: p.lat, since: p.since, says: `Cloudflare's ${p.code} location went offline`, kind: "cdn", weight: .6, url: "https://www.cloudflarestatus.com" })),
     ...regions.filter(r => r.state === "down").map(r => ({ id: r.id, name: r.name, lon: r.lon, lat: r.lat, since: r.since, known: r.known, says: `${r.net}'s ${r.name} region isn't answering you`, kind: "cloud", weight: 1 })),
   ];
   const spots = [];

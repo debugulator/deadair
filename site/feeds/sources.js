@@ -9,12 +9,13 @@ async function readCapped(r, c, max = 20e6) {
   const from = r.body.getReader(), text = new TextDecoder(); let size = 0, out = "";
   for (;;) { const { done, value } = await from.read(); if (done) return out + text.decode(); if ((size += value.length) > max) { c.abort(); throw new Error("sent far too much data"); } out += text.decode(value, { stream: true }); }
 }
-export async function getJSON(url, ms = 25000) {
+export const getJSON = async (url, ms) => JSON.parse(await getText(url, ms));
+export async function getText(url, ms = 25000) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
   try {
     const r = await fetch(url, { signal: c.signal, credentials: "omit", referrerPolicy: "no-referrer" });
     if (!r.ok) throw new Error("answered with error " + r.status);
-    return JSON.parse(await readCapped(r, c));
+    return await readCapped(r, c);
   } catch (e) { throw new Error(e.name === "AbortError" ? "took too long to answer" : e.name === "TypeError" ? "couldn't be reached" : e.message, { cause: e }); }
   finally { clearTimeout(t); }
 }
@@ -154,7 +155,7 @@ const RE = {
   outage: /\b(internet (outage|blackout|shutdown|disruption)|network (outage|disruption)|connectivity|power (outage|cut)s?|blackout|undersea cable|submarine cable|cable cut|cyberattack|cyber attack)\b/i,
   disaster: /\b(earthquakes?|quake|tsunami|floods?|flooding|wildfires?|bushfires?|hurricane|typhoon|cyclone|landslides?|mudslide|avalanche|eruption|erupts|volcano|tornado(es)?|blizzard|heat ?wave|drought|famine|storm)\b/i,
   conflict: /\b(air ?strikes?|air raid|missiles?|rocket (fire|attack)s?|drone (attack|strike)s?|drones|shelling|shelled|bomb(s|ed|ing|ings)?|bombardment|invasion|invades?|troops|offensive|cease-?fire|militants?|insurgents?|rebels|gunmen|warplanes?|war crimes?|martial law|coup|military (strike|attack|operation|action|base)s?|frontline|front line|(attack|strike|strikes|attacks) (on|against|in|near)|terror(ist)? attack|hostages?|blockade)\b/i,
-  incident: /\b(explosions?|blast|derail(s|ed|ment)?|(plane|helicopter|jet|train|bus|ferry) (crash|crashes|sinks|collision)|crash(es|ed)? .*(kill|dead)|mass shooting|(building|bridge|roof|dam|mine|tower) collapses?|stampede|crowd crush|evacuat(e|ed|es|ion|ions)|chemical (leak|spill)|capsiz(es|ed)|state of emergency|death toll)\b/i,
+  incident: /\b(explosions?|blast|derail(s|ed|ment)?|(plane|helicopter|jet|train|bus|ferry) (crash|crashes|sinks|collision)|(crash(es|ed)?|collision|collapse[sd]?) .*(kill(s|ed|ing)?|dead|dies|died)|(kill(s|ed)?|dead|died) .*(crash|collision|collapse)|mass shooting|(building|bridge|roof|dam|mine|tower) collapses?|stampede|crowd crush|evacuat(e|ed|es|ion|ions)|chemical (leak|spill)|capsiz(es|ed)|state of emergency|death toll)\b/i,
 };
 const NOT = /\b(box office|album|season|playoffs?|quarterback|premier league|nba|nfl|recipe|review|opinion|podcast|quiz|stocks?|shares|heart attack|hunger strike|union|walkout|workers strike|ai chatbot|movie|film)\b/i;
 const HIT = /\b(strikes?|struck|attacks?|bombs?|shells|raids?|invades?)\s+(?!Out\b|Gold\b|Deal\b)\p{Lu}|\bfighting (in|near|around)\b|\b(civilians?|soldiers?|police officers?) (are |were )?(killed|wounded)\b/u;
@@ -213,7 +214,8 @@ function headline(rec, outlet, url, time) {
 /** Loads recent headlines, then keeps a live connection open. */
 export async function headlines(onItems, onState) {
   const handles = Object.keys(OUTLETS), names = {};
-  const prof = await getJSON(BSKY + "app.bsky.actor.getProfiles?" + handles.map(h => "actors=" + h).join("&"));
+  const lots = []; for (let i = 0; i < handles.length; i += 25) lots.push(handles.slice(i, i + 25));   // the most it allows at once
+  const prof = { profiles: (await Promise.all(lots.map(l => getJSON(BSKY + "app.bsky.actor.getProfiles?" + l.map(h => "actors=" + h).join("&"))))).flatMap(p => p.profiles) };
   prof.profiles.forEach(p => names[p.did] = OUTLETS[p.handle] || p.displayName);
   const past = await Promise.allSettled(prof.profiles.map(async p => (await getJSON(`${BSKY}app.bsky.feed.getAuthorFeed?actor=${p.did}&limit=40&filter=posts_no_replies`)).feed
     .filter(f => !f.reason).map(f => headline(f.post.record, names[p.did], link(p.did, f.post.uri.split("/").pop()), Math.min(Date.now(), utc(f.post.indexedAt))))));
@@ -231,6 +233,20 @@ export async function headlines(onItems, onState) {
   };
   open();
 }
+/* ---------- What people are passing around ---------- */
+/** News links shared most on Mastodon, with how many accounts shared each since yesterday. */
+export function parseShared(list, now = Date.now()) {
+  return (Array.isArray(list) ? list : []).filter(x => typeof x?.title === "string" && /^https:\/\//.test(x.url) && (!x.language || x.language.startsWith("en")) && !(now - Date.parse(x.published_at) > 4 * 864e5))
+    .map(x => ({ title: cut(x.title.replace(/\s+/g, " ").trim(), 200), url: x.url, outlet: String(x.provider_name || new URL(x.url).hostname.replace(/^www\./, "")).slice(0, 60), accounts: (x.history || []).slice(0, 2).reduce((n, h) => n + (+h.accounts || 0), 0) })).filter(x => x.title).sort((a, b) => b.accounts - a.accounts);
+}
+export const shared = async () => parseShared(await getJSON("https://mastodon.social/api/v1/trends/links?limit=20"));
+/** Topics taking off on Bluesky, leaving out entertainment, sport and memes. */
+export function parseTrends(list) {
+  return (Array.isArray(list) ? list : []).filter(t => typeof t?.displayName === "string" && /^\/profile\/[\w:.-]+\/feed\/[\w-]+$/.test(t.link) && !/^(entertainment|culture|sports|video-games|music)$/.test(t.category))
+    .map(t => ({ name: cut(t.displayName, 100), about: cut(String(t.description || ""), 200), posts: +t.postCount || 0, since: utc(t.startedAt), hot: t.status === "hot", url: "https://bsky.app" + t.link }));
+}
+export const trends = async () => parseTrends((await getJSON(BSKY + "app.bsky.unspecced.getTrends?limit=25")).trends);
+
 export async function searchPosts(q, limit = 12) {
   const d = await getJSON(`https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${encodeURIComponent(q)}&sort=latest&limit=${limit}`);
   return d.posts.map(p => ({ text: cut((p.record.text || "").replace(/\s+/g, " "), 260), who: p.author.displayName || p.author.handle, time: utc(p.indexedAt), url: link(p.author.did, p.uri.split("/").pop()) }));

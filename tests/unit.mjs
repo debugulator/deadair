@@ -138,7 +138,7 @@ await assert.rejects(() => net.checkSite("127.0.0.1", () => {})); await assert.r
 
 // Markup safety: feed text can't become markup, and links can't run code.
 const H = await import(new URL("core/html.js", site)); const evil = `"><img src=x onerror=alert(1)>'\``;
-assert.ok(!/[<>"'`]/.test(H.esc(evil))); assert.equal(H.html`<b title="${evil}">${[evil, H.html`<i>${evil}</i>`]}</b>`.s.match(/<[a-z/]/g).length, 4);
+assert.ok(!/[<>"'`]/.test(H.esc(evil))); assert.equal(H.html`<b aria-pressed="${true}" title="${false}">${true}${false}${null}</b>`.s, '<b aria-pressed="true" title="false"></b>'); assert.equal(H.html`<b title="${evil}">${[evil, H.html`<i>${evil}</i>`]}</b>`.s.match(/<[a-z/]/g).length, 4);
 for (const bad of ["javascript:alert(1)", " JaVaScRiPt:alert(1)", "data:text/html,x", "vbscript:x", "//evil", "", null]) assert.equal(H.url(bad), "#", String(bad)); assert.equal(H.url("https://a.com/x?y=1"), "https://a.com/x?y=1");
 assert.throws(() => H.render({}, "<b>plain string</b>"));
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(f => f.name === "vendor" ? [] : f.isDirectory() ? walk(new URL(f.name + "/", d)) : f.name.endsWith(".js") ? [new URL(f.name, d)] : []);
@@ -155,7 +155,7 @@ const page = fs.readFileSync(new URL("index.html", site), "utf8"), csp = page.ma
 assert.ok(/default-src 'none'/.test(csp) && /script-src 'self';/.test(csp) && /require-trusted-types-for 'script'/.test(csp)); assert.ok(!/<script(?![^>]*src=)/.test(page) && !/\son\w+=/.test(page), "no inline script");
 const allowed = csp.match(/connect-src ([^;]+)/)[1].split(" "), ok = u => { const { protocol, hostname } = new URL(u); return allowed.some(a => { const m = a.match(/^(\w+:)\/\/(\*\.)?(.+)$/); return m && m[1] === protocol && (m[2] ? hostname.endsWith("." + m[3]) : hostname === m[3]); }); };
 for (const c of cfg.CLOUDS) for (const r of c.regions) assert.ok(ok(c.url(r.id)), r.id); for (const u of Object.values(cfg.SERVICES)) assert.ok(ok(u), u);
-for (const f of ["feeds/sources.js", "feeds/network.js", "ui/map.js"]) for (const m of fs.readFileSync(new URL(f, site), "utf8").matchAll(/(?:getJSON|fetch|WebSocket|IODA =|GIBS =|GOV =|BSKY =|url:)\(?\s*["'`]((?:https|wss):\/\/[a-z0-9.$ {}+%()-]+)/gi)) { const u = m[1].replace(/\$\{[^}]*\}/g, "1"); if (!/www\.weather\.gov|gov\.uk\/foreign|polymarket\.com|status\.cloud|ioda\.inet|cloudflarestatus|gdacs|who\.int|bsky\.app$/.test(u) || /api/.test(u)) assert.ok(ok(u), `${f}: ${u} isn't on the allow list`); }
+for (const f of ["feeds/sources.js", "feeds/network.js", "ui/map.js"]) for (const m of fs.readFileSync(new URL(f, site), "utf8").matchAll(/(?:getJSON|getText|fetch|WebSocket|IODA =|GIBS =|GOV =|BSKY =|url:)\(?\s*["'`]((?:https|wss):\/\/[a-z0-9.$ {}+%()-]+)/gi)) { const u = m[1].replace(/\$\{[^}]*\}/g, "1"); if (!/www\.weather\.gov|health\.aws|azure\.status|status\.alibabacloud|gov\.uk\/foreign|polymarket\.com|status\.cloud|ioda\.inet|cloudflarestatus|gdacs|who\.int|bsky\.app$/.test(u) || /api/.test(u)) assert.ok(ok(u), `${f}: ${u} isn't on the allow list`); }
 
 // The outage server drops requests at random. A failed lookup must never lose the whole feed.
 const files = globalThis.fetch, s = Math.floor(now / 1000), calls = {};

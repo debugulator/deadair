@@ -11,6 +11,16 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
 { // A computer
   const { b, p, errs } = await open({ wait: 9000 });
   await step("feeds, ratings and map load", async () => { has(await text(p, "#body"), "Right now", "Highest risk"); assert.ok(await p.locator(".maplibregl-canvas").count()); await shot(p, "overview"); });
+  await step("breaking stories are grouped, with one-source ones marked", async () => {
+    has(await text(p, "#body"), "Breaking"); await p.click("#nav [data-section=feed]"); await p.waitForTimeout(300); const t = await text(p, "#body");
+    has(t, "Truck crash kills at least 41 in Nigeria", "3 newsrooms", /Only (Reuters|CNN|Al Jazeera) so far/, "News people are sharing", "shared by 160 people", "Trending on Bluesky", "Storm hits the West", "of floods</b>");
+    for (const no of ["holiday cookie", "bad link", "years ago", "A film everyone hates"]) assert.ok(!t.includes(no), no + " should be left out"); await shot(p, "breaking");
+    await p.locator(".story", { hasText: "41 in Nigeria" }).click(); await p.waitForTimeout(500); has(await text(p, "#insp"), "3 newsrooms", "truck collision in Nigeria", "isn't a count of independent confirmations"); await shot(p, "story");
+  });
+  await step("status pages are compared with our own checks", async () => {
+    await p.click("#nav [data-section=network]"); await p.click("#body [data-val=services]"); assert.equal(await p.getAttribute("#body [data-val=services]", "aria-pressed"), "true", "the chosen tab is marked"); const t = await text(p, "#body"); has(t, "Status pages that don't match", "1 long-running mismatch", "SMS delays to some networks", "can't be read from a web page", "They list open problems in 1 region"); await shot(p, "status");
+    await p.evaluate(() => { document.querySelectorAll("details.plain").forEach(d => { d.open = true; }); }); await p.locator(".clash", { hasText: "UAE" }).click(); has(await text(p, "#insp"), "What AWS says", "still lists a disruption here", "Increased Error Rates");
+  });
   await step("search opens a country with its details", async () => { await p.fill("#q", "cuba"); await p.waitForTimeout(200); await p.keyboard.press("Enter"); await p.waitForTimeout(800); has(await text(p, "#insp"), "Cuba", "Why this rating", "Avoid all travel"); });
   await step("a saved item keeps its note", async () => { await p.click("#insp [data-do=save]"); await p.click("#nav [data-section=cases]"); await p.fill("[data-note]", "Check port status"); await p.waitForTimeout(400); assert.equal(await p.inputValue("[data-note]"), "Check port status"); });
   await step("links open the reports behind them", async () => { await p.click("#nav [data-section=links]"); await p.locator(".lrow").first().click(); has(await text(p, "#insp"), "Reports behind this"); });
@@ -28,7 +38,7 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
   await step("regions can be found by name and linked to", async () => { await p.fill("#q", "sinal"); await p.waitForTimeout(300); has(await text(p, "#hits"), "Sinaloa, Mexico"); await p.keyboard.press("Escape"); has(decodeURIComponent(p.url()), "region:MEX-2711"); });
   await step("the Project 2025 page adds up", async () => {
     await p.click("#nav [data-section=overview]"); has(await text(p, "#body"), "13 of 40 goals carried out, 13 under way"); await p.locator('[data-open="plan:p2025"]').first().click(); await p.waitForTimeout(400); const t = await text(p, "#insp");
-    has(t, "49% by the tracker's own measure", "14 not started", "None of this affects any rating"); await p.locator('[data-part="second"] summary').click(); has(await text(p, "#insp"), "28 of 58 proposals", "comes to 30"); await p.locator('[data-part="goals"] summary').click(); await p.waitForTimeout(300); has(await text(p, "#insp"), "Goal with <img"); await shot(p, "plan");
+    has(t, "49% by the tracker's own measure", "14 not started", "What counts towards the US rating", "These goals fit the five warning signs", "On their own they add"); await p.locator('[data-part="second"] summary').click(); has(await text(p, "#insp"), "28 of 58 proposals", "comes to 30"); await p.locator('[data-part="goals"] summary').click(); await p.waitForTimeout(300); has(await text(p, "#insp"), "Goal with <img"); await shot(p, "plan");
   });
   await step("hostile text and scripts are stopped", async () => {
     assert.equal(await p.evaluate(() => { try { document.body.insertAdjacentHTML("beforeend", "<img src=x onerror=window.__w=1>"); } catch { /* blocked outright */ } return document.querySelectorAll("img[src=x]").length; }), 0);

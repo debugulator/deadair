@@ -1,6 +1,7 @@
 // Turns the raw feeds into ratings and a short briefing. Plain rules, no AI, so every point can be explained.
 import { ctry, km } from "../core/geo.js";
 import { pressure, SIGNS } from "./home.js";
+import { lasting } from "./blueprint.js";
 import { SEV, CHOKES } from "../config.js";
 
 const H = 36e5, DAY = 24 * H;
@@ -38,7 +39,7 @@ export function total(c) {
   c.score = cap(c.parts.reduce((n, p) => n + p.pts, 0), 100); return c;
 }
 /** Points per country at a moment in time. */
-function tally({ events, quiet, wars, markets, advice = {}, reports }, now, trend) {
+function tally({ events, quiet, wars, markets, advice = {}, reports, blueprint }, now, trend) {
   const out = new Map(), add = (cc, part, pts, why) => {
     if (!cc || !ctry.has(cc) || pts <= 0) return;
     const c = out.get(cc) || out.set(cc, { cc, raw: {}, why: {} }).get(cc);
@@ -52,7 +53,7 @@ function tally({ events, quiet, wars, markets, advice = {}, reports }, now, tren
     if (m.dir < 0 && !m.holds) continue;   // "will there be a ceasefire" says little about danger; "will it hold" does
     for (const cc of m.ccs) add(cc, "markets", monthly(at) * 14, m.title);
   }
-  if (reports) for (const c of pressure([...reports.wiki, ...reports.news], quiet, now, 14, trend)) add(c.cc, "home", c.points, c.kinds.map(k => SIGNS[k].name).join(", "));
+  if (reports) for (const c of pressure([...reports.wiki, ...reports.news], quiet, now, 14, trend, lasting(blueprint))) add(c.cc, "home", c.points, c.kinds.map(k => SIGNS[k].name).join(", ") + (c.lasting ? `. Includes ${c.lasting} Project 2025 goals, from a tracker only the US has` : ""));
   if (!trend) for (const a of Object.values(advice)) if (a.level) add(a.cc, "advice", [0, 2, 4, 7, 10][a.level], "UK Foreign Office: " + a.words[0].toLowerCase());
   out.forEach(total);
   return out;

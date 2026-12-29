@@ -1,6 +1,7 @@
 // The same ratings as for countries, worked out for states and provinces. Only things with a known spot count here.
 import { areas, area, areaAt, areaByNumber, areasIn } from "../core/areas.js";
 import { weigh, total, level } from "./analysis.js";
+import { warnings, worth, SIGNS } from "./home.js";
 
 const DAY = 864e5;
 // Names in reports that cover several regions, or open sea. Putting them in one region would be a guess.
@@ -14,12 +15,15 @@ export const wired = s => s.whole ? null : (s.ne && areaByNumber(s.ne)) || areaA
 /** Points for deaths over a year: 10 is nothing much, 100 is half way, 1,000 or more is the most, as for a country at war. */
 export const toll = n => Math.min(36, Math.max(0, 18 * (Math.log10(Math.max(1, n)) - 1)));
 
-function tally({ events, quiet, deaths }, now, trend) {
+function tally({ events, quiet, deaths, reports }, now, trend) {
   const out = new Map(), at = a => out.get(a.id) || out.set(a.id, { area: a, raw: {}, why: {} }).get(a.id);
   const add = (a, part, pts, why) => { if (!a || !(pts > 0)) return; const c = at(a); c.raw[part] = (c.raw[part] || 0) + pts; (c.why[part] ??= []).push({ pts, why }); };
   for (const [id, [n]] of Object.entries(deaths?.regions || {})) add(area(id), "conflict", toll(n), `${n.toLocaleString("en")} deaths from organised violence, ${span(deaths)}`);
   for (const e of events) { const p = e.cat !== "health" && weigh(e, now, trend); if (p) add(placed(e), ...p); }
   for (const q of quiet) if (!q.known) for (const s of q.signals) if (s.since <= now) add(wired(s), "internet", s.weight * 6, s.says);
+  // Warning signs reported in one place, such as troops sent to a city. A tightening grip on power is about the whole country, wherever it's announced.
+  const signs = new Map(); if (reports) for (const { k, r, p } of warnings([...reports.wiki, ...reports.news], now, 14, trend)) { const a = k !== "grip" && placed({ ...p, place: p.name }); if (!a) continue; const s = signs.get(a) || signs.set(a, {}).get(a); (s[k] ??= []).push(r); }
+  for (const [a, s] of signs) { for (const k in s) add(a, "home", worth(s[k].length), SIGNS[k].name); at(a).signs = s; }
   out.forEach(total); return out;
 }
 const MONTHS = "January February March April May June July August September October November December".split(" ");
@@ -30,7 +34,7 @@ export const span = d => { const [a, b] = [d.from, d.to].map(x => x.split("-"));
 export function rateRegions(data, now = Date.now()) {
   if (!areas) return [];
   const live = tally(data, now), a = tally(data, now, true), b = tally(data, now - DAY, true);
-  return [...live.values()].map(({ area: r, parts, score }) => ({ id: r.id, cc: r.cc, name: r.name, lon: r.lon, lat: r.lat, parts, score, level: level(score), change: (a.get(r.id)?.score || 0) - (b.get(r.id)?.score || 0) }))
+  return [...live.values()].map(({ area: r, parts, score, signs }) => ({ signs, id: r.id, cc: r.cc, name: r.name, lon: r.lon, lat: r.lat, parts, score, level: level(score), change: (a.get(r.id)?.score || 0) - (b.get(r.id)?.score || 0) }))
     .sort((x, y) => y.score - x.score || x.name.localeCompare(y.name));
 }
 

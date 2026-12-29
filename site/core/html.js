@@ -4,7 +4,8 @@ class Safe { constructor(s) { this.s = s; } }
 const CODES = { "&": "&#38;", "<": "&#60;", ">": "&#62;", '"': "&#34;", "'": "&#39;", "`": "&#96;" };
 export const esc = s => String(s ?? "").replace(/[&<>"'`]/g, c => CODES[c]);
 const text = v => v == null || v === false || v === true ? "" : v instanceof Safe ? v.s : Array.isArray(v) ? v.map(text).join("") : esc(v);
-export const html = (parts, ...values) => new Safe(parts.reduce((out, p, i) => out + p + (i < values.length ? text(values[i]) : ""), ""));
+/** Between tags, true and false draw nothing, so conditions can be written inline. Inside an attribute's quotes they're spelled out, as aria-pressed="true" needs. */
+export const html = (parts, ...values) => new Safe(parts.reduce((out, p, i) => out + p + (i < values.length ? typeof values[i] === "boolean" && /="$/.test(p) ? String(values[i]) : text(values[i]) : ""), ""));
 /** A link target from outside. Anything but http(s) becomes a dead link, which blocks javascript: addresses. */
 export const url = u => { try { const x = new URL(u); return x.protocol === "https:" || x.protocol === "http:" ? x.href : "#"; } catch { return "#"; } };
 

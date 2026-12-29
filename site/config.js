@@ -3,10 +3,12 @@ export const NAME = "Dead Air";
 
 // News accounts on Bluesky. Headlines stream in live from these.
 export const OUTLETS = {
-  "reuters.com": "Reuters", "apnews.com": "AP", "aljazeera.com": "Al Jazeera", "france24.com": "France 24",
-  "theguardian.com": "The Guardian", "npr.org": "NPR", "cnn.com": "CNN", "nytimes.com": "New York Times",
-  "washingtonpost.com": "Washington Post", "kyivindependent.com": "Kyiv Independent",
-  "bellingcat.com": "Bellingcat", "netblocks.org": "NetBlocks",
+  "reuters.com": "Reuters", "apnews.com": "AP", "afp.com": "AFP", "aljazeera.com": "Al Jazeera", "bloomberg.com": "Bloomberg", "euronews.com": "Euronews",
+  "theguardian.com": "The Guardian", "npr.org": "NPR", "cnn.com": "CNN", "nbcnews.com": "NBC News", "cbsnews.com": "CBS News", "cnbc.com": "CNBC", "usatoday.com": "USA Today",
+  "nytimes.com": "New York Times", "washingtonpost.com": "Washington Post", "wsj.com": "Wall Street Journal", "latimes.com": "Los Angeles Times", "nypost.com": "New York Post", "newsweek.com": "Newsweek",
+  "politico.com": "Politico", "axios.com": "Axios", "thehill.com": "The Hill", "seattletimes.com": "Seattle Times", "kuow.org": "KUOW",
+  "kyivindependent.com": "Kyiv Independent", "meduza.io": "Meduza", "timesofisrael.com": "Times of Israel", "japantimes.co.jp": "Japan Times",
+  "propublica.org": "ProPublica", "bellingcat.com": "Bellingcat", "404media.co": "404 Media", "bleepingcomputer.com": "BleepingComputer", "netblocks.org": "NetBlocks", "nws.noaa.gov": "US National Weather Service", "who.int": "WHO",
 };
 
 // Words whose posting rate on Bluesky is tracked.
@@ -156,7 +158,7 @@ export const CHECK_FROM = "US CA MX BR AR CL GB FR DE ES IT SE PL UA TR IL AE ZA
 export const SECTIONS = {
   overview: { name: "Overview", icon: "M3 12h4l2.5-7 4 14 2.5-7h5" },
   countries: { name: "Countries", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 2.5 3.5 6 3.5 9s-.5 6.5-3.5 9c-3-2.5-3.5-6-3.5-9S9 5.5 12 3" },
-  feed: { name: "Feed", icon: "M4 6h16M4 12h16M4 18h10" },
+  feed: { name: "News", icon: "M4 6h16M4 12h16M4 18h10" },
   network: { name: "Network", icon: "M12 19.5h.01M8.5 15.5a5 5 0 0 1 7 0M5 12a10 10 0 0 1 14 0M2 8.5a15 15 0 0 1 20 0" },
   links: { name: "Links", icon: "M6 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M18 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M9 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M8.4 6.7l7.2 1.6M6.7 8.5 8.4 15.6M16.3 10.9l-5.6 5.3" },
   cases: { name: "Case file", icon: "M3.5 7.5V19h17V7.5zM8.5 7.5V5h7v2.5M3.5 12.5h17" },

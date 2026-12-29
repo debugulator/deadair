@@ -7,6 +7,7 @@ import { pct } from "../intel/analysis.js";
 import { SIGNS } from "../intel/home.js";
 import { actor, LINK_WORDS } from "../intel/relations.js";
 import { ctry } from "../core/geo.js";
+import { standing } from "../intel/stories.js";
 
 export const EXT = "noopener noreferrer";
 export const glyph = c => html`<svg class="g${CATS[c].fill ? " f" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${CATS[c].d}"/></svg>`;
@@ -18,7 +19,7 @@ export const riskRow = r => html`<button class="risk" data-open="country:${r.cc}
 export const regionRow = r => html`<button class="risk" data-open="region:${r.id}" style="--c:${r.level.color}"><span class="rn">${r.name}<small>${ctry.get(r.cc)?.name || ""}</small></span><span class="rl"><i class="dot"></i>${r.level.name}</span><b>${r.score}</b><span class="meter"><i style="width:${r.score}%"></i></span><span class="ch">${change(r.change)}</span></button>`;
 /** Three-part bar: done, under way, not started. The numbers are always written out beside it. */
 export const stack = (x, name) => html`<span class="stack" role="img" aria-label="${name}: ${x.done} carried out, ${x.going} under way, ${x.all - x.done - x.going} not started">${[["a", x.done], ["b", x.going], ["", x.all - x.done - x.going]].map(([c, n]) => n > 0 ? html`<i class="${c}" style="flex:${n}"></i>` : "")}</span>`;
-export const planCard = p => p ? html`<h3 class="sub">Project 2025 in the United States</h3><button class="item" data-open="plan:p2025"><strong>${p.done} of ${p.all} goals carried out, ${p.going} under way</strong>${stack(p, "All goals")}<small>Counted by volunteers at the Project 2025 Tracker, last updated ${ago(p.updated)}. Doesn't affect any rating.</small></button>` : "";
+export const planCard = p => p ? html`<h3 class="sub">Project 2025 in the United States</h3><button class="item" data-open="plan:p2025"><strong>${p.done} of ${p.all} goals carried out, ${p.going} under way</strong>${stack(p, "All goals")}<small>Counted by volunteers at the Project 2025 Tracker, last updated ${ago(p.updated)}.</small></button>` : "";
 export const market = m => html`<a class="mkt" href="${url(m.url)}" target="_blank" rel="${EXT}"><strong>${m.title}</strong><b>${pct(m.p)}</b><span class="meter"><i style="width:${Math.max(1, m.p * 100)}%"></i></span><span class="meta">${Math.abs(m.day) >= .01 ? updown(Math.round(m.day * 100)) + (Math.abs(Math.round(m.day * 100)) === 1 ? " point" : " points") + " in a day" : "steady"}, $${m.vol >= 1e6 ? (m.vol / 1e6).toFixed(1) + "M" : Math.round(m.vol / 1e3) + "K"} traded today${m.options > 1 ? `, one of ${m.options} dates or options` : ""}</span></a>`;
 export const linkText = l => `${actor(l.from).name}: ${LINK_WORDS[l.type]} ${actor(l.to).name}`;
 export const linkRow = l => html`<button class="lrow t-${l.type}" data-open="link:${l.id}"><i></i><span>${linkText(l)}</span><b>${l.n}</b></button>`;
@@ -33,9 +34,13 @@ export function spark(points, label, zero = false) {
   const lo = zero ? 0 : Math.min(...points.map(p => p.n)), hi = Math.max(...points.map(p => p.n)), h = 40, w = 340, y = n => hi === lo ? h / 2 : 3 + (1 - (n - lo) / (hi - lo)) * (h - 6);
   return html`<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${label}"><path d="${points.map((p, i) => (i ? "L" : "M") + (i / (points.length - 1) * w).toFixed(1) + " " + y(p.n).toFixed(1)).join("")}"/></svg>`;
 }
+/** How many newsrooms, as filled blocks, so one-source stories stand out at a glance. */
+const weight = s => html`<span class="srcs l${standing(s).level}"><i></i><i></i><i></i>${standing(s).text}</span>`;
+export const storyRow = (s, big) => html`<button class="story${big ? " big" : ""}${Date.now() - s.first < 36e5 ? " new" : ""}" data-open="story:${s.id}">${Date.now() - s.first < 36e5 ? html`<em>New</em>` : ""}<strong>${s.title}</strong>${weight(s)}<small>${s.items.length > 1 ? `${plural(s.items.length, "post")}, latest ${ago(s.last)}` : ago(s.last)}${s.place ? `. ${s.place.name}` : ""}</small></button>`;
+export const clashRow = c => html`<button class="item clash${c.old ? " old" : ""}" data-open="${c.id}"><strong>${c.title}</strong><span>${c.text}</span>${c.since ? html`<small>Since ${ago(c.since)}</small>` : ""}</button>`;
 export const quietRow = q => html`<button class="quiet${q.known ? " old" : ""}" data-open="quiet:${q.id}"><h3>${q.name}</h3>${q.signals.slice(0, 3).map(s => html`<p>${s.says}</p>`)}${q.signals.length > 3 ? html`<p>and ${plural(q.signals.length - 3, "more signal")}</p>` : ""}<p class="meta">${q.known ? "Long-running" : "Started " + ago(q.since)}</p>${q.known ? html`<p class="meta">${q.known}</p>` : q.causes.length ? html`<p class="why">Possibly: ${q.causes[0].e.title}, ${when(q.causes[0].e)}</p>` : html`<p class="why none">Nothing reported nearby yet</p>`}</button>`;
 /** The five warning signs as a ladder: which are reported and which aren't. */
 export const ladder = h => html`<div class="ladder" role="img" aria-label="${h.kinds.length} of 5 warning signs">${Object.entries(SIGNS).map(([k, s]) => html`<i class="${h.signs[k] ? "on" : ""}" title="${s.name}"></i>`)}</div>`;
-export const homeRow = h => html`<button class="act" data-open="country:${h.cc}"><strong>${h.name}</strong>${ladder(h)}<span>${h.kinds.map(k => SIGNS[k].name).join(", ")}. ${plural(h.n, "report")}, latest ${ago(h.last)}.</span></button>`;
+export const homeRow = h => html`<button class="act" data-open="country:${h.cc}"><strong>${h.name}</strong>${ladder(h)}<span>${h.kinds.map(k => SIGNS[k].name).join(", ")}. ${h.last ? `${h.n ? plural(h.n, "report") : "Internet drop"}, latest ${ago(h.last)}.` : ""}${h.lasting ? ` ${plural(h.lasting, "lasting policy", "lasting policies")}.` : ""}</span></button>`;
 export const empty = t => html`<p class="empty">${t}</p>`;
 export const rated = cc => D.ratings.find(r => r.cc === cc);

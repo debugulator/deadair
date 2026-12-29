@@ -8,7 +8,7 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "test": "node tests/unit.mjs && node tests/regions.mjs",
+    "test": "node tests/unit.mjs && node tests/regions.mjs && node tests/news.mjs",
     "test:browser": "node tests/browser.mjs",
     "data": "node scripts/deaths.mjs && node scripts/blueprint.mjs"
   },
