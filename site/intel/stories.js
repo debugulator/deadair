@@ -73,7 +73,7 @@ export const tidy = t => { const s = clean(t); if (s.length <= 150) return s; co
 const clean = t => t.replace(/\s*(📷|📸|🎥).*$/su, "").replace(/\s*\b[\w-]+\.\w{2,4}\/\w+\s*$/, "").replace(/\s*[–—-]\s*live( updates)?$/i, "").replace(/\s+/g, " ").trim();
 /** Where a story is: the place in its headline, or the one its posts name most. */
 function where(top, items) {
-  const own = top.place || findPlace(top.text); if (own && (!own.rough && own.cc !== "US" || own.name.includes(","))) return own;
+  const own = top.place || findPlace(top.text); if (own && (!own.rough && own.cc !== "US" || own.wide || own.name.includes(","))) return own;
   const n = new Map(); for (const { place: p } of items) if (p && (p.cc !== "US" || p.name.includes(","))) { const x = n.get(p.name) || n.set(p.name, { p, n: 0 }).get(p.name); x.n++; }
   return [...n.values()].sort((a, b) => b.n - a.n)[0]?.p || own || null;
 }

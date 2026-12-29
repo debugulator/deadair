@@ -138,7 +138,7 @@ export function findPlace(text, { avoid, strict } = {}) {
   }
   if (!best) return null;
   const { kind, name, cc, lon, lat } = best.p;
-  return { name: kind === "country" || kind === "wide" || !ctry.get(cc) ? name : `${name}, ${ctry.get(cc).name}`, cc, lon, lat, rough: kind === "country" || kind === "wide" };
+  return { name: kind === "country" || kind === "wide" || !ctry.get(cc) ? name : `${name}, ${ctry.get(cc).name}`, cc, lon, lat, rough: kind === "country" || kind === "wide", ...(kind === "wide" && { wide: true }) };
 }
 /** Countries and larger cities whose names start with (or contain) the query, for search. */
 export function searchPlaces(q, max = 6) {
