@@ -3,6 +3,7 @@ import { NAME, CATS, SEV } from "./config.js";
 import * as geo from "./geo.js";
 import * as src from "./sources.js";
 import * as net from "./network.js";
+import * as an from "./analysis.js";
 
 const $ = s => document.querySelector(s), { store } = net;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -16,11 +17,11 @@ document.title = document.title.replace(/^[^:]+/, NAME); $("#name").textContent 
 
 /* ---------- State ---------- */
 const NETS = { drops: ["Internet drops", "#b79bff"], pops: ["Cloudflare locations", "#6fa3c8"], regions: ["Cloud regions", "#6fa3c8"] };
-const OVERS = { wars: "Countries at war", radar: "Rain radar", places: "Place names" };
-const S = Object.assign({ view: "both", win: 72, sev: 1, cats: Object.keys(CATS), nets: Object.keys(NETS), overs: ["wars", "places"], tab: "events", only: true, alerts: false }, store.get("view", {}));
+const S = Object.assign({ view: "both", win: 72, sev: 1, cats: Object.keys(CATS), nets: Object.keys(NETS), overs: ["risk", "places"], tab: "brief", only: true, alerts: false, rail: true, side: true }, store.get("view", {}));
+if (S.v !== 2) { S.v = 2; S.tab = "brief"; S.overs = ["risk", ...S.overs.filter(o => o !== "wars" && o !== "risk")]; }   // settings saved by the first version
 S.q = "";
 const save = () => { const { q, ...keep } = S; store.set("view", keep); };
-const D = { feeds: {}, reports: { wiki: [], news: [] }, events: [], drops: [], pops: [], regions: [], quiet: [], wars: {}, services: [], space: null, chat: {}, check: null, offline: false };
+const D = { feeds: {}, reports: { wiki: [], news: [] }, events: [], drops: [], pops: [], regions: [], quiet: [], wars: {}, services: [], space: null, ratings: [], markets: [], pizza: null, chat: {}, check: null, offline: false };
 const HEALTH = {};
 let selected = null;
 
@@ -58,6 +59,7 @@ function makeMap() {
       layers: [
         { id: "sea", type: "background", paint: { "background-color": "#141d30" } },
         { id: "land", type: "fill", source: "land", paint: { "fill-color": "#2a3954", "fill-antialias": false } },
+        { id: "risk", type: "fill", source: "land", paint: { "fill-color": "rgba(0,0,0,0)", "fill-antialias": false } },
         { id: "water", type: "fill", source: "tiles", "source-layer": "water", minzoom: 4, filter: ["!=", ["get", "class"], "ocean"], paint: { "fill-color": "#141d30" } },
         { id: "sea-detail", type: "fill", source: "tiles", "source-layer": "water", minzoom: 6, paint: { "fill-color": "#141d30" } },
         { id: "wars", type: "fill", source: "land", filter: ["in", "cc", ""], paint: { "fill-pattern": "hatch" } },
@@ -87,12 +89,17 @@ function makeMap() {
   popup = new Popup({ closeButton: false, closeOnClick: false, offset: 16, maxWidth: "300px" });
   const hot = ["events", "check", "blot-rings", "regions", "pops"];
   const at = p => { const h = map.queryRenderedFeatures([[p.x - 5, p.y - 5], [p.x + 5, p.y + 5]], { layers: hot }); return hot.map(l => h.find(f => f.layer.id === l)).find(Boolean); };
+  const country = p => map.queryRenderedFeatures(p, { layers: ["land"] })[0]?.properties.cc;
   map.on("mousemove", e => {
-    const f = at(e.point); map.getCanvas().style.cursor = f ? "pointer" : ""; if (!f) return popup.remove();
+    const f = at(e.point); map.getCanvas().style.cursor = f ? "pointer" : "";
+    if (!f) {
+      const cc = country(e.point), r = cc && S.overs.includes("risk") && D.ratings.find(x => x.cc === cc); if (!r || !r.level.sev) return popup.remove();
+      return popup.setLngLat(e.lngLat).setHTML(`${esc(r.name)}<br><span>Risk ${r.score} of 100, ${r.level.name.toLowerCase()}</span>`).addTo(map);
+    }
     popup.setLngLat(f.geometry.coordinates).setHTML(tip(f.layer.id, f.properties)).addTo(map);
   });
   map.on("mouseout", () => popup.remove());
-  map.on("click", e => { const f = at(e.point); popup.remove(); if (!f) return pick(null); f.layer.id === "events" ? pick(f.properties.id) : f.layer.id === "blot-rings" ? pick(f.properties.id) : f.layer.id === "check" ? 0 : pickNode(f.properties.id); });
+  map.on("click", e => { const f = at(e.point); popup.remove(); if (!f) { const cc = country(e.point); return cc ? pickCountry(cc) : pick(null); } f.layer.id === "events" ? pick(f.properties.id) : f.layer.id === "blot-rings" ? pick(f.properties.id) : f.layer.id === "check" ? 0 : pickNode(f.properties.id); });
   map.on("load", () => { ready = true; paint(); });
 }
 const tip = (l, p) => l === "events" ? `${esc(p.title)}<br><span>${esc(p.place)}</span>` : l === "blot-rings" ? `${esc(p.name)} has gone quiet<br><span>${esc(p.says)}</span>` : `${esc(p.net ? p.net + ", " : "")}${esc(p.name)}<br><span>${esc(p.words)}</span>`;
@@ -110,6 +117,7 @@ function rebuild() {
   D.events = src.mergeEvents([D.feeds.usgs || [], D.feeds.gdacs || [], D.feeds.eonet || [], D.feeds.nws || [], D.feeds.who || [], src.groupReports([...D.reports.news, ...D.reports.wiki])]);
   const told = new Set(), outages = [...D.reports.news, ...D.reports.wiki].filter(r => r.kind === "outage" && r.place && !told.has(r.text) && told.add(r.text)).map(r => ({ ...r.place, cat: "outage", sev: 2, title: r.text, place: r.place.name, time: r.time, dayOnly: r.dayOnly, url: r.url, outlet: r.outlet }));
   D.quiet = net.quietSpots(D, D.events, outages);
+  D.ratings = an.rate(D); D.brief = an.brief(D);
 }
 function paint() {
   const ev = shown(), on = S.view !== "network", nets = S.view !== "events";
@@ -121,6 +129,8 @@ function paint() {
     setData("blots", S.nets.includes("drops") ? quietShown().map(q => pt(q, { id: q.id, name: q.name, says: q.signals[0].says, old: !!q.known, size: Math.min(1.8, .85 + q.score * .25) })) : []);
     setData("check", D.check ? D.check.map(c => pt(c, c)) : []);
     const tier = t => ["in", "cc", ...(S.overs.includes("wars") && on ? Object.keys(D.wars).filter(c => D.wars[c].tier === t) : [""])];
+    const rated = S.overs.includes("risk") && on ? D.ratings.filter(r => r.level.sev) : [], tint = { 1: "#5f583f", 2: "#875628", 3: "#933339" };
+    map.setPaintProperty("risk", "fill-color", rated.length ? ["match", ["get", "cc"], ...rated.flatMap(r => [r.cc, tint[r.level.sev]]), "rgba(0,0,0,0)"] : "rgba(0,0,0,0)");
     map.setFilter("wars", tier(1)); map.setFilter("wars2", tier(2));
     for (const l of ["names", "towns"]) map.setLayoutProperty(l, "visibility", S.overs.includes("places") ? "visible" : "none");
     map.setFilter("picked", ["==", "id", selected || ""]);
@@ -129,14 +139,14 @@ function paint() {
   const all = base(), n = {}; all.forEach(e => n[e.cat] = (n[e.cat] || 0) + 1);
   for (const c in CATS) $(`#cats [data-n=${c}]`).textContent = n[c] || 0;
   $("[data-n=drops]").textContent = D.quiet.length; $("[data-n=pops]").textContent = D.pops.length || ""; $("[data-n=regions]").textContent = D.regions.length || "";
-  $("#n-events").textContent = ev.length || ""; $("#n-quiet").textContent = D.quiet.filter(q => !q.known).length || "";
+  $("#n-quiet").textContent = D.quiet.filter(q => !q.known).length || "";
   panel(ev);
 }
 
 /* ---------- Side lists ---------- */
 let lastPanel = "";
 function panel(ev = shown()) {
-  const el = $("#panel"), html = { news: newsHTML, events: () => eventsHTML(ev), quiet: quietHTML, net: netHTML }[S.tab]();
+  const el = $("#panel"), html = { brief: briefHTML, markets: marketsHTML, news: newsHTML, events: () => eventsHTML(ev), quiet: quietHTML, net: netHTML }[S.tab]();
   if (html === lastPanel) return; lastPanel = html;
   const box = document.activeElement?.id === "host" ? { v: $("#host").value, s: $("#host").selectionStart } : null, top = el.scrollTop, val = $("#host")?.value;
   el.innerHTML = html; el.scrollTop = top;
@@ -145,7 +155,35 @@ function panel(ev = shown()) {
 const loading = ids => ids.some(i => HEALTH[i]?.state === "wait"), dead = ids => ids.every(i => HEALTH[i]?.state === "bad");
 function eventsHTML(ev) {
   if (!ev.length) return `<p class="empty">${loading(["usgs", "gdacs", "wiki"]) ? "Loading events." : dead(["usgs", "gdacs", "wiki"]) ? "The event feeds can't be reached. Check your connection. This page keeps trying by itself." : "Nothing matches these filters. Try a longer time range or a lower seriousness."}</p>`;
-  return ev.slice(0, 200).map(e => `<button class="row" data-pick="${esc(e.id)}" style="--c:${SEV[e.sev].color}">${glyph(e.cat)}<span><strong>${esc(e.title)}</strong><span class="meta">${esc(e.place)}${e.place ? ", " : ""}${when(e)}${e.count > 1 ? `, ${e.count} reports` : ""}</span></span></button>`).join("") + (ev.length > 200 ? `<p class="empty">Showing the first 200 of ${ev.length}. Narrow the filters to see the rest.</p>` : "");
+  return `<p class="intro">${plural(ev.length, "event")} match your filters.</p>` + ev.slice(0, 200).map(e => `<button class="row" data-pick="${esc(e.id)}" style="--c:${SEV[e.sev].color}">${glyph(e.cat)}<span><strong>${esc(e.title)}</strong><span class="meta">${esc(e.place)}${e.place ? ", " : ""}${when(e)}${e.count > 1 ? `, ${e.count} reports` : ""}</span></span></button>`).join("") + (ev.length > 200 ? `<p class="empty">Showing the first 200 of ${ev.length}. Narrow the filters to see the rest.</p>` : "");
+}
+const up = n => n > 0 ? "up " + n : "down " + -n;
+/** Small columns, one per day. Every bar carries its number, so nothing depends on hovering. */
+function bars(rows, sum) {
+  const top = Math.max(1, ...rows.map(r => r.n));
+  return `<div class="bars" role="img" aria-label="${esc(sum + ": " + rows.map(r => `${r.long} ${r.n}`).join(", "))}">${rows.map(r => `<div title="${esc(`${r.long}: ${r.n}`)}"><b>${r.n || (rows.length > 7 ? "" : 0)}</b><i style="height:${Math.round(r.n / top * 46)}px"${r.part ? ' class="part"' : ""}></i><span>${r.name}</span></div>`).join("")}</div>`;
+}
+const riskRow = r => `<button class="risk" data-cc="${r.cc}" style="--c:${r.level.color}"><span class="rn">${esc(r.name)}</span><span class="rl"><i class="dot"></i>${r.level.name}</span><b>${r.score}</b><span class="meter"><i style="width:${r.score}%"></i></span><span class="ch">${Math.abs(r.change) >= 3 ? up(r.change) + " in a day" : "steady"}</span></button>`;
+let allRisk = false;
+function briefHTML() {
+  if (!D.brief?.length && loading(["usgs", "gdacs", "wiki", "wars"])) return `<p class="empty">Reading the feeds.</p>`;
+  const q = geo.norm(S.q), rated = D.ratings.filter(r => r.level.sev && (!q || geo.norm(r.name).includes(q))), rows = allRisk || q ? rated : rated.slice(0, 8);
+  const days = an.perDay(D.reports.wiki), wd = t => new Date(t).toLocaleDateString("en", { weekday: "short", timeZone: "UTC" }), pz = D.pizza;
+  return `<h3 class="sub">Right now</h3><ul class="points">${D.brief.map(b => `<li><button ${b.go.cc ? `data-cc="${b.go.cc}"` : b.go.id ? `data-pick="${esc(b.go.id)}"` : `data-tab="${b.go.tab}"`}>${esc(b.text)}</button></li>`).join("") || "<li>Nothing stands out in the feeds.</li>"}</ul>
+  <h3 class="sub">Highest risk</h3>${rows.map(riskRow).join("") || `<p class="empty">${q ? "No rated country matches your search." : "No country is rated above low."}</p>`}${rated.length > rows.length ? `<button class="plain more" id="allrisk">Show all ${rated.length} rated countries</button>` : allRisk && !q ? `<button class="plain more" id="allrisk">Show fewer</button>` : ""}<button class="plain more" id="how">How ratings work</button>
+  <h3 class="sub">Conflict reports per day</h3><p class="meta">From Wikipedia's daily log. Today isn't over yet.</p>${bars(days.map((d, i) => ({ n: d.conflict, name: i === 6 ? "Today" : wd(d.day), long: i === 6 ? "Today so far" : wd(d.day), part: i === 6 })), "Conflict reports per day")}
+  <h3 class="sub">Pentagon Pizza Index</h3>${pz ? `<p class="pz"><strong>${["Ovens cold", "Warming up", "Extra large"][pz.level]}</strong> ${pz.today ? plural(pz.today, "post") : "No posts"} in 24 hours. A normal day has about ${pz.usual < 1.5 ? "one" : Math.round(pz.usual)}.</p>${bars(pz.perDay.map((n, i) => ({ n, name: i === 13 ? "Now" : i === 0 ? "13d ago" : "", long: i === 13 ? "Last 24 hours" : `${13 - i} days ago` })), "Posts about Pentagon pizza per day")}<p class="meta">Legend says pizza orders near the Pentagon jump before a crisis. The sites that tracked the shops have shut down, so this counts Bluesky posts about it. It follows the news as much as it predicts it, and it doesn't affect any rating.</p>` : `<p class="meta">${HEALTH.pizza?.state === "bad" ? "Pizza intelligence can't be reached right now." : "Counting pizzas."}</p>`}`;
+}
+const market = m => `<a class="mkt" href="${href(m.url)}" ${ext}><strong>${esc(m.title)}</strong><b>${an.pct(m.p)}</b><span class="meter"><i style="width:${Math.max(1, m.p * 100)}%"></i></span><span class="meta">${Math.abs(m.day) >= .01 ? up(Math.round(m.day * 100)) + (Math.abs(Math.round(m.day * 100)) === 1 ? " point" : " points") + " in a day" : "steady"}, $${m.vol >= 1e6 ? (m.vol / 1e6).toFixed(1) + "M" : Math.round(m.vol / 1e3) + "K"} traded today${m.options > 1 ? `, busiest of ${m.options} open dates or options` : ""}</span></a>`;
+function marketsHTML() {
+  const q = geo.norm(S.q), list = D.markets.filter(m => !q || geo.norm(m.title + " " + m.ccs.map(c => geo.ctry.get(c)?.name).join(" ")).includes(q));
+  return `<p class="intro">What people on Polymarket are betting will happen, busiest first. The number is the chance the price implies. Bettors can be wrong, and small markets are easy to push around.</p>` + (list.map(market).join("") || `<p class="empty">${loading(["markets"]) ? "Loading odds." : dead(["markets"]) ? "Polymarket can't be reached right now. Trying again shortly." : "No matching markets."}</p>`);
+}
+function pickCountry(cc, fly) {
+  selected = null; const c = geo.ctry.get(cc); if (!c) return;
+  const r = D.ratings.find(x => x.cc === cc), ev = D.events.filter(e => e.cc === cc && (e.ongoing || Date.now() - e.time < 7 * 864e5)).sort((a, b) => b.sev - a.sev || b.time - a.time), mk = D.markets.filter(m => m.ccs.includes(cc)).slice(0, 4), q = D.quiet.filter(x => x.cc === cc);
+  openCard(`<h2>${esc(c.name)}</h2><p class="where">${r ? `Risk ${r.score} of 100, ${r.level.name.toLowerCase()}. ${Math.abs(r.change) >= 3 ? up(r.change)[0].toUpperCase() + up(r.change).slice(1) + " in a day" : "Steady over the past day"}.` : "Nothing in the feeds suggests a raised risk."}</p>${r ? `<div class="parts" style="--c:${r.level.color}">${r.parts.map(p => `<div><span>${p.name}</span><b>${p.pts} of ${p.max}</b><span class="meter"><i style="width:${p.pts / p.max * 100}%"></i></span><small>${esc(p.why.join(". "))}.</small></div>`).join("")}</div>` : ""}${ev.length ? `<h3>Events, past 7 days</h3><ul>${ev.slice(0, 8).map(e => `<li><button class="pin" data-pick="${esc(e.id)}">${esc(e.title)}</button><small>${e.place === c.name ? "" : esc(e.place) + ", "}${when(e)}${e.count > 1 ? `, ${e.count} reports` : ""}</small></li>`).join("")}</ul>${ev.length > 8 ? `<p class="note">and ${ev.length - 8} more</p>` : ""}` : ""}${mk.length ? `<h3>Betting odds</h3>${mk.map(market).join("")}` : ""}${q.length ? `<h3>Internet</h3><ul>${q.map(x => `<li><button class="pin" data-pick="${esc(x.id)}">${esc(x.name)}</button><small>${esc(x.signals[0].says)}</small></li>`).join("")}</ul>` : ""}<div data-posts="${esc(c.name)}"></div>`, r?.level.sev ? r.level.color : "var(--ok)", fly && { at: [c.lon, c.lat], z: 3.4 });
+  paint(); loadPosts();
 }
 function newsHTML() {
   const q = geo.norm(S.q), list = D.reports.news.filter(r => (!S.only || r.kind && !r.talk) && (!q || geo.norm(r.text + " " + (r.place?.name || "")).includes(q))).sort((a, b) => b.time - a.time).slice(0, 120);
@@ -240,6 +278,8 @@ function start() {
     store.set("chatter", hist);
   }, false);
   feed("wars", "Active wars (Wikipedia)", 43200, async () => { D.wars = await src.wars(); });
+  feed("markets", "Betting odds (Polymarket)", 600, async () => { D.markets = await src.markets(); }, false);
+  feed("pizza", "Pentagon pizza chatter (Bluesky)", 1800, async () => { D.pizza = await src.pizza(); }, false);
   feed("ioda", "Internet outage detection (IODA)", 300, async () => { D.drops = await net.ioda(); });
   feed("cloudflare", "Cloudflare locations", 120, async () => { D.pops = await net.cloudflare(); });
   feed("clouds", "Cloud region checks", 300, async () => { const first = !D.regions.length, r = await net.clouds(x => { if (first && x.state !== "down") { D.regions = [...D.regions, x]; refresh(); } }); D.regions = r.rows; D.offline = r.offline; if (r.offline) throw new Error("your own connection looks unreliable"); }, false);
@@ -260,14 +300,17 @@ function controls() {
   const row = (group, id, mark, name, n) => `<label><input type="checkbox" data-group="${group}" value="${id}" ${S[group].includes(id) ? "checked" : ""}>${mark}<span>${name}</span>${n ? `<output data-n="${id}"></output>` : ""}</label>`, dot = s => `<span class="g key" style="${s}"></span>`;
   $("#cats").innerHTML = Object.entries(CATS).map(([k, c]) => row("cats", k, glyph(k), c.name, 1)).join("");
   $("#nets").innerHTML = row("nets", "drops", dot("border:2.5px solid var(--quiet)"), "Quiet spots", 1) + row("nets", "pops", dot("background:var(--ok);width:7px;height:7px"), "Cloudflare locations", 1) + row("nets", "regions", dot("background:#a9d3ee"), "Cloud regions", 1);
-  $("#overs").innerHTML = row("overs", "wars", dot("border-radius:2px;background:repeating-linear-gradient(135deg,#ff5252 0 2px,#2a3954 2px 5px)"), "Countries at war") + row("overs", "radar", dot("border-radius:2px;background:linear-gradient(90deg,#3b82c4,#5fd0a0)"), "Rain radar") + row("overs", "places", dot("border-radius:2px;border:1.5px solid var(--soft)"), "Place names");
-  const sync = () => { press("#view", "v", S.view); press("#sev", "s", S.sev); $("#window").value = S.win; document.querySelectorAll(".tabs button").forEach(b => { const on = b.dataset.t === S.tab; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; if (on) $("#panel").setAttribute("aria-labelledby", b.id); }); $("#alerts").setAttribute("aria-pressed", S.alerts); $("#alerts").textContent = S.alerts ? "Alerts on" : "Alert me"; document.querySelector(".all").textContent = S.cats.length === Object.keys(CATS).length ? "Hide all" : "Show all"; };
+  $("#overs").innerHTML = row("overs", "risk", dot("border-radius:2px;background:linear-gradient(90deg,#dccf9f,#ff9d3d,#ff5252)"), "Risk ratings") + row("overs", "wars", dot("border-radius:2px;background:repeating-linear-gradient(135deg,#ff5252 0 2px,#2a3954 2px 5px)"), "Countries at war") + row("overs", "radar", dot("border-radius:2px;background:linear-gradient(90deg,#3b82c4,#5fd0a0)"), "Rain radar") + row("overs", "places", dot("border-radius:2px;border:1.5px solid var(--soft)"), "Place names");
+  const sync = () => { press("#view", "v", S.view); press("#sev", "s", S.sev); $("#window").value = S.win; document.querySelectorAll(".tabs button").forEach(b => { const on = b.dataset.t === S.tab; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; if (on) $("#panel").setAttribute("aria-labelledby", b.id); }); $("#alerts").setAttribute("aria-pressed", S.alerts); $("#alerts").textContent = S.alerts ? "Alerts on" : "Alert me"; document.querySelector(".all").textContent = S.cats.length === Object.keys(CATS).length ? "Hide all" : "Show all";
+    for (const [id, key, name, open] of [["foldrail", "rail", "filters", "["], ["foldside", "side", "lists", "]"]]) { const b = $("#" + id); b.setAttribute("aria-expanded", S[key]); b.setAttribute("aria-label", (S[key] ? "Hide " : "Show ") + name); b.title = `${S[key] ? "Hide" : "Show"} ${name} (${open})`; document.body.classList.toggle("no-" + key, !S[key]); } };
+  const fold = key => { S[key] = !S[key]; change(); };
+  $("#foldrail").onclick = () => fold("rail"); $("#foldside").onclick = () => fold("side");
   const change = () => { save(); sync(); lastPanel = ""; paint(); };
-  $("#view").onclick = e => { const v = e.target.dataset.v; if (!v) return; S.view = v; if (v === "network" && !["quiet", "net"].includes(S.tab)) S.tab = "quiet"; if (v === "events" && ["quiet", "net"].includes(S.tab)) S.tab = "events"; change(); };
+  $("#view").onclick = e => { const v = e.target.dataset.v; if (!v) return; S.view = v; if (v === "network" && !["quiet", "net"].includes(S.tab)) S.tab = "quiet"; if (v === "events" && ["quiet", "net"].includes(S.tab)) S.tab = "brief"; change(); };
   $("#sev").onclick = e => { const b = e.target.closest("button"); if (b) { S.sev = +b.dataset.s; change(); } };
   $("#window").onchange = e => { S.win = +e.target.value; change(); };
   $("#q").oninput = e => { S.q = e.target.value; lastPanel = ""; paint(); };
-  $(".tabs").onclick = e => { const b = e.target.closest("[data-t]"); if (b) { S.tab = b.dataset.t; $("#panel").scrollTop = 0; change(); } };
+  $(".tabs").onclick = e => { const b = e.target.closest("[data-t]"); if (b) { S.tab = b.dataset.t; S.side = true; $("#panel").scrollTop = 0; change(); } };
   $(".tabs").onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; const t = [...document.querySelectorAll(".tabs button")], n = t[(t.findIndex(b => b.dataset.t === S.tab) + d + t.length) % t.length]; n.click(); n.focus(); };
   $("#rail").addEventListener("change", e => { const { group } = e.target.dataset; if (!group) return; const s = new Set(S[group]); e.target.checked ? s.add(e.target.value) : s.delete(e.target.value); S[group] = [...s]; if (e.target.value === "radar") radar(); change(); });
   document.querySelector(".all").onclick = e => { e.preventDefault(); const full = S.cats.length === Object.keys(CATS).length; S.cats = full ? [] : Object.keys(CATS); document.querySelectorAll("#cats input").forEach(i => i.checked = !full); change(); };
@@ -277,12 +320,16 @@ function controls() {
   $("#about").onclick = () => dialog("Sources and limits", ABOUT);
   document.addEventListener("click", e => {
     const p = e.target.closest("[data-pick]"), f = e.target.closest("[data-fly]"), c = e.target.closest("[data-close]");
+    const co = e.target.closest("[data-cc]"), tb = e.target.closest("[data-tab]");
+    if (co) pickCountry(co.dataset.cc, true); if (tb) { S.tab = tb.dataset.tab; $("#panel").scrollTop = 0; change(); }
+    if (e.target.id === "allrisk") { allRisk = !allRisk; paint(); } if (e.target.id === "how") dialog("How ratings work", HOW);
     if (p) pick(p.dataset.pick, true); if (f) { const [x, y, z] = f.dataset.fly.split(",").map(Number); map.easeTo({ center: [x, y], zoom: z }); }
     if (c) c.dataset.close === "rail" ? $("#rail").classList.remove("open") : c.dataset.close === "card" ? pick(null) : $("#dlg").close();
     if (e.target.id === "only") { S.only = e.target.checked; change(); } if (e.target.id === "clearcheck") { D.check = null; D.checkMsg = ""; paint(); }
     if (e.target === $("#dlg")) $("#dlg").close();
   });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#dlg").open) { $("#rail").classList.remove("open"); if (!$("#card").hidden) pick(null); } if (e.key === "/" && !/INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); $("#q").focus(); } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#dlg").open) { $("#rail").classList.remove("open"); if (!$("#card").hidden) pick(null); } if ((e.key === "[" || e.key === "]") && !e.metaKey && !e.ctrlKey && !/INPUT|SELECT/.test(e.target.tagName) && !$("#dlg").open) fold(e.key === "[" ? "rail" : "side");
+    if (e.key === "/" && !/INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); if (!S.rail) fold("rail"); $("#q").focus(); } });
   document.addEventListener("submit", async e => {
     if (e.target.id !== "check") return; e.preventDefault(); const host = $("#host").value.trim().replace(/^https?:\/\//i, "").replace(/[/?#].*$/, ""); if (!host || D.checking) return;
     D.checking = true; D.checkMsg = `Asking 30 countries for ${host}.`; if (S.view === "events") S.view = "both"; sync(); paint();
@@ -294,10 +341,18 @@ function controls() {
 }
 function dialog(title, html) { const d = $("#dlg"); d.innerHTML = `<button class="plain close" data-close="dlg">Close</button><h2>${title}</h2>${html}`; d.showModal(); }
 const a = (n, u) => `<a href="${u}" ${ext}>${n}</a>`;
+const HOW = `<p>Each country gets 0 to 100 points, added up from what the feeds show. Open any country to see exactly where its points come from.</p>
+<table class="tbl"><tr><td>Conflict</td><td>up to 60</td></tr><tr><td>Disasters and accidents</td><td>up to 30</td></tr><tr><td>Internet disruption</td><td>up to 20</td></tr><tr><td>Prediction markets</td><td>up to 15</td></tr><tr><td>Disease</td><td>up to 8</td></tr></table>
+<h3>Conflict</h3><p>A war with 10,000 or more deaths this year or last adds 36 points, and one with 1,000 or more adds 20. Reports from the past three days add up to 27 more. Deadlier and newer reports count for more.</p>
+<h3>Prediction markets</h3><p>The chance of an invasion, strike or broken ceasefire, restated as a chance over 30 days so short and long bets compare fairly.</p>
+<h3>Levels</h3><p>60 or more is severe, 35 is serious and 15 is watch. Below that is low.</p>
+<h3>Change in a day</h3><p>Compares today's sources with the same sources 24 hours ago. Live headlines are left out of this, because older ones aren't always available.</p>
+<h3>What this can't do</h3><p>It measures what gets reported in English, so quiet or under-covered crises score too low. It doesn't know a country's ability to cope. Your filters don't change it. Don't use it to decide if somewhere is safe to visit. Use your government's travel advice.</p>`;
 const ABOUT = `<p><strong>This isn't an official warning service.</strong> Feeds can be late, wrong or missing. In an emergency, follow your local authorities.</p>
 <h3>Disasters</h3><p>${a("USGS", "https://earthquake.usgs.gov")}, ${a("GDACS", "https://www.gdacs.org")} (European Commission and UN), ${a("NASA EONET", "https://eonet.gsfc.nasa.gov")}, ${a("US National Weather Service", "https://www.weather.gov")}, ${a("WHO", "https://www.who.int/emergencies/disease-outbreak-news")} and ${a("NOAA", "https://www.swpc.noaa.gov")}. Planned burns are left out.</p>
 <h3>Conflict and incidents</h3><p>${a("Wikipedia's current events", "https://en.wikipedia.org/wiki/Portal:Current_events")} and ${a("list of armed conflicts", "https://en.wikipedia.org/wiki/List_of_ongoing_armed_conflicts")} (CC BY-SA 4.0), plus headlines posted by news organisations on Bluesky. Software reads each headline to work out the place and type, and it sometimes gets them wrong. Shading marks the main country in each war with 1,000 or more combat deaths this year or last.</p>
 <h3>How serious</h3><p>Severe means a red GDACS alert, a magnitude 7 or higher earthquake, a report of 40 or more deaths, or a tornado, flash flood or tsunami warning. Serious means an orange alert, magnitude 5.8 or higher, 10 or more deaths, or several outlets covering the same place.</p>
+<h3>Analysis</h3><p>The briefing and ratings come from fixed rules, not from AI or an analyst. Betting odds come from ${a("Polymarket", "https://polymarket.com")} and are here for information, not as a suggestion to bet. The pizza index is a joke with a chart.</p>
 <h3>Internet</h3><p>${a("IODA", "https://ioda.inetintel.cc.gatech.edu")} at Georgia Tech detects drops by country and region. Copyright Georgia Tech Research Corporation. ${a("Cloudflare", "https://www.cloudflarestatus.com")} reports on its own locations. Cloud regions are contacted from your browser, so a failure can also mean a problem between you and them. Site checks run on ${a("Globalping", "https://globalping.io")}.</p>
 <h3>Your privacy</h3><p>No accounts, cookies or analytics here. Your browser talks to each source directly, so those services see your IP address, as with any website you visit. Your filters are saved on this device only.</p>
 <h3>Map</h3><p>${a("MapLibre", "https://maplibre.org")}, ${a("OpenFreeMap", "https://openfreemap.org")}, ${a("OpenStreetMap", "https://www.openstreetmap.org/copyright")}, ${a("Natural Earth", "https://www.naturalearthdata.com")}, ${a("OurAirports", "https://ourairports.com")} and ${a("RainViewer", "https://www.rainviewer.com")}. Borders are the map maker's and don't imply a position on any dispute.</p>`;

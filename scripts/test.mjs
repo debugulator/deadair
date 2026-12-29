@@ -45,6 +45,33 @@ assert.equal(q[0].causes.length, 0, "a small earthquake shouldn't be offered as 
 const near = title => net.quietSpots({ pops: [pop] }, [{ cat: "incident", sev: 1, title, lon: -66.9, lat: 10.5, time: now - 3 * h }])[0].causes.length;
 assert.equal(near("Four killed as jet crashes near airport"), 0); assert.equal(near("Explosion at power substation"), 1);
 
+// Prediction markets: only ones about danger, one per question, tied to the country at risk.
+const an = await import(new URL("analysis.js", site)), end = new Date(now + 40 * 24 * h).toISOString();
+const mk = (question, p, volume24hr, x = {}) => ({ question, outcomes: '["Yes","No"]', outcomePrices: JSON.stringify([String(p), String(1 - p)]), volume24hr, active: true, closed: false, endDate: end, oneDayPriceChange: .05, ...x });
+const ev = (title, vol, ...markets) => ({ id: title, slug: "s", title, volume24hr: vol, endDate: end, markets });
+const ms = src.pickMarkets([
+  ev("Will the U.S. invade Cuba in 2026?", 2e6, mk("Will the U.S. invade Cuba in 2026?", .0355, 2e6)),
+  ev("Will China invade Taiwan by end of 2026?", 4e5, mk("Will China invade Taiwan by end of 2026?", .02, 4e5)),
+  ev("Israel military action against Lebanon on...?", 7e5, mk("Israel military action against Lebanon on December 29?", .9, 5e5), mk("Israel military action against Lebanon on December 30?", .8, 1e5)),
+  ev("Russia x Ukraine Ceasefire by...?", 5e4, mk("Russia x Ukraine ceasefire by June 30, 2027?", .2, 5e4)),
+  ev("Israel x Iran ceasefire continues through...?", 2e5, mk("Israel x Iran ceasefire continues through January 31?", .7, 2e5)),
+  ev("Russia military action against EU country by...?", 9e4, mk("Russia military action against EU country by March 31?", .04, 9e4)),
+  ev("Cuba leader Miguel Diaz-Canel in US custody by...?", 7e5, mk("x", .1, 7e5)), ev("French Presidential Election Winner", 7e5, mk("x", .1, 7e5)),
+], now);
+assert.deepEqual(ms.map(m => [m.ccs.join("+"), m.dir]), [["CU", 1], ["LB", 1], ["TW", 1], ["IL+IR", -1], ["", 1], ["RU+UA", -1]]);
+assert.equal(ms[1].title, "Israel military action against Lebanon on December 29?");
+
+// Ratings: explainable, capped, and a new attack shows up as a rise.
+const rep = (cc, place, deaths, ago, n = 1) => ({ id: cc + ago, cat: "conflict", cc, place, sev: 1, time: now - ago * h, items: Array.from({ length: n }, (_, i) => ({ text: place + i, deaths, time: now - ago * h })) });
+const rs = an.rate({ events: [rep("CU", "Havana, Cuba", 4, 5, 6), rep("UA", "Kyiv, Ukraine", 8, 30, 6), { id: "eq", cat: "quake", mag: 3.6, sev: 1, src: "USGS", cc: "JP", time: now }], quiet: [], wars: { UA: { tier: 1 } }, markets: ms }, now), by = Object.fromEntries(rs.map(r => [r.cc, r]));
+assert.ok(by.CU.change >= 15 && by.CU.score < 60, "Cuba " + JSON.stringify([by.CU.change, by.CU.score])); assert.ok(by.UA.score > by.CU.score); assert.ok(!by.JP, "a small quake isn't a risk"); assert.ok(!by.US);
+for (const r of rs) { assert.ok(r.score <= 100); assert.equal(r.score, r.parts.reduce((n, p) => n + p.pts, 0)); assert.ok(r.parts.every(p => p.why.length)); }
+assert.ok(an.brief({ ratings: rs, events: [], quiet: [], markets: ms }, now)[0].text.startsWith("Cuba is rising fastest"));
+
+const pp = (d, text = "Pentagon pizza tracker") => ({ indexedAt: new Date(now - d * 24 * h).toISOString(), record: { text } });
+const pz = src.pizzaCount([pp(.1), pp(.2), pp(.3), pp(.4), pp(2.5), pp(.5, "nice pizza")], Array.from({ length: 40 }, (_, i) => pp(15 + i)), now);
+assert.equal(pz.today, 4); assert.equal(pz.perDay[11], 1); assert.equal(pz.level, 1); assert.ok(pz.usual > .9 && pz.usual < 1.1);
+
 // The outage server drops requests at random. A failed lookup must never lose the whole feed.
 const files = globalThis.fetch, s = Math.floor(now / 1000), calls = {};
 const alert = (type, code, name, value) => ({ entity: { type, code, name }, datasource: "ping-slash24", time: s - 7200, level: "critical", value, historyValue: 165 });

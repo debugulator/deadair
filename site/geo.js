@@ -37,6 +37,9 @@ Amhara|ET|38|11.6
 Kashmir|IN|75|34
 Sinai|EG|33.8|29.5
 Red Sea|YE|40.5|17
+Bab el-Mandeb|YE|43.3|12.6
+Bab el-Mandeb Strait|YE|43.3|12.6
+Crimean Bridge|UA|36.5|45.3
 Black Sea|UA|33|44.5
 Strait of Hormuz|IR|56.4|26.6
 Persian Gulf|IR|51.5|27
@@ -84,10 +87,10 @@ export async function loadGeo() {
 }
 
 const BEFORE = [[/\b(in|at|near|across|outside|over|inside|throughout|toward|towards)\s+((the|central|northern|southern|eastern|western|northeastern|northwestern|southeastern|southwestern|north|south|east|west)\s+)*$/i, 4],
-  [/\b(on|off|hits?|hitting|strikes?|striking|attacks?|attacking|against|rocks?|batters?|pounds?|bombs?|bombing|slams?|shakes?|targets?|targeting|kills? \w+ in)\s+((the|central|northern|southern|eastern|western)\s+)*$/i, 3],
+  [/\b(on|off|hits?|hitting|strikes?|striking|attacks?|attacking|against|rocks?|batters?|pounds?|bombs?|bombing|invades?|invading|blockades?|captures?|slams?|shakes?|targets?|targeting|kills? \w+ in)\s+((the|central|northern|southern|eastern|western)\s+)*$/i, 3],
   [/\b(by|from|with|to|between)\s+(the\s+)?$/i, -2]];
 const SPEAKS = /^['’s]*\s+(says?|said|warns?|claims?|vows?|den(y|ies)|urges?|calls?|condemns?|accuses?|threatens?|seeks?|wants?|hints?|rejects?|agrees?|announces?|expects?|exports?)\b/i;
-const ACTS = /^\s+(strikes?|attacks?|launch(es)?|bombs?|fires?|intercepts?|hits?|kills?|military|army|forces?|troops|navy|drones?|missiles?|airstrikes?|air strikes?)\b/i;
+const ACTS = /^\s+(invades?|blockades?|captures?|strikes?|attacks?|launch(es)?|bombs?|fires?|intercepts?|hits?|kills?|military|army|forces?|troops|navy|drones?|missiles?|airstrikes?|air strikes?)\b/i;
 
 /** Best guess at where a piece of text is about, or null. Set avoid to skip a country, and strict to ignore nationalities ("Israeli"). */
 export function findPlace(text, { avoid, strict } = {}) {

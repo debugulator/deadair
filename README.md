@@ -13,6 +13,7 @@ site/config.js     the name, news accounts, cloud regions, status pages, map sym
 site/sources.js    disaster, conflict, headline and post feeds
 site/network.js    outage detection, cloud checks, quiet spots, site checks
 site/geo.js        finds places inside headlines
+site/analysis.js   risk ratings, the briefing and daily counts
 site/app.js        the map, filters, lists and alerts
 site/data/         countries, cities, regions and airports
 scripts/test.mjs   checks for headline reading and quiet spots
@@ -37,4 +38,4 @@ Then open http://localhost:8000.
 
 ## Sources
 
-USGS, GDACS, NASA EONET, US National Weather Service, NOAA, WHO, Wikipedia (CC BY-SA 4.0), Bluesky, IODA (copyright Georgia Tech Research Corporation), Cloudflare, Globalping and RainViewer. The map uses MapLibre, OpenFreeMap, OpenStreetMap, Natural Earth and OurAirports. The typeface is Overpass. Licences for bundled code and fonts are next to the files.
+USGS, GDACS, NASA EONET, US National Weather Service, NOAA, WHO, Wikipedia (CC BY-SA 4.0), Bluesky, Polymarket, IODA (copyright Georgia Tech Research Corporation), Cloudflare, Globalping and RainViewer. The map uses MapLibre, OpenFreeMap, OpenStreetMap, Natural Earth and OurAirports. The typeface is Overpass. Licences for bundled code and fonts are next to the files.

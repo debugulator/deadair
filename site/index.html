@@ -37,14 +37,18 @@
 </aside>
 
 <main id="map" aria-label="World map"></main>
+<button id="foldrail" class="fold left" aria-controls="rail"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M7.5 2 2.5 8l5 6"/></svg></button>
+<button id="foldside" class="fold right" aria-controls="side"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2.5 2l5 6-5 6"/></svg></button>
 <div id="card" class="card" hidden></div>
 <button id="openrail" class="float">Filters</button>
 
-<section class="side" aria-label="Live lists">
+<section class="side" id="side" aria-label="Live lists">
   <div class="tabs" role="tablist">
-    <button role="tab" id="t-news" data-t="news">Headlines</button>
-    <button role="tab" id="t-events" data-t="events">Events <b id="n-events"></b></button>
-    <button role="tab" id="t-quiet" data-t="quiet">Quiet spots <b id="n-quiet"></b></button>
+    <button role="tab" id="t-brief" data-t="brief">Briefing</button>
+    <button role="tab" id="t-events" data-t="events">Events</button>
+    <button role="tab" id="t-news" data-t="news">News</button>
+    <button role="tab" id="t-quiet" data-t="quiet">Quiet <b id="n-quiet"></b></button>
+    <button role="tab" id="t-markets" data-t="markets">Odds</button>
     <button role="tab" id="t-net" data-t="net">Services</button>
   </div>
   <div id="panel" class="panel" role="tabpanel" tabindex="0"></div>

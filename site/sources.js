@@ -36,7 +36,7 @@ async function gdacs() {
     const p = f.properties, [lon, lat] = f.geometry.coordinates, cat = GD[p.eventtype];
     const started = utc(p.fromdate), last = Math.min(Date.now(), Math.max(utc(p.todate), started));
     return { id: `gdacs:${p.eventtype}${p.eventid}`, src: "GDACS", cat, sev: { Orange: 2, Red: 3 }[p.alertlevel] || 1, mag: cat === "quake" ? p.severitydata?.severity : undefined,
-      title: p.name || p.description, place: p.country || "", lon, lat, time: cat === "quake" ? started : last, ongoing: cat !== "quake" && p.iscurrent === "true", url: `https://www.gdacs.org/report.aspx?eventtype=${p.eventtype}&eventid=${p.eventid}`,
+      title: p.name || p.description, place: p.country || "", lon, lat, began: started, time: cat === "quake" ? started : last, ongoing: cat !== "quake" && p.iscurrent === "true", url: `https://www.gdacs.org/report.aspx?eventtype=${p.eventtype}&eventid=${p.eventid}`,
       facts: [["GDACS alert", p.alertlevel], p.severitydata?.severitytext && ["Size", p.severitydata.severitytext], cat !== "quake" && ["Started", new Date(started).toUTCString().slice(5, 16)]].filter(Boolean) };
   });
 }
@@ -219,6 +219,50 @@ export async function chatter() {
     out[term] = p.length / Math.max(.05, (Date.now() - Math.min(...p.map(x => x.time))) / 6e4);
   }
   return out;
+}
+
+/* ---------- Prediction markets, from Polymarket ---------- */
+const WORSE = /\b(invade|invasion|military action|strikes?|clash|war\b|blockades|airspace closed|effectively closed|regime falls?|captures?|mobiliz\w+|downs|attacks?|coup|martial law|detonat\w+|nuclear (test|weapon)|earthquakes?|pandemic|hurricane|landfall|ebola|public health emergency)\b/i;
+const BETTER = /\b(cease-?fire|truce|peace|deal|diplomatic meeting|prisoner exchange|end of .*blockade|reopens?)\b/i;
+const CHAFF = /\b(winner|election|nominee|custody|out as|out before|out by|leader (end|change)|leadership change|return to|how many different|secretary|president of|all time high|temperature|abraham accords)\b/i;
+/** One market per question: the most traded date or option that is still open. */
+export function pickMarkets(events, now = Date.now()) {
+  const out = [];
+  for (const e of events) {
+    if (CHAFF.test(e.title)) continue;
+    const better = BETTER.test(e.title), worse = !better && WORSE.test(e.title); if (!better && !worse) continue;
+    const open = (e.markets || []).flatMap(m => {
+      try { const o = JSON.parse(m.outcomes), p = +JSON.parse(m.outcomePrices)[0], end = Date.parse(m.endDate || e.endDate); return o[0] === "Yes" && !m.closed && m.active && end > now && p > .002 && p < .998 ? [{ m, p, end }] : []; } catch { return []; }
+    }).sort((a, b) => (b.m.volume24hr || 0) - (a.m.volume24hr || 0));
+    if (!open.length) continue;
+    const { m, p, end } = open[0], title = (m.question || e.title).replace(/\s+/g, " ").trim(), war = !/earthquake|pandemic|hurricane|landfall|ebola|health/i.test(e.title);
+    let ccs = [];
+    if (war && !/\b(EU|NATO) (country|member)/.test(title)) {
+      const pair = title.match(/^(?:Will )?(\p{Lu}[\p{L}.]+) x (\p{Lu}[\p{L}]+)/u), one = findPlace(title, { avoid: "US", strict: true }) || findPlace(title, { avoid: "US" });
+      ccs = pair ? [pair[1], pair[2]].map(n => countryByName(n)?.cc).filter(c => c && c !== "US") : one ? [one.cc] : [];
+    }
+    out.push({ id: "pm:" + e.id, title, p, day: +m.oneDayPriceChange || 0, week: +m.oneWeekPriceChange || 0, vol: +e.volume24hr || 0, end, dir: worse ? 1 : -1, holds: /continues|holds/i.test(e.title), ccs: war ? ccs : [], url: "https://polymarket.com/event/" + encodeURIComponent(e.slug), options: open.length });
+  }
+  return out.filter(m => m.vol >= (m.ccs.length ? 5000 : 1000)).sort((a, b) => b.vol - a.vol).slice(0, 40);
+}
+export async function markets() {
+  const get = (tag, n) => getJSON(`https://gamma-api.polymarket.com/events?closed=false&active=true&tag_slug=${tag}&order=volume24hr&ascending=false&limit=${n}`);
+  const sets = await Promise.allSettled([get("geopolitics", 45), get("earthquakes", 4), get("pandemics", 6), get("hurricanes", 3)]);
+  if (sets[0].status === "rejected") throw sets[0].reason;
+  const seen = new Set(); return pickMarkets(sets.flatMap(s => s.value || []).filter(e => !seen.has(e.id) && seen.add(e.id)));
+}
+
+/* ---------- Pentagon pizza chatter ---------- */
+/** The sites that tracked pizza shops near the Pentagon are gone, so this counts posts about it instead. */
+export function pizzaCount(recent, older, now = Date.now()) {
+  const on = p => /pizza/i.test(p.record.text) && /pentagon|index|tracker/i.test(p.record.text), age = p => (now - Date.parse(p.indexedAt)) / 864e5;
+  const perDay = Array(14).fill(0); recent.filter(on).forEach(p => { const d = Math.floor(age(p)); if (d >= 0 && d < 14) perDay[13 - d]++; });
+  const old = older.filter(on), span = old.length ? Math.max(...old.map(age)) - 14 : 0, usual = Math.max(.5, span > 0 ? old.length / span : 0), today = perDay[13];
+  return { perDay, today, usual, ratio: today / usual, level: today < 3 || today / usual < 3 ? 0 : today / usual < 10 ? 1 : 2 };
+}
+export async function pizza() {
+  const get = x => getJSON("https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=pentagon%20pizza&sort=latest&limit=100" + x).then(d => d.posts || []), edge = encodeURIComponent(new Date(Date.now() - 14 * 864e5).toISOString());
+  const recent = await get("&since=" + edge), older = await get("&until=" + edge); return pizzaCount(recent, older);
 }
 
 export async function spaceWeather() { const d = (await getJSON("https://services.swpc.noaa.gov/products/noaa-scales.json"))["0"]; return { radio: +d.R.Scale || 0, radiation: +d.S.Scale || 0, geomagnetic: +d.G.Scale || 0 }; }

@@ -92,6 +92,9 @@ export async function services() {
   return rows;
 }
 
+// Too big for "somewhere in the country" to explain one city.
+const WIDE = new Set(["US", "RU", "CA", "CN", "BR", "AU", "IN"]);
+
 /* ---------- Quiet spots: places going silent, and what might explain it ---------- */
 export function quietSpots({ drops = [], pops = [], regions = [] }, events, outages = [], now = Date.now()) {
   const sig = [
@@ -111,7 +114,7 @@ export function quietSpots({ drops = [], pops = [], regions = [] }, events, outa
     // Something nearby that happened up to two days before the drop, or since.
     q.causes = q.known ? [] : [...outages, ...events].filter(e => (e.ongoing || e.time > q.since - 1728e5) && e.cat !== "health" && e.cat !== "drought"
         && (e.cat !== "incident" || /explo|blast|collaps|fire|sabotage|state of emergency|substation|power/i.test(e.title)))   // a bus crash doesn't take a city offline
-      .map(e => ({ e, d: km(q, e) })).filter(({ e, d }) => e.cat === "quake" ? d < (e.mag >= 7 ? 600 : e.mag >= 6 ? 300 : e.mag >= 5 ? 120 : 0) : e.cat === "fire" ? d < 60 : q.signals.some(s => s.whole) || e.rough && e.cat === "outage" ? e.cc === q.cc : !e.rough && d < 250)
+      .map(e => ({ e, d: km(q, e) })).filter(({ e, d }) => e.cat === "quake" ? d < (e.mag >= 7 ? 600 : e.mag >= 6 ? 300 : e.mag >= 5 ? 120 : 0) : e.cat === "fire" ? d < 60 : q.signals.some(s => s.whole) || e.rough && e.cat === "outage" && !WIDE.has(e.cc) ? e.cc === q.cc : !e.rough && d < 250)
       .sort((a, b) => (b.e.cat === "outage") - (a.e.cat === "outage") || b.e.sev - a.e.sev || a.d - b.d).slice(0, 4);
   }
   return spots.sort((a, b) => !!a.known - !!b.known || b.kinds - a.kinds || b.score - a.score || b.since - a.since);
