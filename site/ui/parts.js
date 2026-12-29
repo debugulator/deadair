@@ -28,9 +28,9 @@ export function bars(rows, sum) {
   const top = Math.max(1, ...rows.map(r => r.n));
   return html`<div class="bars" role="img" aria-label="${sum + ": " + rows.map(r => `${r.long} ${r.n}`).join(", ")}">${rows.map(r => html`<div title="${r.long}: ${r.n}"><b>${r.n || (rows.length > 7 ? "" : 0)}</b><i style="height:${Math.round(r.n / top * 46)}px"></i><span>${r.name}</span></div>`)}</div>`;
 }
-/** A single line over time, scaled to its own range, with first and last values named in words. */
-export function spark(points, label) {
-  const lo = Math.min(...points.map(p => p.n)), hi = Math.max(...points.map(p => p.n)), h = 40, w = 340, y = n => hi === lo ? h / 2 : 3 + (1 - (n - lo) / (hi - lo)) * (h - 6);
+/** A single line over time, with first and last values named in words. Scaled to its own range, or from zero so small wobbles look small. */
+export function spark(points, label, zero = false) {
+  const lo = zero ? 0 : Math.min(...points.map(p => p.n)), hi = Math.max(...points.map(p => p.n)), h = 40, w = 340, y = n => hi === lo ? h / 2 : 3 + (1 - (n - lo) / (hi - lo)) * (h - 6);
   return html`<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${label}"><path d="${points.map((p, i) => (i ? "L" : "M") + (i / (points.length - 1) * w).toFixed(1) + " " + y(p.n).toFixed(1)).join("")}"/></svg>`;
 }
 export const quietRow = q => html`<button class="quiet${q.known ? " old" : ""}" data-open="quiet:${q.id}"><h3>${q.name}</h3>${q.signals.slice(0, 3).map(s => html`<p>${s.says}</p>`)}${q.signals.length > 3 ? html`<p>and ${plural(q.signals.length - 3, "more signal")}</p>` : ""}<p class="meta">${q.known ? "Long-running" : "Started " + ago(q.since)}</p>${q.known ? html`<p class="meta">${q.known}</p>` : q.causes.length ? html`<p class="why">Possibly: ${q.causes[0].e.title}, ${when(q.causes[0].e)}</p>` : html`<p class="why none">Nothing reported nearby yet</p>`}</button>`;
