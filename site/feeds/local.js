@@ -18,6 +18,9 @@ export function cleanBlueprint(d) {
 }
 export const blueprint = async () => { const d = cleanBlueprint(await read("blueprint")); if (!d) throw new Error("the data doesn't look right"); return d; };
 
+/** Federal public health emergencies that haven't run out. */
+export const phe = async () => { const d = await read("health"); return (Array.isArray(d?.list) ? d.list : []).filter(x => typeof x?.title === "string" && Array.isArray(x.states) && Date.now() - Date.parse(x.signed) < 90 * 864e5).map(x => ({ title: x.title, states: x.states.map(String), signed: Date.parse(x.signed), url: String(x.url) })); };
+
 let busy = null;
 /** Borders and deaths, fetched the first time somebody wants regions. */
 export function loadRegional() {

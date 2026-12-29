@@ -11,6 +11,14 @@ export const OUTLETS = {
   "propublica.org": "ProPublica", "bellingcat.com": "Bellingcat", "404media.co": "404 Media", "bleepingcomputer.com": "BleepingComputer", "netblocks.org": "NetBlocks", "nws.noaa.gov": "US National Weather Service", "who.int": "WHO",
 };
 
+// States and provinces, as postal code and name. Used to read emergency declarations and to ask FEMA about one state.
+export const STATES = {
+  US: "AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming",
+  CA: "BC British Columbia|AB Alberta|SK Saskatchewan|MB Manitoba|ON Ontario|QC Quebec|NB New Brunswick|NS Nova Scotia|PE Prince Edward Island|NL Newfoundland and Labrador|YT Yukon|NT Northwest Territories|NU Nunavut",
+};
+// Local newsrooms trusted to report an emergency declaration on their own, besides government sites and the outlets above. Any other site needs a second one to back it up.
+export const TRUSTED = ["cbc.ca", "ctvnews.ca", "globalnews.ca", "cp24.com", "aptnnews.ca", "nunatsiaq.com", "cabinradio.ca", "winnipegfreepress.com", "stateline.org", "newsfromthestates.com", "abcnews.go.com", "abcnews.com", "opb.org", "route-fifty.com", "statescoop.com", "govtech.com"];
+
 // Words whose posting rate on Bluesky is tracked.
 export const CHATTER = ["earthquake", "explosion", "power outage", "internet down", "evacuation"];
 
@@ -28,7 +36,7 @@ export const CATS = {
   incident: { name: "Accidents and explosions", d: "M12 3.5 22 20.5H2zM12 10v4.6M12 17.2v.6" },
   quake: { name: "Earthquakes", d: "M1.5 12H6l2.4-7 4 14.5 3-11 2 3.5H22.5" },
   storm: { name: "Tropical storms", d: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M8.5 11.5C8 6 13 2.5 19.5 3.5M15.5 12.5C16 18 11 21.5 4.5 20.5" },
-  weather: { name: "Severe weather (US)", fill: 1, d: "M13.5 1.5 4.5 14h6.2L9 22.5 19.5 9.5h-6.7z" },
+  weather: { name: "Severe weather (US and Canada)", fill: 1, d: "M13.5 1.5 4.5 14h6.2L9 22.5 19.5 9.5h-6.7z" },
   flood: { name: "Floods", d: "M2 8.5c3.3-3.4 5.5 2.6 10 0s6.7 2.4 10 0M2 15.5c3.3-3.4 5.5 2.6 10 0s6.7 2.4 10 0" },
   fire: { name: "Wildfires", fill: 1, d: "M12.5 1.5c.6 4.5 6 6.9 6 13a6.5 6.5 0 0 1-13 0c0-3.4 2-5 2.5-7.5 1.7 1 2.6 2.3 2.8 4 1.5-2.5 2.2-5.5 1.7-9.5z" },
   volcano: { name: "Volcanoes", d: "M2 21 8.5 10.5h7L22 21zM12 2.5v4M7 3.5l1.5 3.2M17 3.5l-1.5 3.2" },

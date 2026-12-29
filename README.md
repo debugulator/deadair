@@ -6,7 +6,7 @@ This isn't an official warning service. In an emergency, follow your local autho
 
 ## How it works
 
-It's a static page with no server and no keys. Each visitor's browser reads the public feeds directly. Two sources that browsers can't reach are downloaded when the site is deployed.
+It's a static page with no server and no keys. Each visitor's browser reads the public feeds directly. Three sources that browsers can't reach are downloaded when the site is deployed.
 
 ```
 site/app.js        starts everything and turns taps and keys into actions

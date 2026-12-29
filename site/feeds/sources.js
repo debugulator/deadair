@@ -61,20 +61,22 @@ async function eonet() {
   });
 }
 
-function middle(g) {
+export function middle(g) {
   const pts = (g.type === "Polygon" ? g.coordinates[0] : g.coordinates.flatMap(p => p[0]));
   return pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
 }
+// Alerts that local officials send through the weather service. None of them are about weather.
+const CIVIL = "Evacuation Immediate,Civil Danger Warning,Civil Emergency Message,Shelter In Place Warning,Nuclear Power Plant Warning,Radiological Hazard Warning,Hazardous Materials Warning,Law Enforcement Warning,911 Telephone Outage Emergency", GRAVEST = /evacuation|civil danger|shelter|nuclear|radiological/i;
 async function nws() {
   const base = "https://api.weather.gov/alerts/active?status=actual&";
-  const sets = await Promise.all(["severity=Extreme", "event=" + encodeURIComponent("Tsunami Warning,Tsunami Watch,Tsunami Advisory")].map(q => getJSON(base + q)));
+  const sets = await Promise.all(["severity=Extreme", "event=" + encodeURIComponent("Tsunami Warning,Tsunami Watch,Tsunami Advisory"), "event=" + encodeURIComponent(CIVIL)].map(q => getJSON(base + q)));
   const seen = new Set();
   return sets.flatMap(s => s.features).flatMap(f => {
     const p = f.properties; if (seen.has(p.id)) return []; seen.add(p.id);
     let at = f.geometry ? middle(f.geometry) : null;
     if (!at) { const st = (p.geocode?.UGC?.[0] || "").slice(0, 2), r = regionPoint("US", "#" + st); if (r) at = [r.lon, r.lat]; }
     if (!at) return [];
-    return [{ id: "nws:" + p.id, src: "US National Weather Service", cat: "weather", sev: /tornado warning|tsunami warning|flash flood warning/i.test(p.event) ? 3 : 2, title: p.event, place: cut(p.areaDesc || "", 90), lon: at[0], lat: at[1], cc: "US", time: utc(p.sent), url: "https://www.weather.gov/alerts",
+    return [{ id: "nws:" + p.id, src: "US National Weather Service", cat: CIVIL.includes(p.event) ? "incident" : "weather", sev: /tornado warning|tsunami warning|flash flood warning/i.test(p.event) || GRAVEST.test(p.event) ? 3 : 2, title: p.event, place: cut(p.areaDesc || "", 90), lon: at[0], lat: at[1], cc: "US", time: utc(p.sent), url: "https://www.weather.gov/alerts",
       facts: [["Ends", p.ends || p.expires ? new Date(p.ends || p.expires).toUTCString().slice(5, 22) + " UTC" : "Not given"]], note: cut(p.headline || "", 200) }];
   });
 }
@@ -356,11 +358,11 @@ export function mergeEvents(lists) {
     if (!(Math.abs(e.lon) <= 180 && Math.abs(e.lat) <= 90 && e.time > 0)) continue;
     e.title = String(e.title || "Untitled").slice(0, 300); e.place = String(e.place || "").slice(0, 200);
     const [d, t] = { quake: [120, 3e5], storm: [400, 3 * 864e5], volcano: [30, 60 * 864e5], fire: [15, 10 * 864e5], flood: [40, 10 * 864e5] }[e.cat] || [0, 0];
-    const twin = d && !e.items && out.find(o => o.cat === e.cat && !o.items && o.src !== e.src && Math.abs(o.time - e.time) < t && km(o, e) < d);
+    const twin = d && !e.items && !e.declared && out.find(o => o.cat === e.cat && !o.items && !o.declared && o.src !== e.src && Math.abs(o.time - e.time) < t && km(o, e) < d);
     if (twin) { twin.sev = Math.max(twin.sev, e.sev); twin.track ||= e.track; twin.also = [...(twin.also || []), [e.src, e.url]]; continue; }
     if (e.cc === undefined) e.cc = ccAt(e.lon, e.lat);
     // Headlines about a disaster an agency already lists belong with that entry.
-    const same = e.items && e.cat !== "conflict" && e.cat !== "incident" && out.filter(o => o.cat === e.cat && !o.items && Math.abs(o.time - e.time) < 2 * 864e5 && (o.cc === e.cc || km(o, e) < 600)).sort((a, b) => b.sev - a.sev || (b.mag || 0) - (a.mag || 0))[0];
+    const same = e.items && e.cat !== "conflict" && e.cat !== "incident" && out.filter(o => o.cat === e.cat && !o.items && !o.declared && Math.abs(o.time - e.time) < 2 * 864e5 && (o.cc === e.cc || km(o, e) < 600)).sort((a, b) => b.sev - a.sev || (b.mag || 0) - (a.mag || 0))[0];
     if (same) { same.news = [...(same.news || []), ...e.items]; continue; }
     out.push({ ...e });
   }

@@ -22,6 +22,7 @@ import { initSearch, focusSearch } from "./ui/search.js";
 import { glyph } from "./ui/parts.js";
 import { about } from "./ui/about.js";
 import * as rules from "./ui/how.js";
+import { emergencies, canadaWeather, bcEvacuations } from "./feeds/emergencies.js";
 import { groupReports, eventOf } from "./intel/incidents.js";
 
 const $ = s => document.querySelector(s), say = t => $("#live").textContent = t;
@@ -33,7 +34,7 @@ if (window.top !== window.self) { document.body.textContent = "Open this page di
 let due = 0;
 const later = () => { if (!due) due = setTimeout(() => { due = 0; think(); paint(); }, 150); };
 function think() {
-  D.events = src.mergeEvents([D.feeds.usgs, D.feeds.gdacs, D.feeds.eonet, D.feeds.nws, D.feeds.who, groupReports([...D.reports.news, ...D.reports.wiki], D.wars)].map(x => x || []));
+  D.events = src.mergeEvents([D.feeds.usgs, D.feeds.gdacs, D.feeds.eonet, D.feeds.nws, D.feeds.eccc, D.feeds.bc, D.feeds.who, D.feeds.declared, groupReports([...D.reports.news, ...D.reports.wiki], D.wars)].map(x => x || []));
   const told = new Set(), outages = [...D.reports.news, ...D.reports.wiki].filter(r => r.kind === "outage" && r.place && !told.has(r.text) && told.add(r.text)).map(r => ({ ...r.place, cat: "outage", sev: 2, title: r.text, place: r.place.name, time: r.time, dayOnly: r.dayOnly, url: r.url, outlet: r.outlet }));
   D.quiet = net.quietSpots(D, D.events, outages); D.stories = stories(D.reports.news, { events: D.events, shared: D.shared }); judge();
 }
@@ -146,7 +147,7 @@ $("#alerts").onclick = async () => {
 
 /* ---------- Links to a particular view ---------- */
 let pending = null, askHow = null;
-const readHash = () => { let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* broken link */ } const m = h.match(/^how(?::(country:[A-Z]{2}|region:[^:]{1,40}))?$/); if (m) askHow = { r: m[1] || "", until: Date.now() + 20000 }; else if (h.startsWith("s:") && Object.hasOwn(SECTIONS, h.slice(2))) { S.section = h.slice(2); S.panel = true; } else if (/^(country|region|plan|story|event|quiet|node|plant|choke|link|g):.{1,300}$/.test(h)) pending = { r: h, until: Date.now() + 60000 }; };
+const readHash = () => { let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* broken link */ } const m = h.match(/^how(?::(country:[A-Z]{2}|region:[^:]{1,40}))?$/); if (m) askHow = { r: m[1] || "", until: Date.now() + 20000 }; else if (h.startsWith("s:") && Object.hasOwn(SECTIONS, h.slice(2))) { S.section = h.slice(2); S.panel = true; } else if (/^(country|region|plan|soe|story|event|quiet|node|plant|choke|link|g):.{1,300}$/.test(h)) pending = { r: h, until: Date.now() + 60000 }; };
 const tryPending = () => { if (askHow !== null && (D.ratings.length > 5 || Date.now() > askHow.until)) { const r = askHow.r; askHow = null; explain(r); } if (!pending) return; if (details.openRef(pending.r) || Date.now() > pending.until) pending = null; };
 on("route", () => { if (!pending) history.replaceState(null, "", details.ref ? "#" + encodeURIComponent(details.ref) : location.pathname + location.search); });
 addEventListener("hashchange", () => { readHash(); tryPending(); change(); });
@@ -191,6 +192,9 @@ function start() {
     await Promise.all(Array.from({ length: 4 }, async () => { for (let a; (a = todo.shift());) { try { Object.assign(a, await src.adviceFor(a.slug)); } catch { continue; } if (todo.length % 12 === 0) later(); } }));
     store.set("advice", Object.fromEntries(Object.values(list).filter(a => a.level !== undefined).map(a => [a.cc, { changed: a.changed, level: a.level, words: a.words }])));
   }, false);
+  feed("declared", "States of emergency (US and Canada)", 1800, async () => { D.feeds.declared = await emergencies(); }, false);
+  feed("eccc", "Environment Canada warnings", 300, async () => { D.feeds.eccc = await canadaWeather(); });
+  feed("bc", "BC evacuation orders", 900, async () => { D.feeds.bc = await bcEvacuations(); }, false);
   feed("shared", "News shared on Mastodon", 600, async () => { D.shared = await src.shared(); }, false);
   feed("trends", "Trending topics (Bluesky)", 600, async () => { D.trends = await src.trends(); }, false);
   feed("official", "Cloud providers' own status pages", 300, async () => { D.official = await net.official(); if (Object.values(D.official).every(o => !o.readable)) throw new Error("no status page answered"); }, false);

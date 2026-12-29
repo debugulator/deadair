@@ -20,8 +20,10 @@ export function standing({ tier, names = [] }) {
   return `${kind}${n ? ` (${n})` : ""}: ${tier === 1 ? "10,000" : "1,000"} or more deaths this year or last`;
 }
 /** What one event listed by an agency adds to a rating, as [part, points, reason, repeats], or null. Set trend to leave out feeds whose history is incomplete. */
-export function weigh(e, now, trend) {
-  const official = e.src.startsWith("US National"); if ((e.began ?? e.time) > now || !e.ongoing && now - e.time > RULES.days * DAY) return null;
+export function weigh(e, now, trend, region) {
+  // A declaration counts in full for as long as it's in force, however old its headlines are.
+  if (e.declared) { const d = e.declared, R = RULES.declared; return d.since > now || d.ended && d.ended <= now || e.time > now ? null : ["disaster", (region ? d.local ? R.local : R.state : d.local ? R.nation / 2 : R.nation) * trust(d), `${e.title}, ${d.support > 2 && d.sources.length < 2 ? "from an official source" : d.sources.length === 1 ? `only ${d.sources[0]} so far` : `${d.sources.length} sites`}`]; }
+  const official = e.src.startsWith("US National") || e.src === "Environment Canada"; if ((e.began ?? e.time) > now || !e.ongoing && now - e.time > RULES.days * DAY) return null;
   if (trend && official) return null;   // expired warnings leave the feed, so any warning would look like a rise
   if (e.cat === "health") return ["health", RULES.disease[e.sev === 2 ? 2 : 1], e.title];
   if (e.sev < 2 && e.cat === "quake" && e.mag < RULES.quake) return null;
@@ -31,13 +33,17 @@ export function weigh(e, now, trend) {
  * Add up events for each country or region. at(e) says which one an event belongs to, or null.
  * An event in the news is worth its severity, times how well supported it is, times how recent it is. Repeating a headline changes only the second.
  */
-export function addEvents({ events, wars = {} }, now, trend, at, add) {
-  const by = new Map();
+export function addEvents({ events, wars = {} }, now, trend, at, add, region = false) {
+  const by = new Map(), held = new Map(), states = new Set(events.filter(e => e.declared && !e.declared.ended && !e.declared.local).map(e => e.place));
   for (const e of events) {
     const k = at(e); if (!k) continue;
-    if (!e.items) { const p = weigh(e, now, trend); if (p) add(k, ...p); continue; }
+    if (!e.items) {
+      const p = weigh(e, now, trend, region); if (!p) continue;
+      if (e.declared && !region) { held.set(k, (held.get(k) || 0) + 1); if (held.get(k) > RULES.declared.most) continue; }
+      add(k, ...p); continue;
+    }
     for (const set of e.incidents || [e.items]) {
-      const seen = set.filter(i => i.time <= now && !(trend && i.live)), d = seen.length && describe(seen, e.cat), left = d ? fade((now - d.first) / DAY) : 0;
+      const seen = set.filter(i => i.time <= now && !(trend && i.live)), d = seen.length && describe(seen, e.cat), left = d && !(d.type === "emergency" && states.has(e.place)) ? fade((now - d.first) / DAY) : 0;   // headlines about a declaration that is already counted add nothing
       if (left) (by.get(k) || by.set(k, []).get(k)).push({ e, d, share: left * trust(d) });
     }
   }

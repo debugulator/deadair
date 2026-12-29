@@ -11,7 +11,7 @@ import { divide } from "./map.js";
 import { clashes } from "../intel/status.js";
 import { shown } from "./filters.js";
 import { graph } from "./graph.js";
-import { ext, seg, eventRow, riskRow, market, linkRow, bars, quietRow, empty, rated, homeRow, regionRow, planCard, storyRow, clashRow } from "./parts.js";
+import { ext, seg, eventRow, riskRow, market, linkRow, bars, quietRow, empty, rated, homeRow, regionRow, planCard, storyRow, clashRow, soeRow, declared } from "./parts.js";
 
 export const local = { q: "", watchOnly: false };   // things that don't need saving
 const go = b => b.cc ? "country:" + b.cc : b.plant ? "plant:" + b.plant : b.id?.startsWith("quiet:") ? "quiet:" + b.id : b.id ? "event:" + b.id : null;
@@ -23,6 +23,7 @@ function overview() {
   return html`${!T.at && D.stories.length ? html`<h3 class="sub">Breaking</h3>${D.stories.slice(0, 3).map(x => storyRow(x))}<button class="link" data-goto="feed:breaking">All breaking stories</button>` : ""}<h3 class="sub">${T.at ? "At that moment" : "Right now"}</h3><ul class="points">${D.brief.length ? D.brief.map(b => html`<li><button ${b.go.tab ? html`data-goto="feed:odds"` : html`data-open="${go(b.go)}"`}>${b.text}</button></li>`) : html`<li class="empty">Nothing stands out in the feeds.</li>`}</ul>
   <h3 class="sub">Your watchlist</h3>${watch.length ? html`${watch.map(riskRow)}<button class="link" data-do="unwatch-all">Clear watchlist</button>` : html`<p class="meta">Pick the governments you want to keep an eye on. They stay at the top here, and alerts cover them. You can also open any country and press Watch.</p><div class="sets">${WATCHSETS.map((w, i) => html`<div><button class="btn" data-do="watchset" data-val="${i}">${w.name}</button><p class="meta">${w.cc.map(c => ctry.get(c)?.name).join(", ")}. ${ext(w.url, w.source)}</p></div>`)}<div><button class="btn" data-do="watchset" data-val="top">The five highest rated today</button><p class="meta">${D.ratings.slice(0, 5).map(r => r.name).join(", ")}</p></div></div>`}
   <h3 class="sub">${watch.length ? "Highest risk elsewhere" : "Highest risk"}</h3>${top.map(riskRow)}<button class="link" data-goto="countries:risk">All rated countries</button><button class="link" data-do="how">How ratings work</button>
+  ${(l => l.length ? html`<h3 class="sub">States of emergency</h3><p class="meta">In force in the US and Canada.</p>${l.slice(0, 5).map(soeRow)}<button class="link" data-open="soe:all">All ${l.length} emergencies</button>` : "")(declared().filter(e => !e.declared.ended))}
   ${D.home.length ? html`<h3 class="sub">Governments and their own people</h3><p class="meta">Warning signs reported at home in the past 14 days.</p>${D.home.slice(0, 4).map(homeRow)}<button class="link" data-goto="countries:home">All countries</button>` : ""}
   ${planCard(summary(D.blueprint))}
   ${warned.length ? html`<h3 class="sub">Changed travel warnings</h3>${warned.map(a => html`<button class="item" data-open="country:${a.cc}"><strong>${ctry.get(a.cc)?.name}</strong><span>${a.note || a.words[0]}</span><small>UK Foreign Office, ${ago(a.changed)}</small></button>`)}` : ""}

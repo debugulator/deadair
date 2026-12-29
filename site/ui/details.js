@@ -1,5 +1,5 @@
 // The details panel: everything known about one country, event, place or link.
-import { CATS, SEV } from "../config.js";
+import { CATS, SEV, STATES } from "../config.js";
 import { S, D, emit } from "../core/state.js";
 import { html, render } from "../core/html.js";
 import { ago, when, plural } from "../core/time.js";
@@ -9,16 +9,17 @@ import { SIGNS, pressure } from "../intel/home.js";
 import * as rel from "../intel/relations.js";
 import * as src from "../feeds/sources.js";
 import { regionCodes, regionSignal } from "../feeds/network.js";
-import { loadRegional } from "../feeds/local.js";
+import { loadRegional, phe } from "../feeds/local.js";
+import { fema } from "../feeds/emergencies.js";
 import { areas, area, areaAt, areasIn } from "../core/areas.js";
 import { placed, wired, adviceNaming, span } from "../intel/regional.js";
 import { summary, lasting, MATCH } from "../intel/blueprint.js";
 import { standing } from "../intel/stories.js";
 import { compare } from "../intel/status.js";
 import { setFocus, fly, frame, paintMap } from "./map.js";
-import { ext, eventRow, market, linkRow, linkText, report, spark, quietRow, change, incident, rated, regionRow, riskRow, stack, planCard } from "./parts.js";
+import { ext, eventRow, market, linkRow, linkText, report, spark, quietRow, change, incident, soeRow, declared, rated, regionRow, riskRow, stack, planCard } from "./parts.js";
 
-const $ = s => document.querySelector(s), extra = new Map(), openParts = new Set(["latest", "who", "sharing", "counts", "why", "warn", "home", "events", "rnet", "regions", "over", "agencies"]);
+const $ = s => document.querySelector(s), extra = new Map(), openParts = new Set(["latest", "who", "sharing", "soe", "fema", "newsfor", "counts", "why", "warn", "home", "events", "rnet", "regions", "over", "agencies"]);
 export let ref = null;
 /** Fetch something once per item, then redraw. */
 function lazy(key, run) {
@@ -48,6 +49,7 @@ const KINDS = {
       ${cc === "US" ? part("plan", "Project 2025", planCard(summary(D.blueprint))) : ""}
       ${part("regions", "By region", areas ? (l => html`${l.slice(0, 8).map(regionRow)}${l.length ? "" : html`<p class="meta">Nothing has been placed in a particular region.</p>`}${areasIn(cc).length > 1 ? html`<details class="plain"><summary>All ${areasIn(cc).length} regions</summary><div class="names">${[...areasIn(cc)].sort((x, y) => x.name.localeCompare(y.name)).map(x => html`<button class="pin" data-open="region:${x.id}">${x.name}</button>`)}</div></details>` : ""}<button class="link" data-do="regions">${S.split ? "Show whole countries on the map" : "Show regions on the map"}</button>`)(D.regional.filter(x => x.cc === cc && x.score)) : html`<button class="btn" data-do="regions">Break down by region</button>`)}
       ${part("links", "Who it's in conflict with", mine.length || act ? html`${mine.map(linkRow)}${!mine.length ? html`<p class="meta">No reported actions in the past 7 days.</p>` : ""}` : "", mine.length ? plural(mine.reduce((n, l) => n + l.n, 0), "report") : "")}
+      ${part("soe", "States of emergency", (l => l.length ? html`${l.slice(0, 6).map(soeRow)}${l.length > 6 ? html`<button class="link" data-open="soe:all">All ${l.length} emergencies</button>` : ""}` : "")(declared(cc)), declared(cc).filter(e => !e.declared.ended).length || "")}
       ${part("events", "Events, past 7 days", ev.length ? html`${ev.slice(0, 12).map(eventRow)}${ev.length > 12 ? html`<p class="meta">and ${ev.length - 12} more</p>` : ""}` : "", ev.length || "")}
       ${part("odds", "Betting odds", mk.length ? mk.slice(0, 8).map(market) : "", mk.length || "")}
       ${part("inet", "Internet", html`${q.map(quietRow)}${R.length > 2 ? html`<p class="meta">Internet routes visible to the world, past ${R.length} days: ${R.at(-1).n.toLocaleString()} now. ${fell > .1 ? html`<strong class="bad">Down ${Math.round(fell * 100)}% from the peak.</strong>` : "Normal."}</p>${spark(R, `Internet routes per day, from ${R[0].n} to ${R.at(-1).n}`)}<p class="meta">A sudden fall can mean a shutdown ordered by the government.</p>` : html`<p class="meta">${rt.busy ? "Loading." : "No route history available."}</p>`}`, q.some(x => !x.known) ? "quiet spot" : "")}
@@ -67,22 +69,32 @@ const KINDS = {
   region(id) {
     if (!areas) { loadRegional().then(() => { if (ref === "region:" + id) openRef(ref); }, () => {}); return { title: "Loading region", sub: "Fetching borders", color: "var(--line)", body: "" }; }
     const a = area(id); if (!a) return null; const land = ctry.get(a.cc)?.name || "", r = D.regional.find(x => x.id === id), whole = rated(a.cc), here = o => areaAt(o.lon, o.lat, { cc: a.cc }) === a;
-    const ev = D.events.filter(e => e.cc === a.cc && (e.ongoing || Date.now() - e.time < 7 * 864e5) && placed(e) === a).sort((x, y) => y.sev - x.sev || y.time - x.time), sig = D.quiet.flatMap(q => q.signals.filter(s => wired(s) === a).map(s => ({ q, s }))), wide = D.quiet.filter(q => !q.known && q.cc === a.cc && q.signals.some(s => s.whole));
+    const ev = D.events.filter(e => e.cc === a.cc && (e.ongoing || Date.now() - e.time < 7 * 864e5) && placed(e) === a && !e.declared).sort((x, y) => y.sev - x.sev || y.time - x.time), sig = D.quiet.flatMap(q => q.signals.filter(s => wired(s) === a).map(s => ({ q, s }))), wide = D.quiet.filter(q => !q.known && q.cc === a.cc && q.signals.some(s => s.whole));
+    const soes = declared(a.cc).filter(e => areaAt(e.lon, e.lat, { cc: a.cc }) === a), post = a.cc === "US" && STATES.US.split("|").find(x => x.slice(3) === a.name)?.slice(0, 2), fed = post ? lazy("fema:" + post, () => fema(post)) : null, sick = post ? lazy("phe", phe) : null, phes = (sick?.data || []).filter(x => x.states.includes(a.name));
     const near = [...D.regions, ...D.pops].filter(n => Math.abs(n.lat - a.lat) < 30 && areaAt(n.lon, n.lat) === a), plants = D.plants.filter(p => p.cc === a.cc && here(p)), toll = D.deaths?.regions[id], lost = D.deaths?.unplaced[a.cc], vague = D.events.filter(e => e.cc === a.cc && e.rough && e.items).reduce((n, e) => n + e.count, 0);
     const codes = lazy("codes:" + a.cc, () => regionCodes(a.cc)), code = codes.data?.[a.id.split("-").pop()], live = code ? lazy("signal:" + code, () => regionSignal(code)) : null, slug = D.advice[a.cc]?.slug, words = slug ? lazy("words:" + slug, () => src.adviceText(slug)) : null, told = words?.data ? adviceNaming(a, words.data) : [];
     const line = (l, what) => { if (l.length < 4) return ""; const top = [...l].sort((x, y) => x.n - y.n)[Math.floor(l.length * .9)].n, now = l.at(-1).n, pc = Math.round(now / (top || 1) * 100); if (top < 20) return html`<p class="meta">${what}: too few here to measure.</p>`; return html`<p class="meta">${what}: ${pc < 80 ? html`<strong class="bad">${pc}% of its usual high</strong>` : `${Math.min(100, pc)}% of its usual high`}, past two days.</p>${spark(l, `${what} over two days, now ${pc}% of the usual high`, true)}`; };
     return { title: a.name, at: null, area: a, fly: [a, a.box[2] - a.box[0] > 12 ? 3.6 : 5], color: r?.level.sev ? r.level.color : "var(--line)", save: { place: land + (r ? `, risk ${r.score} of 100` : "") }, country: a.cc,
       sub: r ? `${land}. Risk ${r.score} of 100, ${r.level.name.toLowerCase()}, ${change(r.change)}` : `${land}. Nothing recorded here`,
       body: html`${a.note ? html`<p class="alarm calm">${a.note}</p>` : ""}${r?.parts.length ? part("why", "Why this rating", scores(r, "region:" + a.id)) : ""}
+      ${part("soe", "State of emergency", soes.length ? soes.map(soeRow) : "", soes.some(e => !e.declared.ended) ? "in force" : "")}
       <p class="meta">${r?.score >= 15 ? "" : "Nothing recorded doesn't mean safe. "}${vague ? `${plural(vague, "recent report")} about ${land} didn't name a region, so ${vague === 1 ? "it isn't" : "they aren't"} counted here.` : ""}</p>
       ${toll ? part("toll", "Deaths from organised violence", html`<p><strong>${toll[0].toLocaleString("en")} deaths</strong> in ${plural(toll[1], "recorded event")}, ${span(D.deaths)}.</p>${toll[2].length ? html`<p class="meta">Deadliest between: ${toll[2].join("; ")}.</p>` : ""}<p class="meta">From the ${ext("https://ucdp.uu.se", "Uppsala Conflict Data Program")}. Early figures that can change.${lost ? ` Another ${lost[0].toLocaleString("en")} deaths in ${land} couldn't be tied to a region.` : ""}</p>`, toll[0].toLocaleString("en")) : ""}
       ${r?.signs ? part("home", "Government warning signs here", html`${Object.entries(r.signs).map(([k, l]) => html`<div class="sign on"><strong>${SIGNS[k].name}</strong></div><ul class="reports">${l.slice(0, 5).map(report)}</ul>`)}<p class="meta">Reports from the past 14 days that name a place here. Software picks them out, so check the wording.</p>`) : ""}
       ${part("rnet", "Internet", html`${sig.length ? html`<ul class="reports">${sig.map(({ q, s }) => html`<li><button class="pin" data-open="quiet:${q.id}">${s.says}</button><small>${s.known ? "Long-running" : ago(s.since)}</small></li>`)}</ul>` : html`<p class="meta">No unusual drop detected here.</p>`}${wide.map(quietRow)}${live?.data ? html`${line(live.data.pings, "Networks answering")}${line(live.data.routes, "Internet routes")}` : html`<p class="meta">${codes.busy || live?.busy ? "Loading live signals." : "No live signal is available for this region."}</p>`}${near.length ? html`<table class="tbl">${near.slice(0, 20).map(n => html`<tr><td><button class="pin" data-open="node:${n.id}">${n.net}, ${n.name}</button></td><td class="${n.state === "down" ? "bad" : ""}">${n.words}</td></tr>`)}</table>` : html`<p class="meta">No Cloudflare site or cloud region is based here.</p>`}`, sig.some(x => !x.s.known) ? "drop detected" : "")}
+      ${fed ? part("fema", "Federal declarations", html`${phes.map(x => html`<div class="fed"><strong>${ext(x.url, "Public health emergency: " + x.title)}</strong><small>Signed ${ago(x.signed)}. These last 90 days unless renewed.</small></div>`)}${fed.data?.length ? fed.data.slice(0, 10).map(x => html`<div class="fed"><strong>${ext(x.url, `${x.type}: ${x.title}`)}</strong><small>Declared ${ago(x.declared)}, for ${plural(x.areas, "county or area", "counties or areas")}. ${x.to ? "The event ended " + ago(x.to) : "The event is still going"}.</small></div>`) : html`<p class="meta">${fed.busy ? "Asking FEMA." : fed.failed ? "FEMA can't be reached right now." : "FEMA has declared nothing here in the past four months."}</p>`}<p class="meta">FEMA often approves aid months after a disaster, so these don't affect the rating.</p>`, fed.data?.length || "") : ""}
       ${part("events", "Events, past 7 days", ev.length ? html`${ev.slice(0, 12).map(eventRow)}${ev.length > 12 ? html`<p class="meta">and ${ev.length - 12} more</p>` : ""}` : "", ev.length || "")}
       ${part("warn", "Official travel warning", D.advice[a.cc] ? html`${told.length ? html`<ul class="reports">${told.map(t => html`<li>${t}</li>`)}</ul>` : html`<p class="meta">${words?.busy ? "Loading." : `The advice doesn't name ${a.name}. For all of ${land}: ${(D.advice[a.cc].words || ["checking"]).map(w => w.toLowerCase()).join(", ")}.`}</p>`}${ext(D.advice[a.cc].url, "UK Foreign Office advice", "go")}` : "")}
       ${part("sites", "Nuclear plants", plants.length ? plants.map(p => html`<button class="item" data-open="plant:${p.id}"><strong>${p.name}</strong><small>${D.near.some(n => n.plant.id === p.id) ? "Danger reported nearby" : "Nothing reported nearby"}</small></button>`) : "", plants.length || "")}
       ${part("over", "Across " + land, whole ? html`${riskRow(whole)}<p class="meta">Betting odds, the travel warning level and national policies cover the whole country, so they count there and not here.</p>` : "")}
       ${posts(a.name)}<p class="meta">Regional borders come from Natural Earth and some are a few years old.</p>` };
+  },
+  soe() {
+    const all = declared(), on = all.filter(e => !e.declared.ended), list = (l, name) => l.length ? html`<h3>${name}</h3>${l.map(soeRow)}` : "", pick = (cc, local) => on.filter(e => e.cc === cc && e.declared.local === local); if (!all.length) return D.feeds.declared ? { title: "States of emergency", sub: "None found in the US or Canada", color: "var(--line)", save: null, body: "" } : null;
+    return { title: "States of emergency", sub: `${on.length} in force in the US and Canada`, color: SEV[2].color, save: { place: "US and Canada" },
+      body: html`${list(pick("US", false), "US states")}${list(pick("CA", false), "Canadian provinces and territories")}${list([...pick("US", true), ...pick("CA", true)], "Local emergencies")}${list(all.filter(e => e.declared.ended), "Lifted in the past three days")}
+      <p class="meta">No agency publishes one list of these, so software finds them in news articles and government pages people link to. A declaration needs a trusted site or two separate ones behind it. Some will be missing, and some may have ended without a headline. Without news, storms drop off after 14 days and others after 30.</p>
+      <p>${ext("https://www.fema.gov/disaster/declarations", "FEMA's list of federal declarations", "go")}</p>` };
   },
   plan() {
     const p = summary(D.blueprint); if (!p) return null; const all = D.blueprint.goals, LEFT = ["Not started", "Under way", "Carried out"], goal = g => html`<li>${ext("https://www.project2025.observer/en/objective/" + encodeURIComponent(g[0]), g[2])}<small>${LEFT[g[3]]}${g[4] ? " " + date(g[4]) : ""}${g[6] ? ". Court orders involved" : ""}</small></li>`, table = l => html`<table class="tbl plan">${l.map(x => html`<tr><td>${x.name}${stack(x, x.name)}</td><td>${x.done} of ${x.all}</td></tr>`)}</table>`;

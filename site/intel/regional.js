@@ -18,7 +18,7 @@ function tally({ events, wars, quiet, deaths, reports }, now, trend) {
   const out = new Map(), at = a => out.get(a.id) || out.set(a.id, { area: a, raw: {}, why: {} }).get(a.id);
   const add = (a, part, pts, why, repeats) => { if (a && pts > 0) tot(at(a), part, pts, why, repeats); };
   for (const [id, [n]] of Object.entries(deaths?.regions || {})) add(area(id), "conflict", toll(n), `${n.toLocaleString("en")} deaths from organised violence, ${span(deaths)}`);
-  addEvents({ events, wars }, now, trend, e => e.cat === "health" ? null : placed(e), add);
+  addEvents({ events, wars }, now, trend, e => e.cat === "health" ? null : placed(e), add, true);
   for (const q of quiet) if (!q.known) for (const s of q.signals) if (s.since <= now) add(wired(s), "internet", s.weight * RULES.internet, s.says);
   // Warning signs reported in one place, such as troops sent to a city. A tightening grip on power is about the whole country, wherever it's announced.
   const signs = new Map(); if (reports) for (const { k, r, p, again } of warnings([...reports.wiki, ...reports.news], now, RULES.sign.days, trend)) { const a = k !== "grip" && placed({ ...p, place: p.name }); if (!a) continue; const s = signs.get(a) || signs.set(a, {}).get(a); (s[k] ??= []).push(r); if (!again) s[k].events = (s[k].events || 0) + 1; }

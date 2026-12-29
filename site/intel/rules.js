@@ -17,6 +17,7 @@ export const RULES = {
   fade: { full: 1, half: 1.5, days: 5 }, days: 3,                             // events in the news fade; ones from agencies count for three days or while they last
   event: { 1: 1, 2: 9, 3: 22 }, fire: .3, drought: 4, quake: 5,               // small wildfires are common, droughts are slow, and weak earthquakes don't count
   warning: { 2: 2, 3: 8, share: 1 / 4, most: 5 },                             // US weather warnings: repeats add a quarter each, up to five zones in all
+  declared: { state: 15, local: 5, nation: 2, most: 5 },                      // an emergency in force: for that state, for a town in it, and for the country, counting up to five
   disease: { 1: 2, 2: 6 }, internet: 6, market: 14, advice: [0, 2, 4, 7, 10],
   sign: { first: 4, more: 1, most: 7, days: 14 },
 };
