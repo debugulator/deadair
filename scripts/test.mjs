@@ -162,7 +162,7 @@ globalThis.fetch = async u => {
   calls[u] = (calls[u] || 0) + 1;
   if (!u.includes("ioda")) return files(u);
   if (u.includes("entities/query") || calls[u] === 1) throw new TypeError("Failed to fetch");
-  return { ok: true, headers: { get: () => null }, json: async () => ({ data: u.includes("entityType=region") ? [alert("region", "4486", "Táchira", 125), alert("region", "9", "Nowhere at all", 100)] : [alert("country", "VE", "Venezuela", 100)] }) };
+  return Response.json({ data: u.includes("entityType=region") ? [alert("region", "4486", "Táchira", 125), alert("region", "9", "Nowhere at all", 100)] : [alert("country", "VE", "Venezuela", 100)] });
 };
 const found = (await net.ioda()).map(d => d.name).sort();
 assert.deepEqual(found, ["Táchira, Venezuela", "Venezuela"]);
