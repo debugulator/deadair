@@ -1,6 +1,7 @@
 // Every live feed. Each one returns plain objects; nothing here touches the page.
 import { OUTLETS, CHATTER } from "../config.js";
 import { readPage } from "../core/html.js";
+import { store } from "../core/state.js";
 import { findPlace, ccAt, km, countryByName, regionPoint, ctry, mentions, norm } from "../core/geo.js";
 
 export async function getJSON(url, ms = 25000) {
@@ -83,7 +84,7 @@ async function who() {
 
 /* ---------- Conflict, from Wikipedia ---------- */
 
-const wiki = page => getJSON(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=text&format=json&formatversion=2&redirects=1&origin=*`)
+const wiki = page => getJSON(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=text&format=json&formatversion=2&redirects=1&maxage=300&smaxage=300&origin=*`)
   .then(d => { if (!d.parse) throw new Error("page missing"); return readPage(d.parse.text); });
 const MONTHS = "January February March April May June July August September October November December".split(" ");
 
@@ -105,12 +106,23 @@ export function parseCurrentEvents(doc, day) {
   }
   return out;
 }
-const oldDays = new Map();   // days that are over rarely change, so read them once
-async function currentEvents() {
-  const now = new Date(), days = Array.from({ length: 14 }, (_, n) => n).map(n => Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - n));
-  const got = await Promise.allSettled(days.map(async (t, n) => { if (n > 2 && oldDays.has(t)) return oldDays.get(t); const d = new Date(t); const l = parseCurrentEvents(await wiki(`Portal:Current_events/${d.getUTCFullYear()}_${MONTHS[d.getUTCMonth()]}_${d.getUTCDate()}`), t); if (n > 2) oldDays.set(t, l); return l; }));
-  if (got.every(g => g.status === "rejected")) throw got[0].reason;
-  return got.flatMap(g => g.value || []).map(report).filter(Boolean);
+const pause = ms => new Promise(f => setTimeout(f, ms));
+const slim = l => l.map(({ text, url, outlet, topic, topics, kind, time }) => ({ text, url, outlet, topic, topics: topics.slice(0, 3), kind, time }));
+const readDays = new Map();
+/** The past 14 days, newest first, read one page at a time because Wikipedia limits how fast it can be read. Days that are over are kept on the device. */
+async function currentEvents(onPart) {
+  const today = Math.floor(Date.now() / 864e5) * 864e5, kept = store.get("wiki-days", {}), all = () => [...readDays.values()].flat().map(report).filter(Boolean); let why = null, wins = 0;
+  for (const [k, l] of Object.entries(kept)) if (+k > today - 14 * 864e5 && Array.isArray(l) && !readDays.has(+k)) readDays.set(+k, l.filter(x => typeof x?.text === "string").map(x => ({ ...x, text: x.text.slice(0, 1200), topics: Array.isArray(x.topics) ? x.topics.map(String) : [], dayOnly: true, via: "Wikipedia" })));
+  for (const k of readDays.keys()) if (k <= today - 14 * 864e5) readDays.delete(k);
+  if (readDays.size) onPart?.(all());
+  for (let n = 0; n < 14; n++) {
+    const t = today - n * 864e5, d = new Date(t); if (n > 2 && kept[t]) continue;
+    for (let tries = 0; tries < 3; tries++) try { readDays.set(t, parseCurrentEvents(await wiki(`Portal:Current_events/${d.getUTCFullYear()}_${MONTHS[d.getUTCMonth()]}_${d.getUTCDate()}`), t)); wins++; if (n > 2) kept[t] = slim(readDays.get(t)); break; }
+      catch (e) { why = e; if (!/429|50\d|reached/.test(e.message)) break; await pause(4000 * (tries + 1)); }
+    if (n === 1 || n === 4) onPart?.(all()); await pause(350);
+  }
+  store.set("wiki-days", Object.fromEntries(Object.entries(kept).filter(([k]) => +k > today - 15 * 864e5)));
+  if (!wins && why) throw why; return all();
 }
 
 /** Active wars: {country code: {tier, names}}. Only each conflict's main country is used, because the lists also name every country it has spilled into. */

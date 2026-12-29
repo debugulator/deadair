@@ -88,6 +88,12 @@ for (const [text, want] of [
   ["Israeli airstrike kills 14 in southern Lebanon", "IL>LB attack"],
   ["Cuba severs diplomatic relations with the United States in response", "CU>US diplomatic"],
   ["Major airlines halt flights to Cuba after US air strikes", "US>CU attack"],
+  ["The Dominican Republic government seizes 70,000 gallons of fuel from the Comoros Islands-flagged merchant vessel Grace docked in Bajos de Haina", null],
+  ["Did Cuba's missiles, drones really pose a threat to the US?", null], ["From the Bay of Pigs to Havana air strikes: A timeline of US-Cuba tensions", null],
+  ["In a call with Finland's president, Russian President Vladimir Putin said that a cruise missile shot down by Finland last week had entered Finnish airspace due to a technical malfunction.", "FI>RU incident"],
+  ["The Sudanese Armed Forces subdues a cross-border attack from Ethiopia by the Rapid Support Forces and claims to have killed dozens of militants.", "Rapid Support Forces>SD attack"],
+  ["Yemen's government says it has bombed Houthi positions in Taiz, Lahij and Marib amid intense fighting.", "YE>Houthis attack"], ["Seven people are killed and 60 others are injured in a Houthi drone strike on a school in Taiz, Yemen.", "Houthis>YE attack"],
+  ["Ukraine shoots down 45 Russian drones overnight", "RU>UA attack"],
   ["Drone attack kills Indian seafarer on Antigua and Barbuda-flagged vessel", null],
   ["Gunmen kill at least 21 in Nigeria's northwest ahead of election rally", null],
   ["At least 23 civilians are killed and 33 others are injured in clashes between the Sudanese Armed Forces and Rapid Support Forces in and around Metemma, Amhara Region, Ethiopia.", "SD>Rapid Support Forces clash"],
@@ -107,6 +113,10 @@ for (const [text, want, cc] of [
   ["Iran imposes internet blackout as protests spread", "silence", "IR"],
   ["President declares martial law in South Korea", "powers", "KR"],
   ["Junta in Mali extends transition, bans opposition parties", "grip", "ML"],
+  ["Pakistani security personnel closes an Al Jazeera office in Islamabad following the government's order to ban its operations in the country", "silence", "PK"],
+  ["The Nigerian Court of Appeal upholds a ruling invalidating the African Democratic Congress's nomination of former vice president Atiku Abubakar", "grip", "NG"],
+  ["The Supreme Court of Thailand suspends 25 senators from their legislative duties", "grip", "TH"],
+  ["Italy bans social media accounts for those younger than 13", null], ["A state of emergency is declared in Christchurch in New Zealand as a bushfire threatens West Melton", null],
   ["Governor declares state of emergency in Wyoming after winter storm", null], ["Soldiers kill 12 militants in raid near Maiduguri, Nigeria", null], ["Coup anniversary marked in Chile", null], ["Major airlines halt flights to Cuba after US air strikes", null],
 ]) { assert.equal(hm.sign(text), want, text); if (want) assert.equal(hm.pressure([{ ...src.report({ text, kind: "civic" }), time: now - h }], [], now)[0]?.cc, cc, text); }
 assert.equal(hm.pressure([{ ...src.report({ text: "Israeli troops open fire on demonstrators in southern Lebanon", kind: "civic" }), time: now - h }], [], now).filter(x => x.cc === "LB").length, 0, "another country's army isn't Lebanon's government");

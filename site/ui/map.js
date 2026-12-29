@@ -22,7 +22,7 @@ const icon = (cat, sev) => { const size = { 1: 22, 2: 28, 3: 36 }[sev]; return c
 const arrow = color => canvas(16, x => { x.fillStyle = color; x.strokeStyle = INK; x.lineWidth = 1; x.beginPath(); x.moveTo(8, 1); x.lineTo(14.5, 14); x.lineTo(8, 10.5); x.lineTo(1.5, 14); x.closePath(); x.fill(); x.stroke(); });
 const plant = color => canvas(16, x => { x.translate(8, 8); x.fillStyle = INK; x.beginPath(); x.arc(0, 0, 7.5, 0, 7); x.fill(); x.fillStyle = color; for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 6.4, i * 2.094 - 2.094, i * 2.094 - 1.047); x.fill(); } x.fillStyle = INK; x.beginPath(); x.arc(0, 0, 1.9, 0, 7); x.fill(); });
 const choke = color => canvas(18, x => { x.translate(9, 9); x.rotate(Math.PI / 4); x.fillStyle = INK; x.strokeStyle = color; x.lineWidth = 2.2; x.beginPath(); x.rect(-4.6, -4.6, 9.2, 9.2); x.fill(); x.stroke(); });
-export const LINKS = { attack: ["#ff6b6b", "attacks on"], clash: ["#ff9d3d", "clashes with"], diplomatic: ["#8fc3e8", "diplomatic action against"] };
+export const LINKS = { attack: ["#ff6b6b", "attacks on"], clash: ["#ff9d3d", "clashes with"], diplomatic: ["#8fc3e8", "diplomatic action against"], incident: ["#e3d27a", "airspace or border incident with"] };
 export const TINT = { 1: "#5f583f", 2: "#875628", 3: "#933339" };
 
 const at = z => ["interpolate", ["linear"], ["zoom"], ...z], state = (...v) => ["match", ["get", "state"], ...v];
@@ -109,7 +109,7 @@ export function paintMap() {
   if (on("links") || S.section === "links") for (const l of D.links) {
     const a = actor(l.from), b = actor(l.to); if (!a || !b || geo.km(a, b) < 120) continue; const c = curve(a, b), dim = !!focus?.actors && !focus.actors.some(x => x === l.from || x === l.to) || !!focus?.link && focus.link !== l.id;
     const p = { id: l.id, color: LINKS[l.type][0], w: Math.min(6, 1.2 + l.n * .5), dim, icon: "tip-" + l.type, turn: c.turn, title: `${a.name}: ${LINKS[l.type][1]} ${b.name}`, sub: `${l.n} report${l.n === 1 ? "" : "s"} in 7 days` };
-    arcs.push({ type: "Feature", geometry: { type: "LineString", coordinates: c.pts }, properties: p }); if (l.type !== "clash") tips.push({ type: "Feature", geometry: { type: "Point", coordinates: c.pts.at(-1) }, properties: p });
+    arcs.push({ type: "Feature", geometry: { type: "LineString", coordinates: c.pts }, properties: p }); if (l.type !== "clash" && l.type !== "incident") tips.push({ type: "Feature", geometry: { type: "Point", coordinates: c.pts.at(-1) }, properties: p });
   }
   setData("arcs", arcs); setData("tips", tips);
   const lv = { risk: () => D.ratings.map(r => [r.cc, r.level.sev]), advice: () => Object.values(D.advice).map(a => [a.cc, [0, 1, 1, 2, 3][a.level || 0]]), activity: () => D.activity.map(a => [a.cc, a.out >= 8 ? 3 : a.out >= 3 ? 2 : a.out ? 1 : 0]), home: () => D.home.map(h => [h.cc, h.level]), wars: () => Object.entries(D.wars).map(([cc, w]) => [cc, w.tier === 1 ? 3 : 2]), none: () => [] }[S.shade]().filter(x => x[1]);
@@ -149,7 +149,7 @@ export function radar() {
 function legend() {
   const sw = (c, t) => html`<span><i style="background:${c}"></i>${t}</span>`, L = { risk: ["Watch", "Serious", "Severe"], advice: ["Parts of country", "All but essential", "All travel"], activity: ["1 or 2 reports", "3 to 7", "8 or more"], home: ["1 sign", "2 signs", "3 or more"], wars: [null, "1,000+ deaths", "10,000+ deaths"] }[S.shade];
   const names = { risk: "Risk", advice: "UK warns against", activity: "Actions abroad", home: "Warning signs at home", wars: "Active wars" }, arcs = S.layers.includes("links") || S.section === "links";
-  render($("#legend"), html`${L ? html`<b>${names[S.shade]}</b>${L.map((t, i) => t && sw(TINT[i + 1], t))}` : ""}${arcs && D.links.length ? Object.entries({ attack: "Attack", clash: "Clash", diplomatic: "Diplomatic" }).filter(([k]) => D.links.some(l => l.type === k)).map(([k, t]) => html`<span><i class="ln" style="background:${LINKS[k][0]}"></i>${t}</span>`) : ""}`);
+  render($("#legend"), html`${L ? html`<b>${names[S.shade]}</b>${L.map((t, i) => t && sw(TINT[i + 1], t))}` : ""}${arcs && D.links.length ? Object.entries({ attack: "Attack", clash: "Clash", diplomatic: "Diplomatic", incident: "Incident" }).filter(([k]) => D.links.some(l => l.type === k)).map(([k, t]) => html`<span><i class="ln" style="background:${LINKS[k][0]}"></i>${t}</span>`) : ""}`);
 }
 const HOME = [["OpenStreetMap", "https://www.openstreetmap.org/copyright"], ["OpenFreeMap", "https://openfreemap.org"], ["MapLibre", "https://maplibre.org"]];
 function credit() { const more = [...HOME, ...(S.layers.some(l => SKY[l]) ? [["NASA GIBS", "https://earthdata.nasa.gov/gibs"]] : []), ...(S.layers.includes("radar") ? [["RainViewer", "https://www.rainviewer.com"]] : [])]; render($("#credit"), html`${more.map((x, i) => html`${i ? ", " : "© "}<a href="${url(x[1])}" target="_blank" rel="noopener noreferrer">${x[0]}</a>`)}`); }
