@@ -38,6 +38,7 @@ function outages() {
     }));
 }
 
+let grouped = "";
 /** Work out everything from the latest feeds. */
 export function think() {
   keep("events", () => {
@@ -46,7 +47,13 @@ export function think() {
     return mergeEvents([usgs, gdacs, eonet, nws, eccc, bc, who, declared, told].map(x => x || [])); // earlier ones win
   });
   keep("quiet", () => quietSpots(D, D.events, outages()));
-  keep("stories", () => stories(D.reports.news, { events: D.events, shared: D.shared }));
+  // Grouping headlines is the slowest step, so it's skipped until one arrives, an event changes, or a minute passes.
+  const { news } = D.reports;
+  const sign = [news.length, news.at(-1)?.url, D.events.length, D.shared.length, Math.floor(Date.now() / 6e4)].join();
+  if (sign !== grouped) {
+    grouped = sign;
+    keep("stories", () => stories(news, { events: D.events, shared: D.shared }));
+  }
   judge();
 }
 

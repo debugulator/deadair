@@ -199,6 +199,8 @@ export function group(posts) {
 }
 
 const WIRE = new Set(["Reuters", "AP"]);
+const EXPLAINS =
+  /\b(what we know|what to know|what (?:happened|happens) next|how we got here|explained)\b|^(?:here[’']s|why|how|what)\b/i;
 /** The headline that says it best: close to what everyone is saying, recent, and written as a headline. */
 function lead(g, now) {
   const n = size(g.c);
@@ -208,7 +210,8 @@ function lead(g, now) {
     0.25 * Math.exp(-(now - p.time) / (8 * H)) -
     (p.text.length > 150 ? 0.15 : 0) -
     (/[?…:]\s*$|^["“‘']|\blive$|\b(?:is|are) (?:tracking|following)\b/i.test(p.text) ? 0.2 : 0) -
-    (p.talk ? 0.15 : 0) +
+    (p.talk ? 0.15 : 0) -
+    (EXPLAINS.test(p.text) ? 0.5 : 0) +
     (grave(p.text) ? 0.3 : 0) -
     (MONEY.test(p.text) ? 0.3 : 0);
   return g.docs.reduce((a, b) => (rate(b) > rate(a) ? b : a)).p;

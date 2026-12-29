@@ -848,6 +848,25 @@ const tr = an.rate({ ...calm, events: [], ...three(today) }, now);
 assert.equal(tr.find(r => r.cc === "CU").score, 8);
 assert.equal(tr.find(r => r.cc === "CU").parts[0].items.length, 3);
 assert.throws(() => V.check({ us: { list: {} } }));
+/* An explainer never leads a story that has plain news in it, even when it's newest and closest to what everyone is saying */
+{
+  const told = [
+    [
+      "BBC News",
+      900,
+      "At least 20 killed as US airstrikes hit drone sites near Havana, Cuba, officials say after a night of explosions",
+    ],
+    [
+      "CNN",
+      880,
+      "US airstrikes hit drone sites in Cuba, killing at least 20 near Havana, the Cuban health ministry says",
+    ],
+    ["Reuters", 2, "Here’s what we know about the US airstrikes on drone sites in Havana, Cuba"],
+  ].map(([outlet, mins, text]) => at(outlet, mins, text));
+  const [top] = N.stories(told, { now });
+  assert.equal(top.outlets.length, 3);
+  assert.ok(!top.title.startsWith("Here"), top.title);
+}
 /* One broken record or listener can't take the rest down with it */
 {
   const { D, on, emit } = await import("../site/core/state.js");
