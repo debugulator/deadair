@@ -71,6 +71,7 @@ const rs = an.rate({ events: [rep("CU", "Havana, Cuba", 4, 5, 6), rep("UA", "Kyi
 assert.ok(by.CU.change >= 15 && by.CU.score < 60, "Cuba " + JSON.stringify([by.CU.change, by.CU.score])); assert.ok(by.UA.score > by.CU.score); assert.ok(!by.JP, "a small quake isn't a risk"); assert.ok(!by.US);
 for (const r of rs) { assert.ok(r.score <= 100); assert.equal(r.score, r.parts.reduce((n, p) => n + p.pts, 0)); assert.ok(r.parts.every(p => p.why.length)); }
 assert.ok(an.brief({ ratings: rs, events: [], quiet: [], markets: ms }, now)[0].text.startsWith("Cuba is rising fastest"));
+assert.ok(!an.brief({ ratings: [{ ...by.UA, change: 20 }], events: [], quiet: [], markets: [] }, now)[0].text.includes("At war"), "a long-running war isn't why today changed");
 
 const pp = (d, text = "Pentagon pizza tracker") => ({ indexedAt: new Date(now - d * 24 * h).toISOString(), record: { text } });
 const pz = src.pizzaCount([pp(.1), pp(.2), pp(.3), pp(.4), pp(2.5), pp(.5, "nice pizza")], Array.from({ length: 40 }, (_, i) => pp(15 + i)), now);

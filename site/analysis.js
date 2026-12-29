@@ -64,7 +64,7 @@ export { pct };
 export function brief({ ratings, events, quiet, markets }, now = Date.now()) {
   const out = [], say = (text, go) => out.push({ text, go });
   const severe = ratings.filter(r => r.level.sev === 3), up = ratings.filter(r => r.change >= 8 && r.level.sev > 0).sort((a, b) => b.change - a.change);
-  if (up[0]) say(`${up[0].name} is rising fastest, up ${up[0].change} points in a day to ${up[0].score}. ${end(up[0].parts[0].why[0])}`, { cc: up[0].cc });
+  if (up[0]) say(`${up[0].name} is rising fastest, up ${up[0].change} points in a day to ${up[0].score}. ${end(up[0].parts.flatMap(p => p.why).find(w => !/^(At war|Armed conflict):/.test(w)) || up[0].parts[0].why[0])}`, { cc: up[0].cc });
   if (severe.length) say(`${severe.length === 1 ? "One country is" : severe.length + " countries are"} rated severe: ${list(severe.slice(0, 5).map(r => r.name).concat(severe.length > 5 ? [`${severe.length - 5} more`] : []))}.`, { cc: severe[0].cc });
   const worst = events.filter(e => e.items).flatMap(e => e.items.map(i => ({ i, e }))).filter(({ i }) => now - i.time < 2 * DAY && i.deaths >= 5).sort((a, b) => b.i.deaths - a.i.deaths)[0];
   if (worst) say(`Deadliest report in two days: ${worst.i.text.length > 150 ? worst.i.text.slice(0, 149).replace(/\s+\S*$/, "") + "…" : worst.i.text}`, { id: worst.e.id });
