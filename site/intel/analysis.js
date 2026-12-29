@@ -254,7 +254,7 @@ export function brief(
       { id: worst.e.id },
     );
   const quake = events.filter(e => e.cat === "quake" && e.mag && now - e.time < DAY).sort((a, b) => b.mag - a.mag)[0];
-  const storms = events.filter(e => e.cat === "storm" && e.ongoing);
+  const storms = events.filter(e => e.cat === "storm" && e.ongoing && !e.declared); // a state of emergency over a storm isn't a tropical storm
   if (quake) say(`Strongest earthquake today: magnitude ${quake.mag.toFixed(1)}, ${quake.place}.`, { id: quake.id });
   if (storms.length)
     say(

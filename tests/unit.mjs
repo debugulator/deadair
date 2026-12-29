@@ -265,6 +265,15 @@ assert.ok(
     .text.includes("deaths this year"),
   "a long-running war isn't why today changed",
 );
+{
+  const storm = x => ({ id: x.title, cat: "storm", ongoing: true, time: now, ...x });
+  const lines = events => an.brief({ ratings: [], events, quiet: [], markets: [] }, now).map(l => l.text);
+  assert.deepEqual(
+    lines([storm({ title: "State of emergency in Virginia: storms", declared: { cause: "storm" } })]),
+    [],
+  );
+  assert.deepEqual(lines([storm({ title: "Tropical Cyclone GRANT-26" })]), ["One tropical storm is active: GRANT-26."]);
+}
 
 const pp = (d, text = "Pentagon pizza tracker") => ({
   indexedAt: new Date(now - d * 24 * h).toISOString(),
