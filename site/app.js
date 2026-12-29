@@ -210,6 +210,8 @@ on("health", () => { const h = Object.values(HEALTH), bad = h.filter(x => x.stat
 initSearch(run); readHash(); change();
 try {
   await geo.loadGeo(); D.plants = (await fetch("data/nuclear.json").then(r => r.json())).map(([name, cc, lon, lat, mw], i) => ({ id: `${cc}-${geo.norm(name).replace(/ /g, "-") || i}`, name, cc, lon, lat, mw }));
-  gl.makeMap(r => openIt(r)); start(); think(); paint();
-} catch (e) { console.error(e); render($("#body"), html`<p class="empty">The map couldn't start: ${e.message}. Reload the page to try again.</p>`); }
+  // The map needs 3D graphics. Without them, everything else still works.
+  try { gl.makeMap(r => openIt(r)); } catch (e) { console.debug("map", e); document.body.classList.add("no-map"); render($("#map"), html`<p class="nomap"><strong>This browser can't draw the map.</strong> Everything on it is also in the lists. To see it, turn on hardware acceleration or try another browser.</p>`); }
+  start(); think(); paint();
+} catch (e) { console.error(e); render($("#body"), html`<p class="empty">The page couldn't start: ${e.message}. Reload the page to try again.</p>`); }
 navigator.serviceWorker?.register("sw.js").catch(e => console.debug("offline support", e)); navigator.serviceWorker?.addEventListener("message", e => { if (typeof e.data?.hash === "string") location.hash = e.data.hash; });

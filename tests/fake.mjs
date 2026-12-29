@@ -73,6 +73,7 @@ export async function open(o={}){
  const b=await chromium.launch({channel:"chrome",args:["--no-sandbox","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]});
  const c=await b.newContext({viewport:o.size||{width:1600,height:950},deviceScaleFactor:o.dpr||1,hasTouch:!!o.touch}); const p=await c.newPage(); const errs=[];
  p.on("pageerror",e=>errs.push("PAGE "+e.message)); p.on("console",m=>{if(["error","warning"].includes(m.type())&&!/ERR_FAILED|GPU stall|GL Driver/.test(m.text()))errs.push(m.type()+" "+m.text().slice(0,300))});
+ if(o.flat)await p.addInitScript(()=>{const real=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...x){return /webgl/.test(t)?null:real.call(this,t,...x)}});
  let sock; await p.routeWebSocket(/jetstream/,w=>{sock=w});
  await p.route(u=>!u.href.startsWith("http://localhost"),r=>{if(o.offline)return r.abort();const a=answer(r.request().url());return a?r.fulfill(a):r.abort()});
  await p.goto(`http://localhost:${port}/`); await p.waitForTimeout(o.wait||6000); return{b,p,errs,send:x=>sock.send(JSON.stringify(x))};

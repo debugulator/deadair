@@ -46,6 +46,14 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
   });
   await step("no script errors", async () => assert.deepEqual(errs.filter(e => !/evil|Content Security|TrustedScript|Trusted/.test(e)), [])); assert.equal(await overflow(p), 0); await b.close();
 }
+{ // A browser that can't draw the map
+  const { b, p, errs } = await open({ wait: 7000, flat: true });
+  await step("everything but the map works without 3D graphics", async () => {
+    has(await text(p, "#map"), "can't draw the map"); await p.click("#nav [data-section=feed]"); has(await text(p, "#body"), "Truck crash kills at least 41"); await p.locator(".story").first().click(); await p.waitForTimeout(300); has(await text(p, "#insp"), "newsroom");
+    await p.click("#nav [data-section=countries]"); await p.click("#body [data-val=risk]"); await p.click('#body [data-set="split"]'); await p.waitForTimeout(2000); await p.locator(".risk").first().click(); await p.click("#layersbtn"); await p.click('#layers [data-val="Disasters"]'); assert.deepEqual(errs.filter(e => !/webgl/i.test(e)), []);
+  });
+  await b.close();
+}
 for (const [w, h] of [[390, 844], [320, 640], [844, 390], [768, 1024], [901, 700], [1180, 760]]) { // Phones, tablets and narrow windows
   const { b, p, errs } = await open({ wait: 5000, size: { width: w, height: h }, touch: w < 901, dpr: w < 500 ? 2 : 1 });
   await step(`fits ${w} by ${h}`, async () => { await p.locator(".risk").first().click(); await p.waitForTimeout(700); assert.equal(await overflow(p), 0); assert.deepEqual(errs, []); if (w === 390) { await p.evaluate(() => { location.hash = "region:MEX-2711"; }); await p.waitForTimeout(3000); has(await text(p, "#insp"), "Sinaloa", "1,480 deaths"); assert.equal(await overflow(p), 0); await shot(p, "phone-region"); } });

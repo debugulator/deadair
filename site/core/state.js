@@ -41,4 +41,4 @@ export function feed(id, name, every, run, whenHidden = true) {
   };
   go();
 }
-export const waiting = (...ids) => ids.some(i => HEALTH[i]?.state === "wait"), dead = (...ids) => ids.every(i => HEALTH[i]?.state === "bad");
+export const waiting = (...ids) => ids.some(i => !HEALTH[i] || HEALTH[i].state === "wait"), dead = (...ids) => ids.every(i => HEALTH[i]?.state === "bad");
