@@ -6,7 +6,7 @@ This isn't an official warning service. In an emergency, follow your local autho
 
 ## How it works
 
-It's a static page with no server, no build step and no keys. Each visitor's browser reads the public feeds directly.
+It's a static page with no server and no keys. Each visitor's browser reads the public feeds directly. Two sources that browsers can't reach are downloaded when the site is deployed.
 
 ```
 site/app.js        starts everything and turns taps and keys into actions
@@ -15,14 +15,14 @@ site/core/         settings and live data, safe page rendering, places, time
 site/feeds/        reads the outside world: events, headlines, warnings, networks
 site/intel/        works out what it means: ratings, links, warning signs, reports
 site/ui/           draws it: map, lists, details, search, time strip
-site/data/         countries, cities, regions, airports, nuclear plants
-scripts/test.mjs   checks behaviour and security before every deploy
-scripts/make_data.py   rebuilds site/data/ from open data
+site/data/         countries, regions and their borders, cities, airports, nuclear plants
+scripts/           prepares data: conflict deaths and Project 2025 goals on every deploy, maps rarely
+tests/             checks logic, security and the whole site in a real browser
 ```
 
 Data flows one way: feeds, then intel, then ui. Feeds never touch the page, and ui never fetches events.
 
-Each push to `main` runs the tests and publishes `site/` to GitHub Pages.
+Each push to `main` runs the tests, prepares the data and publishes `site/` to GitHub Pages. It also runs every Monday to pick up new data. If a source is down, the last good copy is kept. GitHub pauses the weekly run after 60 days without any commits, and any push starts it again.
 
 ## Run it locally
 
@@ -32,6 +32,17 @@ python3 -m http.server 8000 --directory site
 
 Then open http://localhost:8000.
 
+To test it, install Node 22 or later and Google Chrome:
+
+```
+npm ci --ignore-scripts
+npm run lint
+npm test
+npm run test:browser
+```
+
+`npm run data` downloads the conflict deaths and tracker data, which a local copy otherwise lacks.
+
 ## Common changes
 
 - **Rename it:** change `NAME` in `site/config.js`, and the title in `site/index.html`.
@@ -40,4 +51,4 @@ Then open http://localhost:8000.
 
 ## Sources
 
-USGS, GDACS, NASA EONET, US National Weather Service, NOAA, WHO, UK Foreign Office (Open Government Licence), Wikidata, RIPEstat, NASA GIBS, WRI Global Power Plant Database (CC BY 4.0), Wikipedia (CC BY-SA 4.0), Bluesky, Polymarket, IODA (copyright Georgia Tech Research Corporation), Cloudflare, Globalping and RainViewer. The map uses MapLibre, OpenFreeMap, OpenStreetMap, Natural Earth and OurAirports. The typeface is Overpass. Licences for bundled code and fonts are next to the files.
+USGS, GDACS, NASA EONET, US National Weather Service, NOAA, WHO, UK Foreign Office (Open Government Licence), Wikidata, RIPEstat, NASA GIBS, WRI Global Power Plant Database (CC BY 4.0), Uppsala Conflict Data Program (CC BY 4.0), Project 2025 Tracker, Center for Progressive Reform, Wikipedia (CC BY-SA 4.0), Bluesky, Polymarket, IODA (copyright Georgia Tech Research Corporation), Cloudflare, Globalping and RainViewer. The map uses MapLibre, OpenFreeMap, OpenStreetMap, Natural Earth and OurAirports. The typeface is Overpass. Licences for bundled code and fonts are next to the files.

@@ -1,14 +1,16 @@
 // The lists on the left (or in the sheet on a phone). Each function draws one section.
 import { CATS, SEV, SECTIONS, WATCHSETS } from "../config.js";
 import { S, D, T, waiting, dead } from "../core/state.js";
-import { html, url } from "../core/html.js";
-import { ago, when, stamp, plural } from "../core/time.js";
+import { html } from "../core/html.js";
+import { ago, stamp, plural } from "../core/time.js";
 import { ctry, norm } from "../core/geo.js";
 import * as an from "../intel/analysis.js";
 import { SIGNS } from "../intel/home.js";
+import { summary } from "../intel/blueprint.js";
+import { divide } from "./map.js";
 import { shown } from "./filters.js";
 import { graph } from "./graph.js";
-import { glyph, ext, seg, eventRow, riskRow, market, linkRow, bars, quietRow, empty, rated, homeRow } from "./parts.js";
+import { ext, seg, eventRow, riskRow, market, linkRow, bars, quietRow, empty, rated, homeRow, regionRow, planCard } from "./parts.js";
 
 export const local = { q: "", watchOnly: false };   // things that don't need saving
 const go = b => b.cc ? "country:" + b.cc : b.plant ? "plant:" + b.plant : b.id?.startsWith("quiet:") ? "quiet:" + b.id : b.id ? "event:" + b.id : null;
@@ -21,6 +23,7 @@ function overview() {
   <h3 class="sub">Your watchlist</h3>${watch.length ? html`${watch.map(riskRow)}<button class="link" data-do="unwatch-all">Clear watchlist</button>` : html`<p class="meta">Pick the governments you want to keep an eye on. They stay at the top here, and alerts cover them. You can also open any country and press Watch.</p><div class="sets">${WATCHSETS.map((w, i) => html`<div><button class="btn" data-do="watchset" data-val="${i}">${w.name}</button><p class="meta">${w.cc.map(c => ctry.get(c)?.name).join(", ")}. ${ext(w.url, w.source)}</p></div>`)}<div><button class="btn" data-do="watchset" data-val="top">The five highest rated today</button><p class="meta">${D.ratings.slice(0, 5).map(r => r.name).join(", ")}</p></div></div>`}
   <h3 class="sub">${watch.length ? "Highest risk elsewhere" : "Highest risk"}</h3>${top.map(riskRow)}<button class="link" data-goto="countries:risk">All rated countries</button><button class="link" data-do="how">How ratings work</button>
   ${D.home.length ? html`<h3 class="sub">Governments and their own people</h3><p class="meta">Warning signs reported at home in the past 14 days.</p>${D.home.slice(0, 4).map(homeRow)}<button class="link" data-goto="countries:home">All countries</button>` : ""}
+  ${planCard(summary(D.blueprint))}
   ${warned.length ? html`<h3 class="sub">Changed travel warnings</h3>${warned.map(a => html`<button class="item" data-open="country:${a.cc}"><strong>${ctry.get(a.cc)?.name}</strong><span>${a.note || a.words[0]}</span><small>UK Foreign Office, ${ago(a.changed)}</small></button>`)}` : ""}
   ${D.near.length ? html`<h3 class="sub">Nuclear plants near danger</h3>${D.near.slice(0, 5).map(n => html`<button class="item" data-open="plant:${n.plant.id}"><strong>${n.plant.name}, ${ctry.get(n.plant.cc)?.name}</strong><span>${n.hits[0] ? `${n.hits[0].e.title}, ${n.hits[0].d} km away` : "The internet nearby has gone quiet"}</span></button>`)}` : ""}
   <h3 class="sub">Shipping chokepoints</h3>${D.chokes.slice(0, Math.max(4, busy.length)).map(c => html`<button class="state" data-open="choke:${c.name}" style="--c:${c.sev ? SEV[c.sev].color : "#5fd0a0"}"><i class="dot"></i><span>${c.name}</span><small>${c.reports ? plural(c.reports, "conflict report") + " nearby" : c.odds.length ? `${an.pct(c.odds[0].p)} odds of trouble` : "Calm"}</small></button>`)}
@@ -31,8 +34,11 @@ function overview() {
 
 function countries() {
   const tab = S.tabs.countries, bar = html`<div class="bar">${seg("tabs.countries", tab, [["risk", "Risk"], ["activity", "Actions abroad"], ["home", "At home"]], "Show")}</div>`, pick = html`<label class="opt"><input type="checkbox" data-local="watchOnly" ${local.watchOnly ? "checked" : ""}>Only my watchlist</label>`, keep = cc => !local.watchOnly || S.watch.includes(cc);
-  if (tab === "risk") { const l = D.ratings.filter(r => r.level.sev && keep(r.cc)); return html`${bar}<p class="meta">How dangerous things look inside each country, from 0 to 100.</p>${pick}${l.length ? l.map(riskRow) : empty(waiting("wars", "wiki") ? "Working out ratings." : "No rated countries here.")}<button class="link" data-do="how">How ratings work</button>`; }
-  if (tab === "home") { const l = D.home.filter(h => keep(h.cc)); return html`${bar}<p class="meta">Any government can turn on its own people. These are the warning signs reported in the past 14 days, judged by the same rules for every country, including yours.</p><details class="plain"><summary>The five signs</summary><dl>${Object.values(SIGNS).map(s => html`<dt>${s.name}</dt><dd>${s.what}</dd>`)}</dl><p class="meta">More signs together matter more than many reports of one. Some, like a curfew, can be justified. No signs can also mean nobody is able to report them.</p></details>${pick}${l.length ? l.map(homeRow) : empty(waiting("wiki", "news") ? "Reading reports." : "No warning signs reported.")}`; }
+  if (tab === "risk") {
+    const cut = S.split ? divide().split : new Set(), l = [...D.ratings.filter(r => !cut.has(r.cc)), ...(cut.size ? D.regional.filter(r => cut.has(r.cc)) : [])].filter(r => r.level.sev && keep(r.cc)).sort((a, b) => b.score - a.score).slice(0, 200);
+    return html`${bar}<p class="meta">How dangerous things look inside each ${cut.size ? "region, or each country where little is known by region" : "country"}, from 0 to 100.</p>${pick}<label class="opt"><input type="checkbox" data-set="split" ${S.split ? "checked" : ""}>Break down by region</label>${l.length ? l.map(r => r.id ? regionRow(r) : riskRow(r)) : empty(waiting("wars", "wiki") ? "Working out ratings." : "No rated countries here.")}<button class="link" data-do="how">How ratings work</button>`;
+  }
+  if (tab === "home") { const l = D.home.filter(h => keep(h.cc)); return html`${bar}<p class="meta">Any government can turn on its own people. These are the warning signs reported in the past 14 days, judged by the same rules for every country, including yours.</p><details class="plain"><summary>The five signs</summary><dl>${Object.values(SIGNS).map(s => html`<dt>${s.name}</dt><dd>${s.what}</dd>`)}</dl><p class="meta">More signs together matter more than many reports of one. Some, like a curfew, can be justified. No signs can also mean nobody is able to report them.</p></details>${pick}${l.length ? l.map(homeRow) : empty(waiting("wiki", "news") ? "Reading reports." : "No warning signs reported.")}${planCard(summary(D.blueprint))}`; }
   const l = D.activity.filter(a => keep(a.cc) && (a.out || a.diplomatic || a.incidents || a.odds.length));
   return html`${bar}<p class="meta">What each government is reported to have done to others in the past 7 days, whoever started it and whether or not it was justified.</p>${pick}${l.length ? l.map(a => html`<button class="act" data-open="country:${a.cc}"><strong>${a.name}</strong><b>${a.out || ""}</b><span>${a.out ? html`${plural(a.out, "report")} of action against ${a.targets.map(t => t.startsWith("g:") ? t.slice(2) : ctry.get(t.slice(2))?.name).join(", ")}.` : ""} ${a.diplomatic ? plural(a.diplomatic, "diplomatic report") + "." : ""} ${a.incidents ? plural(a.incidents, "airspace or border incident") + "." : ""} ${a.in ? `On the receiving end of ${a.in}.` : ""}</span>${a.odds.slice(0, 2).map(m => html`<small>${an.pct(m.p)} odds: ${m.title}</small>`)}</button>`) : empty(waiting("wiki", "news") ? "Reading reports." : "No reported actions.")}`;
 }

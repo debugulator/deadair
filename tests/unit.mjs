@@ -1,5 +1,5 @@
 // Quick checks on the parts most likely to go wrong: reading headlines and explaining quiet spots.
-// Run: node scripts/test.mjs
+// Run: node tests/unit.mjs
 import assert from "node:assert"; import fs from "node:fs";
 const site = new URL("../site/", import.meta.url);
 globalThis.fetch = async u => ({ ok: true, headers: { get: () => null }, json: async () => JSON.parse(fs.readFileSync(new URL(u, site))) });
@@ -138,7 +138,7 @@ await assert.rejects(() => net.checkSite("127.0.0.1", () => {})); await assert.r
 
 // Markup safety: feed text can't become markup, and links can't run code.
 const H = await import(new URL("core/html.js", site)); const evil = `"><img src=x onerror=alert(1)>'\``;
-assert.ok(!/[<>"'\`]/.test(H.esc(evil))); assert.equal(H.html`<b title="${evil}">${[evil, H.html`<i>${evil}</i>`]}</b>`.s.match(/<[a-z/]/g).length, 4);
+assert.ok(!/[<>"'`]/.test(H.esc(evil))); assert.equal(H.html`<b title="${evil}">${[evil, H.html`<i>${evil}</i>`]}</b>`.s.match(/<[a-z/]/g).length, 4);
 for (const bad of ["javascript:alert(1)", " JaVaScRiPt:alert(1)", "data:text/html,x", "vbscript:x", "//evil", "", null]) assert.equal(H.url(bad), "#", String(bad)); assert.equal(H.url("https://a.com/x?y=1"), "https://a.com/x?y=1");
 assert.throws(() => H.render({}, "<b>plain string</b>"));
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(f => f.name === "vendor" ? [] : f.isDirectory() ? walk(new URL(f.name + "/", d)) : f.name.endsWith(".js") ? [new URL(f.name, d)] : []);

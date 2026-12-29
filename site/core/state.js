@@ -15,13 +15,13 @@ export function clean(v) {
   return {
     section: one(v.section, Object.keys(SECTIONS), "overview"), tabs: { countries: one(v.tabs?.countries, ["risk", "activity", "home"], "risk"), feed: one(v.tabs?.feed, ["events", "news", "odds"], "events"), network: one(v.tabs?.network, ["quiet", "services"], "quiet") },
     win: one(v.win, WINDOWS, 72), sev: one(v.sev, [1, 2, 3], 1), cats: some(v.cats, Object.keys(CATS), Object.keys(CATS)), layers: some(v.layers, Object.keys(LAYERS), Object.keys(LAYERS).filter(k => LAYERS[k].on)),
-    shade: one(v.shade, Object.keys(SHADES), "risk"), only: yes(v.only, true), alerts: yes(v.alerts, false), panel: yes(v.panel, true), strip: yes(v.strip, true),
+    shade: one(v.shade, Object.keys(SHADES), "risk"), only: yes(v.only, true), alerts: yes(v.alerts, false), panel: yes(v.panel, true), split: yes(v.split, false), strip: yes(v.strip, true),
     watch: (Array.isArray(v.watch) ? v.watch : []).filter(c => /^[A-Z]{2}$/.test(c)).slice(0, 60), cases: cleanCase(v.cases),
   };
 }
 export const S = clean(store.get("deadair", {}));
 export const save = () => store.set("deadair", S);
-export const D = { feeds: {}, reports: { wiki: [], news: [] }, events: [], drops: [], pops: [], regions: [], quiet: [], wars: {}, services: [], space: null, markets: [], pizza: null, chat: {}, advice: {}, rising: [], plants: [], ratings: [], links: [], activity: [], home: [], near: [], chokes: [], brief: [], check: null, offline: false };
+export const D = { feeds: {}, reports: { wiki: [], news: [] }, events: [], drops: [], pops: [], regions: [], quiet: [], wars: {}, services: [], space: null, markets: [], pizza: null, chat: {}, advice: {}, rising: [], plants: [], ratings: [], regional: [], deaths: null, blueprint: null, links: [], activity: [], home: [], near: [], chokes: [], brief: [], check: null, offline: false };
 /** When set, the map shows the world as it was at this moment instead of live. */
 export const T = { at: null };
 export const now = () => T.at ?? Date.now();

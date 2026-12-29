@@ -1,9 +1,11 @@
 import { Map as GLMap, Popup, Marker } from "../vendor/maplibre-gl.mjs";
-import { CATS, SEV, LAYERS } from "../config.js";
+import { CATS, SEV, REGIONAL } from "../config.js";
 import { S, D, T, now, emit } from "../core/state.js";
 import * as geo from "../core/geo.js";
 import { html, node, render, url } from "../core/html.js";
+import { areas, shapes } from "../core/areas.js";
 import { actor } from "../intel/relations.js";
+import { breakdown, darkCountries } from "../intel/regional.js";
 import { shown } from "./filters.js";
 
 const $ = s => document.querySelector(s), none = { type: "FeatureCollection", features: [] }, INK = "#141d30", DAY = 864e5;
@@ -21,6 +23,7 @@ const icon = (cat, sev) => { const size = { 1: 22, 2: 28, 3: 36 }[sev]; return c
 }); };
 const arrow = color => canvas(16, x => { x.fillStyle = color; x.strokeStyle = INK; x.lineWidth = 1; x.beginPath(); x.moveTo(8, 1); x.lineTo(14.5, 14); x.lineTo(8, 10.5); x.lineTo(1.5, 14); x.closePath(); x.fill(); x.stroke(); });
 const plant = color => canvas(16, x => { x.translate(8, 8); x.fillStyle = INK; x.beginPath(); x.arc(0, 0, 7.5, 0, 7); x.fill(); x.fillStyle = color; for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 6.4, i * 2.094 - 2.094, i * 2.094 - 1.047); x.fill(); } x.fillStyle = INK; x.beginPath(); x.arc(0, 0, 1.9, 0, 7); x.fill(); });
+const hatch = () => canvas(8, x => { x.strokeStyle = "rgba(147,163,192,.42)"; x.lineWidth = 1; x.beginPath(); x.moveTo(-1, 9); x.lineTo(9, -1); x.moveTo(-1, 1); x.lineTo(1, -1); x.moveTo(7, 9); x.lineTo(9, 7); x.stroke(); });
 const choke = color => canvas(18, x => { x.translate(9, 9); x.rotate(Math.PI / 4); x.fillStyle = INK; x.strokeStyle = color; x.lineWidth = 2.2; x.beginPath(); x.rect(-4.6, -4.6, 9.2, 9.2); x.fill(); x.stroke(); });
 export const LINKS = { attack: ["#ff6b6b", "attacks on"], clash: ["#ff9d3d", "clashes with"], diplomatic: ["#8fc3e8", "diplomatic action against"], incident: ["#e3d27a", "airspace or border incident with"] };
 export const TINT = { 1: "#5f583f", 2: "#875628", 3: "#933339" };
@@ -28,7 +31,7 @@ export const TINT = { 1: "#5f583f", 2: "#875628", 3: "#933339" };
 const at = z => ["interpolate", ["linear"], ["zoom"], ...z], state = (...v) => ["match", ["get", "state"], ...v];
 function style() {
   const text = extra => ({ "text-font": ["Overpass"], "text-max-width": 8, ...extra }), halo = { "text-halo-color": INK, "text-halo-width": 1.4 }, src = {};
-  for (const k of ["track", "arcs", "tips", "blots", "pops", "regions", "check", "plants", "chokes", "events", "picked"]) src[k] = { type: "geojson", data: none };
+  for (const k of ["areas", "area-names", "area-open", "track", "arcs", "tips", "blots", "pops", "regions", "check", "plants", "chokes", "events", "picked"]) src[k] = { type: "geojson", data: none };
   return { version: 8, transition: { duration: 0 }, sources: { ...src,
     land: { type: "geojson", data: geo.countries },
     names: { type: "geojson", data: { type: "FeatureCollection", features: geo.countries.features.filter(f => f.properties.pop > 0).map(f => pt(f.properties, { name: f.properties.short, pop: f.properties.pop })) } },
@@ -37,12 +40,18 @@ function style() {
     { id: "sea", type: "background", paint: { "background-color": INK } },
     { id: "land", type: "fill", source: "land", paint: { "fill-color": "#2a3954", "fill-antialias": false } },
     { id: "shade", type: "fill", source: "land", paint: { "fill-color": "rgba(0,0,0,0)", "fill-antialias": false } },
+    { id: "area-shade", type: "fill", source: "areas", filter: ["in", "cc", ""], paint: { "fill-color": "rgba(0,0,0,0)", "fill-antialias": false } },
+    { id: "area-blank", type: "fill", source: "areas", filter: ["in", "cc", ""], paint: { "fill-pattern": "hatch" } },
     { id: "water", type: "fill", source: "tiles", "source-layer": "water", minzoom: 4, filter: ["!=", ["get", "class"], "ocean"], paint: { "fill-color": INK } },
     { id: "sea-detail", type: "fill", source: "tiles", "source-layer": "water", minzoom: 6, paint: { "fill-color": INK } },
     { id: "roads", type: "line", source: "tiles", "source-layer": "transportation", minzoom: 6, filter: ["in", "class", "motorway", "trunk", "primary"], paint: { "line-color": "#3f5071", "line-width": at([6, .5, 12, 3]) } },
     { id: "states", type: "line", source: "tiles", "source-layer": "boundary", minzoom: 4, filter: ["==", "admin_level", 4], paint: { "line-color": "#3c4d6d", "line-width": .8, "line-dasharray": [3, 2] } },
+    { id: "area-lines", type: "line", source: "areas", filter: ["in", "cc", ""], paint: { "line-color": "#46587a", "line-width": at([1, .3, 6, 1]) } },
+    { id: "area-disputed", type: "line", source: "areas", filter: ["in", "cc", ""], paint: { "line-color": "#c0cbdf", "line-width": at([1, .6, 6, 1.6]), "line-dasharray": [2, 2] } },
+    { id: "area-open", type: "line", source: "area-open", layout: { "line-join": "round" }, paint: { "line-color": "#e8edf6", "line-width": 2 } },
     { id: "borders", type: "line", source: "land", paint: { "line-color": "#55688c", "line-width": at([1, .5, 6, 1.4]) } },
     { id: "names", type: "symbol", source: "names", maxzoom: 6, filter: [">", ["get", "pop"], ["step", ["zoom"], 45e6, 2.5, 8e6, 3.5, 0]], layout: text({ "text-field": ["get", "name"], "text-size": at([1, 11, 5, 15]) }), paint: { "text-color": "#a9b7d0", ...halo } },
+    { id: "area-names", type: "symbol", source: "area-names", minzoom: 3.6, maxzoom: 7, filter: ["in", "cc", ""], layout: text({ "text-field": ["get", "name"], "text-size": 11.5 }), paint: { "text-color": "#8fa0bf", ...halo } },
     { id: "towns", type: "symbol", source: "tiles", "source-layer": "place", minzoom: 4, filter: ["in", "class", "city", "town", "village"], layout: text({ "text-field": ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]], "text-size": ["match", ["get", "class"], "city", 13, 11.5], "symbol-sort-key": ["coalesce", ["get", "rank"], 99] }), paint: { "text-color": "#c0cbdf", ...halo } },
     { id: "blots", type: "circle", source: "blots", paint: { "circle-radius": at([1, ["*", 15, ["get", "size"]], 6, ["*", 46, ["get", "size"]]]), "circle-color": "#080c16", "circle-blur": .75, "circle-opacity": ["case", ["get", "old"], .45, .92] } },
     { id: "arcs", type: "line", source: "arcs", layout: { "line-cap": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["get", "w"], "line-opacity": ["case", ["get", "dim"], .22, .85] } },
@@ -67,21 +76,24 @@ export function makeMap(onOpen) {
   map.on("style.load", () => {
     for (const c in CATS) for (const s of [1, 2, 3]) map.addImage(`${c}-${s}`, icon(c, s), { pixelRatio: 2 });
     for (const k in LINKS) map.addImage("tip-" + k, arrow(LINKS[k][0]), { pixelRatio: 2 });
-    map.addImage("plant-0", plant("#93a3c0"), { pixelRatio: 2 }); map.addImage("plant-1", plant(SEV[3].color), { pixelRatio: 2 });
+    map.addImage("hatch", hatch(), { pixelRatio: 2 }); map.addImage("plant-0", plant("#93a3c0"), { pixelRatio: 2 }); map.addImage("plant-1", plant(SEV[3].color), { pixelRatio: 2 });
     [["0", "#93a3c0"], ["1", SEV[1].color], ["2", SEV[2].color], ["3", SEV[3].color]].forEach(([k, c]) => map.addImage("choke-" + k, choke(c), { pixelRatio: 2 }));
   });
   map.on("error", e => console.debug("map:", e.error?.message));   // missing tiles leave the built-in world map in place
   map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
   popup = new Popup({ closeButton: false, closeOnClick: false, offset: 16, maxWidth: "300px", focusAfterOpen: false });
   const pad = matchMedia("(pointer:coarse)").matches ? 14 : 5, hit = p => { const h = map.queryRenderedFeatures([[p.x - pad, p.y - pad], [p.x + pad, p.y + pad]], { layers: HOT }); return HOT.map(l => h.find(f => f.layer.id === l)).find(Boolean); };
-  const country = p => map.queryRenderedFeatures(p, { layers: ["land"] })[0]?.properties.cc;
+  const country = p => map.queryRenderedFeatures(p, { layers: ["land"] })[0]?.properties.cc, region = p => map.queryRenderedFeatures(p, { layers: ["area-shade"] })[0]?.properties;
   if (matchMedia("(hover:hover)").matches) map.on("mousemove", e => {
     const f = hit(e.point); map.getCanvas().style.cursor = f ? "pointer" : "";
-    if (!f) { const cc = country(e.point), r = cc && S.shade === "risk" && D.ratings.find(x => x.cc === cc); if (!r?.level.sev) return popup.remove(); return popup.setLngLat(e.lngLat).setDOMContent(node(html`${r.name}<br><span>Risk ${r.score} of 100, ${r.level.name.toLowerCase()}</span>`)).addTo(map); }
+    if (!f) {
+      const a = region(e.point), cc = a ? null : country(e.point), r = S.shade !== "risk" ? null : a ? D.regional.find(x => x.id === a.id) : D.ratings.find(x => x.cc === cc); if (!a && !r?.level.sev) return popup.remove();
+      return popup.setLngLat(e.lngLat).setDOMContent(node(html`${a ? `${a.name}, ${geo.ctry.get(a.cc)?.name || ""}` : r.name}<br><span>${r ? `Risk ${r.score} of 100, ${r.level.name.toLowerCase()}` : S.shade === "risk" ? "Nothing recorded here" : "Open for details"}</span>`)).addTo(map);
+    }
     const p = f.properties; popup.setLngLat(f.geometry.type === "Point" ? f.geometry.coordinates : e.lngLat).setDOMContent(node(html`${p.title}<br><span>${p.sub}</span>`)).addTo(map);
   });
   map.on("mouseout", () => popup.remove());
-  map.on("click", e => { const f = hit(e.point); popup.remove(); if (f) { const r = REF[f.layer.id]; return r && open(r + f.properties.id); } const cc = country(e.point); open(cc ? "country:" + cc : null); });
+  map.on("click", e => { const f = hit(e.point); popup.remove(); if (f) { const r = REF[f.layer.id]; return r && open(r + f.properties.id); } const a = region(e.point), cc = country(e.point); open(a ? "region:" + a.id : cc ? "country:" + cc : null); });
   map.on("load", () => { ready = true; satellite(); radar(); emit("data"); });
 }
 
@@ -112,10 +124,11 @@ export function paintMap() {
     arcs.push({ type: "Feature", geometry: { type: "LineString", coordinates: c.pts }, properties: p }); if (l.type !== "clash" && l.type !== "incident") tips.push({ type: "Feature", geometry: { type: "Point", coordinates: c.pts.at(-1) }, properties: p });
   }
   setData("arcs", arcs); setData("tips", tips);
-  const lv = { risk: () => D.ratings.map(r => [r.cc, r.level.sev]), advice: () => Object.values(D.advice).map(a => [a.cc, [0, 1, 1, 2, 3][a.level || 0]]), activity: () => D.activity.map(a => [a.cc, a.out >= 8 ? 3 : a.out >= 3 ? 2 : a.out ? 1 : 0]), home: () => D.home.map(h => [h.cc, h.level]), wars: () => Object.entries(D.wars).map(([cc, w]) => [cc, w.tier === 1 ? 3 : 2]), none: () => [] }[S.shade]().filter(x => x[1]);
+  const cut = divide(), lv = { risk: () => D.ratings.map(r => [r.cc, r.level.sev]), advice: () => Object.values(D.advice).map(a => [a.cc, [0, 1, 1, 2, 3][a.level || 0]]), activity: () => D.activity.map(a => [a.cc, a.out >= 8 ? 3 : a.out >= 3 ? 2 : a.out ? 1 : 0]), home: () => D.home.map(h => [h.cc, h.level]), net: () => [...darkCountries(D.quiet, now())], wars: () => Object.entries(D.wars).map(([cc, w]) => [cc, w.tier === 1 ? 3 : 2]), none: () => [] }[S.shade]().filter(x => x[1] && !cut.split.has(x[0]));
+  paintAreas(cut);
   map.setPaintProperty("shade", "fill-color", lv.length ? ["match", ["get", "cc"], ...lv.flatMap(([cc, l]) => [cc, TINT[l]]), "rgba(0,0,0,0)"] : "rgba(0,0,0,0)");
-  for (const l of ["names", "towns"]) map.setLayoutProperty(l, "visibility", on("places") ? "visible" : "none");
-  setData("picked", focus?.at ? [pt(focus.at, {})] : []); setData("track", focus?.track ? [{ type: "Feature", geometry: { type: "LineString", coordinates: focus.track }, properties: {} }] : []);
+  for (const l of ["names", "towns", "area-names"]) map.setLayoutProperty(l, "visibility", on("places") ? "visible" : "none");
+  setData("area-open", focus?.area ? [{ type: "Feature", geometry: { type: "MultiPolygon", coordinates: focus.area.polygons }, properties: {} }] : []); setData("picked", focus?.at ? [pt(focus.at, {})] : []); setData("track", focus?.track ? [{ type: "Feature", geometry: { type: "LineString", coordinates: focus.track }, properties: {} }] : []);
   legend(); credit();
 }
 export function fly(o, z) { if (!map) return; map.easeTo({ center: [o.lon, o.lat], zoom: Math.max(map.getZoom(), z), offset: phone() ? [0, -innerHeight * .2] : [0, 0], duration: calm() ? 0 : 700 }); }
@@ -139,17 +152,34 @@ export function satellite() {
     const { before, ...src } = SKY[k](sky.day); map.addSource(k, { type: "raster", tileSize: 256, ...src }); map.addLayer({ id: k, type: "raster", source: k, paint: { "raster-fade-duration": 0 } }, before);
   }
   for (const l of ["water", "sea-detail"]) map.setLayoutProperty(l, "visibility", pics ? "none" : "visible");
-  map.setPaintProperty("shade", "fill-opacity", pics ? 0 : 1);
+  for (const l of ["shade", "area-shade", "area-blank"]) map.setPaintProperty(l, "fill-opacity", pics ? 0 : 1);
 }
 export function radar() {
   if (!ready) return; if (map.getLayer("radar")) { map.removeLayer("radar"); map.removeSource("radar"); }
   if (S.layers.includes("radar") && D.radar) { map.addSource("radar", { type: "raster", tiles: [D.radar], tileSize: 256, maxzoom: 7 }); map.addLayer({ id: "radar", type: "raster", source: "radar", paint: { "raster-opacity": .65 } }, "names"); }
 }
 
+const WHOLE = { levels: new Map(), split: new Set() }; let cutFor = {};
+/** Which countries to break down right now, and how to colour their regions. */
+export function divide() {
+  if (!S.split || !areas || !REGIONAL.includes(S.shade)) return WHOLE;
+  const key = [S.shade, D.regional, D.quiet, D.deaths, T.at]; if (cutFor.key?.every((k, i) => k === key[i])) return cutFor.cut;
+  return (cutFor = { key, cut: breakdown(S.shade, D, now()) }).cut;
+}
+let drawn = false, lastCut = null;
+function paintAreas(cut) {
+  if (cut === lastCut || !areas) return; lastCut = cut;
+  if (!drawn && cut.split.size) { drawn = true; const all = shapes(); map.getSource("areas").setData(all); map.getSource("area-names").setData({ type: "FeatureCollection", features: areas.map(a => pt(a, { cc: a.cc, name: a.name })) }); }
+  const mine = ["in", ["get", "cc"], ["literal", [...cut.split]]], lit = [...cut.levels].filter(x => x[1]), known = [...cut.levels.keys()];
+  for (const l of ["area-shade", "area-lines", "area-names"]) map.setFilter(l, mine);
+  map.setFilter("area-disputed", ["all", mine, ["get", "disputed"]]); map.setFilter("area-blank", ["all", mine, ["!", ["in", ["get", "id"], ["literal", known]]]]);
+  map.setPaintProperty("area-shade", "fill-color", lit.length ? ["match", ["get", "id"], ...lit.flatMap(([id, l]) => [id, TINT[l]]), "rgba(0,0,0,0)"] : "rgba(0,0,0,0)");
+}
+
 function legend() {
-  const sw = (c, t) => html`<span><i style="background:${c}"></i>${t}</span>`, L = { risk: ["Watch", "Serious", "Severe"], advice: ["Parts of country", "All but essential", "All travel"], activity: ["1 or 2 reports", "3 to 7", "8 or more"], home: ["1 sign", "2 signs", "3 or more"], wars: [null, "1,000+ deaths", "10,000+ deaths"] }[S.shade];
-  const names = { risk: "Risk", advice: "UK warns against", activity: "Actions abroad", home: "Warning signs at home", wars: "Deadliest conflicts" }, arcs = S.layers.includes("links") || S.section === "links";
-  render($("#legend"), html`${L ? html`<b>${names[S.shade]}</b>${L.map((t, i) => t && sw(TINT[i + 1], t))}` : ""}${arcs && D.links.length ? Object.entries({ attack: "Attack", clash: "Clash", diplomatic: "Diplomatic", incident: "Incident" }).filter(([k]) => D.links.some(l => l.type === k)).map(([k, t]) => html`<span><i class="ln" style="background:${LINKS[k][0]}"></i>${t}</span>`) : ""}`);
+  const split = divide().split.size, sw = (c, t) => html`<span><i style="background:${c}"></i>${t}</span>`, L = { risk: ["Watch", "Serious", "Severe"], advice: ["Parts of country", "All but essential", "All travel"], activity: ["1 or 2 reports", "3 to 7", "8 or more"], home: ["1 sign", "2 signs", "3 or more"], net: ["Small drop", "Quarter or more", "Half or more"], wars: split ? ["25+ deaths", "100+", "1,000+"] : [null, "1,000+ deaths", "10,000+ deaths"] }[S.shade];
+  const names = { risk: "Risk", advice: "UK warns against", activity: "Actions abroad", home: "Warning signs at home", net: "Internet drop", wars: split ? "Deaths in a year" : "Deadliest conflicts" }, arcs = S.layers.includes("links") || S.section === "links";
+  render($("#legend"), html`${L ? html`<b>${names[S.shade]}</b>${L.map((t, i) => t && sw(TINT[i + 1], t))}` : ""}${split ? html`<span><i class="hatch"></i>Nothing recorded</span>` : ""}${arcs && D.links.length ? Object.entries({ attack: "Attack", clash: "Clash", diplomatic: "Diplomatic", incident: "Incident" }).filter(([k]) => D.links.some(l => l.type === k)).map(([k, t]) => html`<span><i class="ln" style="background:${LINKS[k][0]}"></i>${t}</span>`) : ""}`);
 }
 const HOME = [["OpenStreetMap", "https://www.openstreetmap.org/copyright"], ["OpenFreeMap", "https://openfreemap.org"], ["MapLibre", "https://maplibre.org"]];
 function credit() { const more = [...HOME, ...(S.layers.some(l => SKY[l]) ? [["NASA GIBS", "https://earthdata.nasa.gov/gibs"]] : []), ...(S.layers.includes("radar") ? [["RainViewer", "https://www.rainviewer.com"]] : [])]; render($("#credit"), html`${more.map((x, i) => html`${i ? ", " : "© "}<a href="${url(x[1])}" target="_blank" rel="noopener noreferrer">${x[0]}</a>`)}`); }

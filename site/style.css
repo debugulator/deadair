@@ -109,3 +109,7 @@ dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);bo
 @media(max-width:900px) and (max-height:520px){body{--sheet:40dvh}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(forced-colors:active){.meter i,.dot,.lamp,.bars i{forced-color-adjust:none}}
+#legend .hatch{background:repeating-linear-gradient(135deg,rgba(147,163,192,.55) 0 1px,transparent 1px 4px)}
+.rn small{display:block;color:var(--soft);font-weight:400}.under{margin-top:6px;border-top:1px solid var(--line)}.alarm.calm{color:var(--warm)}
+.stack{display:flex;gap:2px;height:8px;margin:6px 0;border-radius:3px;overflow:hidden}.stack i{display:block;background:#3a4a68;min-width:0}.stack .a{background:#6fb1e4}.stack .b{background:#c9b458}
+.k-a{--k:#6fb1e4}.k-b{--k:#c9b458}.k-c{--k:#3a4a68}.plan td:first-child{width:78%}.ends{display:flex;justify-content:space-between;gap:12px}

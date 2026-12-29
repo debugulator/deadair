@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "23 9 * * 1"   # weekly, to pick up new conflict deaths and tracker updates
 
 # Nothing is allowed by default. Each job asks for only what it needs.
 permissions: {}
@@ -15,9 +17,36 @@ concurrency:
 
 # Every step is pinned to an exact commit, so a hijacked release can't slip new code into the build.
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "22"
+      - name: Install test tools
+        run: npm ci --ignore-scripts --no-fund   # exact versions from package-lock.json, and no install scripts
+      - name: Check for known vulnerabilities
+        run: npm audit --audit-level=high
+        continue-on-error: true   # these tools never reach the site, so a report shouldn't hold back a fix
+      - name: Lint
+        run: npm run lint
+      - name: Test logic and security rules
+        run: npm test
+      - name: Test in a real browser
+        run: npm run test:browser
+
+  # Kept apart from the tests, so nothing installed from npm can touch what gets published.
+  build:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       pages: read
@@ -28,12 +57,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "22"
-      - name: Test
-        run: node scripts/test.mjs
-      - if: github.event_name != 'pull_request'
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
-      - if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+      - name: Prepare regional deaths and tracker data
+        run: npm run data   # falls back to what the live site has if a source is down
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: site
 

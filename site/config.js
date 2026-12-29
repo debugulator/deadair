@@ -168,11 +168,13 @@ export const LAYERS = {
   pops: { name: "Cloudflare locations" }, regions: { name: "Cloud regions" }, places: { name: "Place names", on: 1 },
   radar: { name: "Rain radar" }, heat: { name: "Heat seen from space" }, lights: { name: "City lights at night" }, photo: { name: "Satellite photo" },
 };
-export const SHADES = { risk: "Risk rating", advice: "Official travel warnings", activity: "Government actions abroad", home: "Government pressure at home", wars: "Deadliest conflicts", none: "No shading" };
+export const SHADES = { risk: "Risk rating", advice: "Official travel warnings", activity: "Government actions abroad", home: "Government pressure at home", net: "Internet disruption", wars: "Deadliest conflicts", none: "No shading" };
+/** Shadings that can also be worked out for states and provinces. */
+export const REGIONAL = ["risk", "net", "wars"];
 export const PRESETS = {
   Security: { cats: ["conflict", "incident"], layers: ["events", "quiet", "links", "chokes", "places"], shade: "risk" },
   Disasters: { cats: ["incident", "quake", "storm", "weather", "flood", "fire", "volcano", "drought", "health"], layers: ["events", "radar", "plants", "places"], shade: "none" },
-  Network: { cats: [], layers: ["quiet", "pops", "regions", "places"], shade: "none" },
+  Network: { cats: [], layers: ["quiet", "pops", "regions", "places"], shade: "net" },
   Everything: { cats: Object.keys(CATS), layers: ["events", "quiet", "links", "chokes", "plants", "pops", "regions", "places"], shade: "risk" },
 };
 // Starting points for a watchlist. The lists belong to the bodies named, not to this site.

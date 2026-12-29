@@ -1,0 +1,21 @@
+{
+  "name": "deadair",
+  "private": true,
+  "type": "module",
+  "description": "Tools for testing the site. The site itself needs none of this.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "node tests/unit.mjs && node tests/regions.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "data": "node scripts/deaths.mjs && node scripts/blueprint.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "playwright-core": "1.66.1"
+  }
+}

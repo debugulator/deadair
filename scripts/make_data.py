@@ -56,6 +56,12 @@ for f in src["features"]:
         "properties": {"cc": iso, "name": p["NAME_LONG"], "short": p["NAME"], "lon": r(p["LABEL_X"]),
                        "lat": r(p["LABEL_Y"]), "pop": int(p["POP_EST"] or 0)},
         "geometry": {"type": "MultiPolygon", "coordinates": clean}})
+# The source draws Crimea as part of Russia, which holds it. Most countries, and the reports read here, count it as Ukraine.
+land = {f["properties"]["cc"]: f["geometry"]["coordinates"] for f in feats}
+crimea = [p for p in land["RU"] if 32 < min(x for x, _ in p[0]) < 33 and 44 < min(y for _, y in p[0]) < 45]
+for p in crimea:
+    land["RU"].remove(p)
+    land["UA"].append(p)
 dump("countries.json", {"type": "FeatureCollection", "features": feats})
 
 # Cities: [name, country code, lon, lat, population, is capital]
@@ -65,7 +71,8 @@ for f in src["features"]:
     p = f["properties"]
     cap = 1 if p["adm0cap"] else 0
     if cap or p["pop_max"] >= 60000 or (p["pop_max"] >= 15000 and p["scalerank"] <= 6):
-        row = [p["name"], p["iso_a2"], r(p["longitude"]), r(p["latitude"]), int(p["pop_max"]), cap]
+        in_crimea = p["iso_a2"] == "RU" and 32.4 < p["longitude"] < 36.7 and 44.3 < p["latitude"] < 46.2   # as for the borders above
+        row = [p["name"], "UA" if in_crimea else p["iso_a2"], r(p["longitude"]), r(p["latitude"]), int(p["pop_max"]), cap]
         if p["nameascii"] and p["nameascii"] != p["name"]:
             row.append(p["nameascii"])
         cities.append(row)

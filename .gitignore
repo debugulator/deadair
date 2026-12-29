@@ -2,3 +2,8 @@ node_modules/
 .DS_Store
 .env
 *.log
+*.png
+!site/icon-*.png
+# Prepared by each deploy, see scripts/
+site/data/deaths.json
+site/data/blueprint.json

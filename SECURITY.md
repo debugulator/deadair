@@ -10,7 +10,7 @@ This is a static page with no server, accounts, cookies or keys. It reads public
 - Settings, watchlist, notes and case file stay on the device, and are checked every time they're read.
 - Bundled code is checked against `site/vendor/SHA256SUMS` on every deploy, and deploy steps are pinned to exact commits.
 
-`node scripts/test.mjs` checks all of this before anything is published.
+`npm test` and `npm run test:browser` check this before anything is published. The tools they use are pinned in `package-lock.json`, run in a separate job, and never reach the site.
 
 ## Reporting a problem
 

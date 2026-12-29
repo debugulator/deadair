@@ -21,8 +21,8 @@ const DEMONYM = {
   US: "american", GB: "british|scottish|welsh", FR: "french", DE: "german", ES: "spanish", IT: "italian", RU: "russian", UA: "ukrainian", PL: "polish", TR: "turkish", GR: "greek", IL: "israeli", PS: "palestinian", LB: "lebanese", SY: "syrian", IQ: "iraqi", IR: "iranian", YE: "yemeni|houthi|houthis", SA: "saudi", JO: "jordanian", EG: "egyptian", LY: "libyan", SD: "sudanese", SS: "south sudanese", ET: "ethiopian", ER: "eritrean", SO: "somali", KE: "kenyan", NG: "nigerian", ML: "malian", NE: "nigerien", BF: "burkinabe", CD: "congolese", RW: "rwandan", ZA: "south african", MZ: "mozambican", AF: "afghan", PK: "pakistani", IN: "indian", BD: "bangladeshi", LK: "sri lankan", NP: "nepali|nepalese", MM: "burmese", TH: "thai", KH: "cambodian", VN: "vietnamese", PH: "philippine|filipino", ID: "indonesian", MY: "malaysian", CN: "chinese", TW: "taiwanese", JP: "japanese", KR: "south korean", KP: "north korean", AU: "australian", NZ: "new zealander", CA: "canadian", MX: "mexican", CU: "cuban", HT: "haitian", CO: "colombian", VE: "venezuelan", EC: "ecuadorian", PE: "peruvian", BR: "brazilian", CL: "chilean", AR: "argentine|argentinian", GE: "georgian", AM: "armenian", AZ: "azerbaijani", RS: "serbian", XK: "kosovan",
 };
 // Areas in the news that aren't countries or cities: name, country, longitude, latitude.
-const AREAS = `Gaza|PS|34.45|31.45
-Gaza Strip|PS|34.45|31.45
+const AREAS = `Gaza|PS|34.43|31.48
+Gaza Strip|PS|34.43|31.48
 West Bank|PS|35.25|31.95
 Khan Younis|PS|34.3|31.35
 Rafah|PS|34.25|31.29
@@ -83,8 +83,12 @@ export async function loadGeo() {
     add(name, p); if (ascii && norm(ascii) !== k) add(ascii, p);
   }
   for (const [k, [lon, lat]] of Object.entries(regions.US || {})) if (k.length > 3 && !k.startsWith("#") && k !== "washington" && k !== "georgia")
-    add(k, { kind: "area", name: k.replace(/\b[a-z]/g, c => c.toUpperCase()) , cc: "US", lon, lat, pop: 9e5, state: 1 });
+    add(k, { kind: "area", name: titled(k), cc: "US", lon, lat, pop: 9e5, state: 1 });
+  // Regions of other countries. Many share a name with a person, a direction or a town, so hitsIn() only believes one when its country is named too.
+  for (const [cc, list] of Object.entries(regions)) if (cc !== "US" && ctry.has(cc)) for (const [k, [lon, lat]] of Object.entries(list))
+    if (k.length > 3 && !SKIP.has(k) && !GENERIC.test(k) && !byKey.get(k)?.some(p => p.cc === cc || p.kind === "country" || p.kind === "area")) add(k, { kind: "region", name: titled(k), cc, lon, lat, pop: 1e5 });
 }
+const titled = s => s.replace(/\b[a-z]/g, c => c.toUpperCase()), GENERIC = /^(((north|south|east|west)(ern)?|central|centre|upper|lower|capital|coast|highlands?|islands?|region|province|state|district|federal) ?)+$/;
 
 const BEFORE = [[/\b(in|at|near|across|outside|over|inside|throughout|toward|towards)\s+((the|central|northern|southern|eastern|western|northeastern|northwestern|southeastern|southwestern|north|south|east|west)\s+)*$/i, 4],
   [/\b(on|off|hits?|hitting|strikes?|striking|attacks?|attacking|against|rocks?|batters?|pounds?|bombs?|bombing|invades?|invading|blockades?|captures?|slams?|shakes?|targets?|targeting|kills? \w+ in)\s+((the|central|northern|southern|eastern|western)\s+)*$/i, 3],
@@ -108,6 +112,7 @@ function hitsIn(text) {
   const ccs = new Set(hits.flatMap(h => h.list.filter(p => p.kind === "country" || p.state).map(p => p.cc)));
   return hits.flatMap(h => {
     const local = h.list.filter(p => ccs.has(p.cc)), p = h.list.find(p => p.kind === "country") || local.sort((a, b) => b.pop - a.pop)[0] || h.list[0];
+    if (p.kind === "region" && !(local.length && (BEFORE.slice(0, 2).some(([re]) => re.test(text.slice(0, h.i))) || /,\s*$/.test(text.slice(0, h.i)) || /^\s*(,|state\b|province\b|region\b|oblast\b|governorate\b|department\b|district\b)/i.test(text.slice(h.e))))) return [];
     if (p.kind === "city" && !local.length && !p.cap && p.pop < 400000) return [];
     if (p.kind === "city" && !p.cap && p.pop < 120000 && !BEFORE.slice(0, 2).some(([re]) => re.test(text.slice(0, h.i)))) return [];
     return [{ ...h, p }];

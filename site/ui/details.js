@@ -8,10 +8,15 @@ import * as an from "../intel/analysis.js";
 import { SIGNS } from "../intel/home.js";
 import * as rel from "../intel/relations.js";
 import * as src from "../feeds/sources.js";
+import { regionCodes, regionSignal } from "../feeds/network.js";
+import { loadRegional } from "../feeds/local.js";
+import { areas, area, areaAt } from "../core/areas.js";
+import { placed, wired, adviceNaming, span } from "../intel/regional.js";
+import { summary } from "../intel/blueprint.js";
 import { setFocus, fly, frame, paintMap } from "./map.js";
-import { ext, eventRow, market, linkRow, linkText, report, spark, quietRow, change, rated } from "./parts.js";
+import { ext, eventRow, market, linkRow, linkText, report, spark, quietRow, change, rated, regionRow, riskRow, stack, planCard } from "./parts.js";
 
-const $ = s => document.querySelector(s), extra = new Map(), openParts = new Set(["why", "warn", "home", "events"]);
+const $ = s => document.querySelector(s), extra = new Map(), openParts = new Set(["why", "warn", "home", "events", "rnet", "regions", "over", "agencies"]);
 export let ref = null;
 /** Fetch something once per item, then redraw. */
 function lazy(key, run) {
@@ -26,21 +31,56 @@ const nearNet = o => {
   return part("net", "Internet nearby", html`${drop.length ? drop.map(quietRow) : html`<p class="meta">No unusual drop detected.</p>`}${n.length ? html`<p class="meta">${n.length - down} of ${plural(n.length, "network location")} within 500 km ${n.length - down === 1 ? "is" : "are"} up.</p>` : ""}`);
 };
 
+const scores = r => html`<div class="parts">${r.parts.map(p => html`<div><span>${p.name}</span><b>${p.pts} of ${p.max}</b><span class="meter"><i style="width:${p.pts / p.max * 100}%"></i></span><small>${p.why.map(an.end).join(" ")}</small></div>`)}</div>`;
+const date = d => new Date(d + "T12:00Z").toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }), month = t => new Date(t).toLocaleDateString("en", { month: "long", year: "numeric", timeZone: "UTC" });
+
 const KINDS = {
   country(cc) {
     const c = ctry.get(cc); if (!c) return null; const r = rated(cc), id = "c:" + cc, a = D.advice[cc], act = D.activity.find(x => x.cc === cc), H = D.home.find(x => x.cc === cc), mine = D.links.filter(l => l.from === id || l.to === id), ev = D.events.filter(e => e.cc === cc && (e.ongoing || Date.now() - e.time < 7 * 864e5)).sort((x, y) => y.sev - x.sev || y.time - x.time), mk = D.markets.filter(m => m.ccs.includes(cc) || m.actor === cc), q = D.quiet.filter(x => x.cc === cc);
     const f = lazy("facts:" + cc, () => src.facts(cc)), rt = lazy("routes:" + cc, () => src.routes(cc)), F = f.data, R = rt.data || [], fell = R.length > 3 ? 1 - R.at(-1).n / Math.max(...R.slice(0, -1).map(x => x.n)) : 0;
     return { title: c.name, at: null, actors: [id], fly: [c, 3.2], color: r?.level.sev ? r.level.color : "var(--line)", save: { place: r ? `Risk ${r.score} of 100` : "" }, watch: cc,
       sub: r ? `Risk ${r.score} of 100, ${r.level.name.toLowerCase()}, ${change(r.change)}` : "Nothing in the feeds suggests a raised risk",
-      body: html`${r ? part("why", "Why this rating", html`<div class="parts">${r.parts.map(p => html`<div><span>${p.name}</span><b>${p.pts} of ${p.max}</b><span class="meter"><i style="width:${p.pts / p.max * 100}%"></i></span><small>${p.why.map(an.end).join(" ")}</small></div>`)}</div>`) : ""}
+      body: html`${r ? part("why", "Why this rating", scores(r)) : ""}
       ${part("warn", "Official travel warning", a ? html`<p>${a.level === undefined ? "Checking the current level." : html`<strong>${a.words.map(an.end).join(" ")}</strong>`}</p>${a.note ? html`<p class="meta">Latest change, ${ago(a.changed)}: ${an.end(a.note)}</p>` : ""}${ext(a.url, "UK Foreign Office advice", "go")}` : "")}
       ${part("home", "What the government is doing at home", H ? html`${Object.entries(SIGNS).map(([k, s]) => html`<div class="sign${H.signs[k] ? " on" : ""}"><strong>${s.name}</strong><small>${H.signs[k] ? "" : "None reported"}</small></div>${H.signs[k] ? html`<ul class="reports">${H.signs[k].slice(0, 5).map(report)}</ul>` : ""}`)}<p class="meta">Past 14 days. Software picks these out from reports, so check the wording.${Object.values(H.signs).flat().some(x => x.unsure) ? " An internet drop can also be a fault, not a decision." : ""}</p>` : html`<p class="meta">None of the five warning signs reported in the past 14 days. That can also mean nobody is able to report them.</p>`, H ? `${H.kinds.length} of 5 signs` : "")}
+      ${cc === "US" ? part("plan", "Project 2025", planCard(summary(D.blueprint))) : ""}
+      ${part("regions", "By region", areas ? (l => html`${l.slice(0, 8).map(regionRow)}${l.length ? "" : html`<p class="meta">Nothing has been placed in a particular region.</p>`}<button class="link" data-do="regions">${S.split ? "Show whole countries on the map" : "Show regions on the map"}</button>`)(D.regional.filter(x => x.cc === cc && x.score)) : html`<button class="btn" data-do="regions">Break down by region</button>`)}
       ${part("links", "Who it's in conflict with", mine.length || act ? html`${mine.map(linkRow)}${!mine.length ? html`<p class="meta">No reported actions in the past 7 days.</p>` : ""}` : "", mine.length ? plural(mine.reduce((n, l) => n + l.n, 0), "report") : "")}
       ${part("events", "Events, past 7 days", ev.length ? html`${ev.slice(0, 12).map(eventRow)}${ev.length > 12 ? html`<p class="meta">and ${ev.length - 12} more</p>` : ""}` : "", ev.length || "")}
       ${part("odds", "Betting odds", mk.length ? mk.slice(0, 8).map(market) : "", mk.length || "")}
       ${part("inet", "Internet", html`${q.map(quietRow)}${R.length > 2 ? html`<p class="meta">Internet routes visible to the world, past ${R.length} days: ${R.at(-1).n.toLocaleString()} now. ${fell > .1 ? html`<strong class="bad">Down ${Math.round(fell * 100)}% from the peak.</strong>` : "Normal."}</p>${spark(R, `Internet routes per day, from ${R[0].n} to ${R.at(-1).n}`)}<p class="meta">A sudden fall can mean a shutdown ordered by the government.</p>` : html`<p class="meta">${rt.busy ? "Loading." : "No route history available."}</p>`}`, q.some(x => !x.known) ? "quiet spot" : "")}
       ${part("facts", "Government and background", F ? html`<dl>${F.state.length ? html`<dt>Head of state</dt><dd>${F.state.join(", ")}</dd>` : ""}${F.gov.length ? html`<dt>Head of government</dt><dd>${F.gov.join(", ")}</dd>` : ""}${F.form.length ? html`<dt>System</dt><dd>${F.form.join(", ")}</dd>` : ""}${F.pop ? html`<dt>Population</dt><dd>${(F.pop / 1e6).toFixed(F.pop < 1e7 ? 1 : 0)} million</dd>` : ""}</dl><p class="meta">As listed on ${ext("https://www.wikidata.org", "Wikidata")}, which can lag behind events.</p>` : html`<p class="meta">${f.busy ? "Loading." : "Background can't be loaded right now."}</p>`)}
       ${posts(c.name)}` };
+  },
+  region(id) {
+    if (!areas) { loadRegional().then(() => { if (ref === "region:" + id) openRef(ref); }, () => {}); return { title: "Loading region", sub: "Fetching borders", color: "var(--line)", body: "" }; }
+    const a = area(id); if (!a) return null; const land = ctry.get(a.cc)?.name || "", r = D.regional.find(x => x.id === id), whole = rated(a.cc), here = o => areaAt(o.lon, o.lat, { cc: a.cc }) === a;
+    const ev = D.events.filter(e => e.cc === a.cc && (e.ongoing || Date.now() - e.time < 7 * 864e5) && placed(e) === a).sort((x, y) => y.sev - x.sev || y.time - x.time), sig = D.quiet.flatMap(q => q.signals.filter(s => wired(s) === a).map(s => ({ q, s }))), wide = D.quiet.filter(q => !q.known && q.cc === a.cc && q.signals.some(s => s.whole));
+    const near = [...D.regions, ...D.pops].filter(n => Math.abs(n.lat - a.lat) < 30 && areaAt(n.lon, n.lat) === a), plants = D.plants.filter(p => p.cc === a.cc && here(p)), toll = D.deaths?.regions[id], lost = D.deaths?.unplaced[a.cc], vague = D.events.filter(e => e.cc === a.cc && e.rough && e.items).reduce((n, e) => n + e.count, 0);
+    const codes = lazy("codes:" + a.cc, () => regionCodes(a.cc)), code = codes.data?.[a.id.split("-").pop()], live = code ? lazy("signal:" + code, () => regionSignal(code)) : null, slug = D.advice[a.cc]?.slug, words = slug ? lazy("words:" + slug, () => src.adviceText(slug)) : null, told = words?.data ? adviceNaming(a, words.data) : [];
+    const line = (l, what) => { if (l.length < 4) return ""; const top = [...l].sort((x, y) => x.n - y.n)[Math.floor(l.length * .9)].n, now = l.at(-1).n, pc = top ? Math.round(now / top * 100) : 0; return html`<p class="meta">${what}: ${pc < 80 ? html`<strong class="bad">${pc}% of its usual high</strong>` : `${Math.min(100, pc)}% of its usual high`}, past two days.</p>${spark(l, `${what} over two days, now ${pc}% of the usual high`)}`; };
+    return { title: a.name, at: null, area: a, fly: [a, a.box[2] - a.box[0] > 12 ? 3.6 : 5], color: r?.level.sev ? r.level.color : "var(--line)", save: { place: land + (r ? `, risk ${r.score} of 100` : "") }, country: a.cc,
+      sub: r ? `${land}. Risk ${r.score} of 100, ${r.level.name.toLowerCase()}, ${change(r.change)}` : `${land}. Nothing recorded here`,
+      body: html`${a.note ? html`<p class="alarm calm">${a.note}</p>` : ""}${r?.parts.length ? part("why", "Why this rating", scores(r)) : ""}
+      <p class="meta">${r?.score >= 15 ? "" : "Nothing recorded doesn't mean safe. "}${vague ? `${plural(vague, "recent report")} about ${land} didn't name a region, so ${vague === 1 ? "it isn't" : "they aren't"} counted here.` : ""}</p>
+      ${toll ? part("toll", "Deaths from organised violence", html`<p><strong>${toll[0].toLocaleString("en")} deaths</strong> in ${plural(toll[1], "recorded event")}, ${span(D.deaths)}.</p>${toll[2].length ? html`<p class="meta">Deadliest between: ${toll[2].join("; ")}.</p>` : ""}<p class="meta">From the ${ext("https://ucdp.uu.se", "Uppsala Conflict Data Program")}. Early figures that can change.${lost ? ` Another ${lost[0].toLocaleString("en")} deaths in ${land} couldn't be tied to a region.` : ""}</p>`, toll[0].toLocaleString("en")) : ""}
+      ${part("rnet", "Internet", html`${sig.length ? html`<ul class="reports">${sig.map(({ q, s }) => html`<li><button class="pin" data-open="quiet:${q.id}">${s.says}</button><small>${s.known ? "Long-running" : ago(s.since)}</small></li>`)}</ul>` : html`<p class="meta">No unusual drop detected here.</p>`}${wide.map(quietRow)}${live?.data ? html`${line(live.data.pings, "Networks answering")}${line(live.data.routes, "Internet routes")}` : html`<p class="meta">${codes.busy || live?.busy ? "Loading live signals." : "No live signal is available for this region."}</p>`}${near.length ? html`<table class="tbl">${near.slice(0, 20).map(n => html`<tr><td><button class="pin" data-open="node:${n.id}">${n.net}, ${n.name}</button></td><td class="${n.state === "down" ? "bad" : ""}">${n.words}</td></tr>`)}</table>` : html`<p class="meta">No Cloudflare site or cloud region is based here.</p>`}`, sig.some(x => !x.s.known) ? "drop detected" : "")}
+      ${part("events", "Events, past 7 days", ev.length ? html`${ev.slice(0, 12).map(eventRow)}${ev.length > 12 ? html`<p class="meta">and ${ev.length - 12} more</p>` : ""}` : "", ev.length || "")}
+      ${part("warn", "Official travel warning", D.advice[a.cc] ? html`${told.length ? html`<ul class="reports">${told.map(t => html`<li>${t}</li>`)}</ul>` : html`<p class="meta">${words?.busy ? "Loading." : `The advice doesn't name ${a.name}. For all of ${land}: ${(D.advice[a.cc].words || ["checking"]).map(w => w.toLowerCase()).join(", ")}.`}</p>`}${ext(D.advice[a.cc].url, "UK Foreign Office advice", "go")}` : "")}
+      ${part("sites", "Nuclear plants", plants.length ? plants.map(p => html`<button class="item" data-open="plant:${p.id}"><strong>${p.name}</strong><small>${D.near.some(n => n.plant.id === p.id) ? "Danger reported nearby" : "Nothing reported nearby"}</small></button>`) : "", plants.length || "")}
+      ${part("over", "Across " + land, whole ? html`${riskRow(whole)}<p class="meta">Betting odds, government warning signs and the travel warning level cover the whole country, so they count there and not here.</p>` : "")}
+      ${posts(a.name)}<p class="meta">Regional borders come from Natural Earth and some are a few years old.</p>` };
+  },
+  plan() {
+    const p = summary(D.blueprint); if (!p) return null; const all = D.blueprint.goals, LEFT = ["Not started", "Under way", "Carried out"], goal = g => html`<li>${ext("https://www.project2025.observer/en/objective/" + encodeURIComponent(g[0]), g[2])}<small>${LEFT[g[3]]}${g[4] ? " " + date(g[4]) : ""}${g[6] ? ". Court orders involved" : ""}</small></li>`, table = l => html`<table class="tbl plan">${l.map(x => html`<tr><td>${x.name}${stack(x, x.name)}</td><td>${x.done} of ${x.all}</td></tr>`)}</table>`;
+    return { title: "Project 2025", at: null, color: "#8fc3e8", country: "US", save: { place: `${p.done} of ${p.all} goals carried out` }, sub: `${Math.round(p.share * 100)}% by the tracker's own measure, which counts goals under way as half`,
+      body: html`${stack(p, "All goals")}<div class="keys"><span class="k-a"><i></i>${p.done} carried out</span><span class="k-b"><i></i>${p.going} under way</span><span class="k-c"><i></i>${p.all - p.done - p.going} not started</span></div>
+      <p>A 2023 policy plan from the Heritage Foundation, a conservative think tank, and allied groups. This counts how many of its goals the US government has acted on.</p><p class="meta">${plural(p.lately, "goal")} carried out in the 90 days before the last update${p.court ? `, and ${p.court} ${p.court === 1 ? "involves" : "involve"} court orders` : ""}.${p.stale ? " The tracker hasn't changed in two months." : ""}</p>
+      ${p.months.length > 3 ? html`<h3>Goals carried out over time</h3>${spark(p.months, `Goals carried out, from ${p.months[0].n} to ${p.months.at(-1).n}`)}<p class="meta ends"><span>${p.months[0].n} by the end of ${month(p.months[0].t)}</span><span>${p.months.at(-1).n} by ${month(p.months.at(-1).t)}</span></p>` : ""}
+      ${part("agencies", "By agency", table(p.agencies), p.agencies.length)}${part("subjects", "By subject", table(p.subjects.slice(0, 15)), "top 15")}${part("latest", "Latest carried out", html`<ul class="reports">${p.latest.map(goal)}</ul>`)}
+      ${part("goals", "Every goal", openParts.has("goals") ? p.agencies.map(a => html`<h3>${a.name}</h3><ul class="reports">${all.filter(g => g[1] === a.name).sort((x, y) => y[3] - x[3]).map(goal)}</ul>`) : " ", p.all)}
+      ${p.second ? part("second", "A second count", html`<p>The Center for Progressive Reform and Governing for Impact found that ${p.second.acted} of ${p.second.all} proposals had been proposed, attempted or completed by ${month(Date.parse(p.second.updated + "-01T00:00Z"))}. ${p.second.done} of those were completed.</p><table class="tbl plan">${p.second.agencies.map(([n, all, done, tried, put]) => html`<tr><td>${n}${stack({ all, done, going: tried + put }, n)}</td><td>${done + tried + put} of ${all}</td></tr>`)}</table>`) : ""}
+      <p class="meta">Sources: ${ext("https://www.project2025.observer/en", "Project 2025 Tracker")}, run by volunteers, and the ${ext("https://progressivereform.org/tracking-trump-2/project-2025-executive-action-tracker/", "Center for Progressive Reform")}, which opposes the plan. Each decides for itself what counts as carried out, and they count different things, so the totals don't match. An action matching a goal doesn't prove the plan caused it.</p><p class="meta">None of this affects any rating. Every country is rated by the same rules, and no other country has a list like this.</p>` };
   },
   event(id) {
     const e = D.events.find(x => x.id === id); if (!e) return null;
@@ -92,11 +132,11 @@ export function draw() {
   el.style.setProperty("--c", v.color);
   render(el, html`<div class="ihead"><h2 id="ititle">${v.title}</h2><button class="icon" data-do="close" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><p>${v.sub}</p>
     <div class="acts">${v.watch ? html`<button class="btn${watching ? " solid" : ""}" data-do="watch" data-val="${v.watch}" aria-pressed="${!!watching}">${watching ? "Watching" : "Watch"}</button>` : ""}${v.save ? html`<button class="btn${saved ? " solid" : ""}" data-do="save" aria-pressed="${saved}">${saved ? "Saved" : "Save"}</button>` : ""}<button class="btn" data-do="share">Copy link</button>${v.country && ctry.has(v.country) ? html`<button class="btn" data-open="country:${v.country}">${ctry.get(v.country).name}</button>` : ""}</div></div><div class="ibody">${v.body}</div>`);
-  setFocus({ at: v.at, track: v.track, actors: v.actors, link: v.link });
+  setFocus({ at: v.at, area: v.area, track: v.track, actors: v.actors, link: v.link });
 }
 export function openRef(r, { move = true } = {}) {
   ref = r; last = null; const el = $("#insp"); if (!r) { el.hidden = true; el._last = null; setFocus(null); document.body.classList.remove("has-insp"); paintMap(); emit("route"); return true; }
   const v = find(r); if (!v) { ref = null; return false; }
   el.hidden = false; document.body.classList.add("has-insp"); draw(); el.scrollTop = 0; if (move && v.frame) frame(...v.frame); else if (move && v.fly) fly(...v.fly); paintMap(); emit("route"); return true;
 }
-document.addEventListener("toggle", e => { const k = e.target.dataset?.part; if (!k) return; const was = openParts.has(k); e.target.open ? openParts.add(k) : openParts.delete(k); if (k === "posts" && e.target.open && !was) draw(); }, true);
+document.addEventListener("toggle", e => { const k = e.target.dataset?.part; if (!k) return; const was = openParts.has(k); e.target.open ? openParts.add(k) : openParts.delete(k); if ((k === "posts" || k === "goals") && e.target.open && !was) draw(); }, true);

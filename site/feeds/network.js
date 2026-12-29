@@ -64,21 +64,32 @@ export async function ioda() {
     if (a.level === "normal" || !a.historyValue || a.entity.code === "0") continue;
     const drop = 1 - a.value / a.historyValue, weak = a.datasource === "merit-nt", country = a.entity.type === "country";
     if (drop < (weak ? .6 : country ? .08 : .2) || !country && (weak || a.historyValue < 40)) continue;
-    let cc = a.entity.code, at, name = a.entity.name;
+    let cc = a.entity.code, at, ne, name = a.entity.name;
     if (country) at = ctry.get(cc);
     else {
       let e = entity[a.entity.code];
-      if (!e) {
+      if (!e || !("ne" in e)) {
         const x = (await askIoda(`entities/query?entityType=region&entityCode=${encodeURIComponent(a.entity.code)}`).catch(() => []))[0]?.attrs;
-        if (x) { e = entity[a.entity.code] = { cc: x.country_code, country: x.country_name }; store.set("ioda-places", entity); }
-        else { const c = regionCountry(a.entity.name); if (!c) continue; e = { cc: c, country: ctry.get(c)?.name || c }; }   // one bad lookup mustn't lose the rest
+        if (x) { e = entity[a.entity.code] = { cc: x.country_code, country: x.country_name, ne: x.ne_region_id || null }; store.set("ioda-places", entity); }
+        else if (!e) { const c = regionCountry(a.entity.name); if (!c) continue; e = { cc: c, country: ctry.get(c)?.name || c }; }   // one bad lookup mustn't lose the rest
       }
-      cc = e.cc; name = `${a.entity.name}, ${e.country}`; const r = regionPoint(cc, a.entity.name), c = ctry.get(cc);
+      cc = e.cc; ne = e.ne; name = `${a.entity.name}, ${e.country}`; const r = regionPoint(cc, a.entity.name), c = ctry.get(cc);
       at = r || c && { lon: c.lon, lat: c.lat };
     }
-    if (at) out.push({ id: `ioda:${a.entity.code}:${a.datasource}`, name, cc, lon: at.lon, lat: at.lat, drop, weak, whole: country, since: since * 1000, says: weak ? `${Math.round(drop * 100)}% ${SAYS[a.datasource]}` : `${Math.round(drop * 100)}% ${SAYS[a.datasource] || "drop in internet activity"}`, url: `https://ioda.inetintel.cc.gatech.edu/${a.entity.type}/${a.entity.code}` });
+    if (at) out.push({ id: `ioda:${a.entity.code}:${a.datasource}`, name, cc, ne, lon: at.lon, lat: at.lat, drop, weak, whole: country, since: since * 1000, says: weak ? `${Math.round(drop * 100)}% ${SAYS[a.datasource]}` : `${Math.round(drop * 100)}% ${SAYS[a.datasource] || "drop in internet activity"}`, url: `https://ioda.inetintel.cc.gatech.edu/${a.entity.type}/${a.entity.code}` });
   }
   return out;
+}
+
+/** Every region of a country that the outage service follows: its border file number -> its code there. */
+export async function regionCodes(cc) {
+  return Object.fromEntries((await askIoda(`entities/query?entityType=region&relatedTo=country/${encodeURIComponent(cc)}&limit=500`)).filter(x => x.attrs?.ne_region_id).map(x => [x.attrs.ne_region_id, String(x.code)]));
+}
+/** How much of a region's internet was reachable over the past two days, as [{t, n}] for networks answering pings and for routes. */
+export async function regionSignal(code) {
+  const now = Math.floor(Date.now() / 1000), rows = (await askIoda(`signals/raw/region/${encodeURIComponent(code)}?from=${now - 172800}&until=${now}&maxPoints=200`)).flat();
+  const line = id => { const s = rows.find(r => r?.datasource === id); return (s?.values || []).map((n, i) => ({ t: (s.from + i * s.step) * 1000, n })).filter(p => Number.isFinite(p.n)); };
+  return { pings: line("ping-slash24"), routes: line("bgp") };
 }
 
 export async function gcp() {

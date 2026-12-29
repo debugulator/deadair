@@ -2,7 +2,7 @@
 import { OUTLETS, CHATTER } from "../config.js";
 import { readPage } from "../core/html.js";
 import { store } from "../core/state.js";
-import { findPlace, ccAt, km, countryByName, regionPoint, ctry, mentions, norm } from "../core/geo.js";
+import { findPlace, ccAt, km, countryByName, regionPoint, ctry, mentions } from "../core/geo.js";
 
 /** Reads a reply while counting it, because a feed doesn't have to say how much it's sending. */
 async function readCapped(r, c, max = 20e6) {
@@ -15,7 +15,7 @@ export async function getJSON(url, ms = 25000) {
     const r = await fetch(url, { signal: c.signal, credentials: "omit", referrerPolicy: "no-referrer" });
     if (!r.ok) throw new Error("answered with error " + r.status);
     return JSON.parse(await readCapped(r, c));
-  } catch (e) { throw new Error(e.name === "AbortError" ? "took too long to answer" : e.name === "TypeError" ? "couldn't be reached" : e.message); }
+  } catch (e) { throw new Error(e.name === "AbortError" ? "took too long to answer" : e.name === "TypeError" ? "couldn't be reached" : e.message, { cause: e }); }
   finally { clearTimeout(t); }
 }
 const utc = s => { const v = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z"); return Number.isFinite(v) ? v : Date.now(); };
@@ -305,6 +305,11 @@ export async function adviceIndex() {
   if (Object.keys(out).length < 100) throw new Error("page layout changed"); return out;
 }
 export const adviceLevel = codes => { const l = (codes || []).map(c => ADVICE[c]).filter(Boolean).sort((a, b) => b[0] - a[0]); return { level: l[0]?.[0] || 0, words: l.length ? l.map(x => x[1]) : ["No warning against travel"] }; };
+/** The warnings page of a country's travel advice, as plain blocks of text in order. */
+export async function adviceText(slug) {
+  const page = (await getJSON(`${GOV}/${slug}`)).details?.parts?.find(p => /^warnings/.test(p.slug))?.body, body = typeof page === "string" ? page : page?.find(x => x.content_type === "text/html")?.content; if (!body) return [];
+  return [...readPage(body).querySelectorAll("h2,h3,h4,p,li")].filter(e => !(e.tagName === "P" && e.closest("li"))).map(e => ({ tag: e.tagName.toLowerCase(), text: e.textContent.replace(/\s+/g, " ").trim() })).filter(b => b.text).slice(0, 400);
+}
 export const adviceFor = async slug => adviceLevel((await getJSON(`${GOV}/${slug}`)).details?.alert_status);
 
 /* ---------- What people are suddenly reading about ---------- */

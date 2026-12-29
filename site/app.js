@@ -1,14 +1,16 @@
 // Starts everything: loads map data, runs the feeds, and turns taps and keys into actions.
-import { NAME, SECTIONS, LAYERS, SHADES, PRESETS, CATS, SEV, WATCHSETS } from "./config.js";
+import { NAME, SECTIONS, LAYERS, SHADES, REGIONAL, PRESETS, CATS, SEV, WATCHSETS } from "./config.js";
 import { S, D, T, HEALTH, feed, save, store, on, emit, now } from "./core/state.js";
 import { html, render } from "./core/html.js";
 import { ago } from "./core/time.js";
 import * as geo from "./core/geo.js";
 import * as src from "./feeds/sources.js";
 import * as net from "./feeds/network.js";
+import { loadRegional, blueprint } from "./feeds/local.js";
 import * as an from "./intel/analysis.js";
 import * as rel from "./intel/relations.js";
 import { pressure, SIGNS } from "./intel/home.js";
+import { rateRegions } from "./intel/regional.js";
 import { sitrep } from "./intel/report.js";
 import * as gl from "./ui/map.js";
 import { SECTION, local, title } from "./ui/sections.js";
@@ -32,7 +34,7 @@ function think() {
   D.quiet = net.quietSpots(D, D.events, outages); judge();
 }
 function judge() {
-  const t = now(); D.ratings = an.rate(D, t); D.links = rel.links([...D.reports.wiki, ...D.reports.news], t); D.activity = rel.activity(D.links, D.markets); D.home = pressure([...D.reports.wiki, ...D.reports.news], D.quiet, t);
+  const t = now(); D.ratings = an.rate(D, t); D.regional = rateRegions(D, t); D.links = rel.links([...D.reports.wiki, ...D.reports.news], t); D.activity = rel.activity(D.links, D.markets); D.home = pressure([...D.reports.wiki, ...D.reports.news], D.quiet, t);
   D.near = an.plantsAtRisk(D.plants, D.events, D.quiet, t); D.chokes = an.chokepoints(D.events, D.markets, t); D.brief = an.brief(D, t);
 }
 
@@ -53,6 +55,7 @@ function drawLayers() {
   keep($("#layers"), () => render($("#layers"), html`<div class="pophead"><h2>Layers and filters</h2><button class="icon" data-do="layers" aria-label="Close layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <h3>Quick views</h3><div class="chips">${Object.keys(PRESETS).map(p => html`<button class="btn" data-do="preset" data-val="${p}">${p}</button>`)}</div>
     <h3>Shade countries by</h3>${Object.entries(SHADES).map(([k, n]) => html`<label><input type="radio" name="shade" data-set="shade" value="${k}" ${S.shade === k ? "checked" : ""}><span class="key ring"></span><span>${n}</span></label>`)}
+    <label class="under"><input type="checkbox" data-set="split" ${S.split ? "checked" : ""}><span class="key" style="border-radius:2px;border:1.5px dashed var(--soft)"></span><span>Break down by region</span></label><p class="meta">Splits countries into states and provinces for risk, internet disruption and deadliest conflicts. The other shadings only exist for whole countries.</p>
     <h3>On the map</h3>${["events", "quiet", "links", "chokes", "plants", "places"].map(L)}
     <h3>Event types <button class="link" data-do="cats-all">${S.cats.length === Object.keys(CATS).length ? "Hide all" : "Show all"}</button></h3>${Object.entries(CATS).map(([k, c]) => box("cat", k, glyph(k), c.name))}
     <h3>From space</h3>${["heat", "lights", "photo", "radar"].map(L)}${space ? html`<div class="sky"><label>Day <input type="date" id="skyday" value="${gl.sky.day}" min="${gl.iso(Date.now() - 90 * 864e5)}" max="${gl.iso(Date.now())}"></label><button class="btn" data-do="skyweek">${gl.sky.back ? "Back to " + gl.sky.back : "Compare a week earlier"}</button></div><p class="meta">Heat shows fires, gas flares, volcanoes and sometimes strikes. City lights going dark can mean a power cut, but cloud hides them too. Today's pictures arrive through the day.</p>` : ""}
@@ -82,13 +85,16 @@ const DO = {
   "report-save": () => { const a = document.createElement("a"), u = URL.createObjectURL(new Blob([sitrep()], { type: "text/markdown" })); a.href = u; a.download = `situation-report-${gl.iso(Date.now())}.md`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); toast("Report downloaded"); },
   preset: p => { const v = PRESETS[p]; if (!v) return; S.cats = [...v.cats]; S.layers = [...v.layers]; S.shade = v.shade; gl.satellite(); gl.radar(); change(); toast(p + " view"); },
   "cats-all": () => { S.cats = S.cats.length === Object.keys(CATS).length ? [] : Object.keys(CATS); change(); },
+  regions: () => { split(!S.split); if (S.split && !REGIONAL.includes(S.shade)) S.shade = "risk"; change(); toast(S.split ? "Countries are split into regions" : "Showing whole countries"); },
   skyweek: () => { const s = gl.sky; if (s.back) { s.day = s.back; s.back = null; } else { s.back = s.day; s.day = gl.iso(Date.parse(s.day) - 7 * 864e5); } gl.satellite(); drawLayers(); },
   clearcheck: () => { D.check = null; D.checkMsg = ""; paint(); },
   health: () => dialog("Feed status", html`<table class="tbl">${Object.values(HEALTH).map(h => html`<tr><td>${h.name}</td><td class="${h.state === "bad" ? "bad" : ""}">${h.state === "good" ? "Updated " + ago(h.at) : h.state === "wait" ? "Connecting" : (h.why || "Not answering") + (h.at ? `, last updated ${ago(h.at)}` : "")}</td></tr>`)}</table>`),
 };
 const run = d => { if (d.open) openIt(d.open); else if (d.goto) { const [k, t] = d.goto.split(":"); if (d.q) local.q = d.q; section(k, t); if (S.section !== k) section(k, t); } else if (d.layer) layer(d.layer); else if (d.fly) { const [lon, lat, z] = d.fly.split(",").map(Number); gl.fly({ lon, lat }, z); } else if (d.do && Object.hasOwn(DO, d.do)) DO[d.do](d.val); };
+/** Turn the regional breakdown on or off, fetching its data the first time. */
+function split(on) { S.split = !!on; if (on) loadRegional().catch(e => { S.split = false; toast("Regions can't be loaded right now"); console.debug(e); change(); }); }
 function set(path, v) {
-  if (path === "sev") S.sev = +v; else if (path === "shade" && Object.hasOwn(SHADES, v)) S.shade = v; else if (path === "only") S.only = v;
+  if (path === "sev") S.sev = +v; else if (path === "shade" && Object.hasOwn(SHADES, v)) S.shade = v; else if (path === "only") S.only = v; else if (path === "split") split(v);
   else if (path.startsWith("tabs.")) { S.tabs[path.slice(5)] = v; $("#body").scrollTop = 0; } change();
 }
 
@@ -101,7 +107,7 @@ document.addEventListener("input", e => { const d = e.target.dataset; if (d.loca
 document.addEventListener("change", e => {
   const t = e.target, d = t.dataset;
   if (t.id === "win") { S.win = +t.value; live(); change(); } else if (t.id === "skyday" && /^\d{4}-\d\d-\d\d$/.test(t.value)) { gl.sky.day = t.value; gl.sky.back = null; gl.satellite(); drawLayers(); }
-  else if (d.layer) layer(d.layer); else if (d.cat) { S.cats = t.checked ? [...S.cats, d.cat] : S.cats.filter(x => x !== d.cat); change(); } else if (d.set === "shade") set("shade", t.value); else if (d.set === "only") set("only", t.checked); else if (d.local === "watchOnly") { local.watchOnly = t.checked; drawBody(); }
+  else if (d.layer) layer(d.layer); else if (d.cat) { S.cats = t.checked ? [...S.cats, d.cat] : S.cats.filter(x => x !== d.cat); change(); } else if (d.set === "shade") set("shade", t.value); else if (d.set === "only" || d.set === "split") set(d.set, t.checked); else if (d.local === "watchOnly") { local.watchOnly = t.checked; drawBody(); }
 });
 document.addEventListener("submit", async e => {
   e.preventDefault(); if (e.target.id !== "check" || D.checking) return; const host = (local.host || "").trim().replace(/^https?:\/\//i, "").replace(/[/?#:].*$/, "").toLowerCase(); if (!host) return;
@@ -134,7 +140,7 @@ $("#alerts").onclick = async () => {
 
 /* ---------- Links to a particular view ---------- */
 let pending = null;
-const readHash = () => { let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* broken link */ } if (h.startsWith("s:") && Object.hasOwn(SECTIONS, h.slice(2))) { S.section = h.slice(2); S.panel = true; } else if (/^(country|event|quiet|node|plant|choke|link|g):.{1,300}$/.test(h)) pending = { r: h, until: Date.now() + 60000 }; };
+const readHash = () => { let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* broken link */ } if (h.startsWith("s:") && Object.hasOwn(SECTIONS, h.slice(2))) { S.section = h.slice(2); S.panel = true; } else if (/^(country|region|plan|event|quiet|node|plant|choke|link|g):.{1,300}$/.test(h)) pending = { r: h, until: Date.now() + 60000 }; };
 const tryPending = () => { if (!pending) return; if (details.openRef(pending.r) || Date.now() > pending.until) pending = null; };
 on("route", () => { if (!pending) history.replaceState(null, "", details.ref ? "#" + encodeURIComponent(details.ref) : location.pathname + location.search); });
 addEventListener("hashchange", () => { readHash(); tryPending(); change(); });
@@ -187,6 +193,8 @@ function start() {
   feed("services", "Service status pages", 300, async () => { D.services = await net.services(); D.infocon = await net.infocon().catch(() => null); });
   feed("space", "Space weather (NOAA)", 900, async () => { D.space = await src.spaceWeather(); });
   feed("radar", "Rain radar (RainViewer)", 600, async () => { D.radar = await src.radar(); if (S.layers.includes("radar")) gl.radar(); });
+  feed("blueprint", "Project 2025 trackers", 21600, async () => { D.blueprint = await blueprint(); }, false);
+  if (S.split) split(true);
   setInterval(later, 30000); setInterval(alerts, 5000); setTimeout(() => primed = true, 45000);
 }
 on("data", () => { later(); setTimeout(tryPending, 200); });

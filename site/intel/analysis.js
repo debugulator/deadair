@@ -14,12 +14,30 @@ export const monthly = m => 1 - (1 - Math.min(.995, m.p)) ** (30 / Math.min(365,
 const MAX = { conflict: 60, disaster: 30, internet: 20, markets: 15, health: 8, advice: 10, home: 20 };
 const LABEL = { conflict: "Conflict", disaster: "Disasters and accidents", internet: "Internet disruption", markets: "Prediction markets", health: "Disease", advice: "Official travel warnings", home: "Government pressure at home" };
 
-/** Points per country at a moment in time. Set trend to leave out feeds whose history is incomplete. */
 /** Names the long-running conflict instead of saying "at war", because the source list also covers cartel and gang violence. */
 export function standing({ tier, names = [] }) {
   const n = names[0], kind = /drug war|gang|cartel/i.test(n || "") ? "Cartel and gang violence" : tier === 1 ? "Major armed conflict" : "Armed conflict";
   return `${kind}${n ? ` (${n})` : ""}: ${tier === 1 ? "10,000" : "1,000"} or more deaths this year or last`;
 }
+/** What one event adds to a rating, as [part, points, reason], or null. Set trend to leave out feeds whose history is incomplete. */
+export function weigh(e, now, trend) {
+  if (e.items && (e.cat === "conflict" || e.cat === "incident")) {
+    const seen = e.items.filter(i => i.time <= now && now - i.time < 3 * DAY && !(trend && i.live)), war = e.cat === "conflict", n = seen.length; if (!n) return null;
+    const pts = seen.reduce((sum, i) => sum + ((war ? 2.5 : 1.5) + 2 * Math.log2(1 + (i.deaths || 0))) * Math.exp(-(now - i.time) / (2 * DAY)), 0);
+    return [war ? "conflict" : "disaster", cap(pts, war ? 27 : 15), `${n} ${war ? "conflict" : "accident"} report${n === 1 ? "" : "s"}${e.rough ? "" : " from " + e.place.split(",")[0]}`];
+  }
+  const official = e.src.startsWith("US National"); if ((e.began ?? e.time) > now || !e.ongoing && now - e.time > 3 * DAY) return null;
+  if (trend && official) return null;   // expired warnings leave the feed, so any warning would look like a rise
+  if (e.cat === "health") return ["health", e.sev === 2 ? 6 : 2, e.title];
+  if (e.sev < 2 && e.cat === "quake" && e.mag < 5) return null;
+  return ["disaster", official ? (e.sev === 3 ? 8 : 2) : { 1: e.cat === "fire" ? .3 : 1, 2: e.cat === "drought" ? 4 : 9, 3: 22 }[e.sev], e.title];
+}
+/** Raw points as capped, labelled parts and a total out of 100. */
+export function total(c) {
+  c.parts = Object.keys(MAX).filter(k => c.raw[k]).map(k => ({ key: k, name: LABEL[k], pts: Math.round(cap(c.raw[k], MAX[k])), max: MAX[k], why: c.why[k].sort((a, b) => b.pts - a.pts).slice(0, 3).map(w => w.why) })).filter(p => p.pts > 0);
+  c.score = cap(c.parts.reduce((n, p) => n + p.pts, 0), 100); return c;
+}
+/** Points per country at a moment in time. */
 function tally({ events, quiet, wars, markets, advice = {}, reports }, now, trend) {
   const out = new Map(), add = (cc, part, pts, why) => {
     if (!cc || !ctry.has(cc) || pts <= 0) return;
@@ -27,20 +45,7 @@ function tally({ events, quiet, wars, markets, advice = {}, reports }, now, tren
     c.raw[part] = (c.raw[part] || 0) + pts; (c.why[part] ??= []).push({ pts, why });
   };
   for (const [cc, w] of Object.entries(wars)) add(cc, "conflict", w.tier === 1 ? 36 : 20, standing(w));
-  for (const e of events) {
-    if (e.items && (e.cat === "conflict" || e.cat === "incident")) {
-      const seen = e.items.filter(i => i.time <= now && now - i.time < 3 * DAY && !(trend && i.live)); if (!seen.length) continue;
-      const war = e.cat === "conflict"; let pts = 0;
-      for (const i of seen) pts += ((war ? 2.5 : 1.5) + 2 * Math.log2(1 + (i.deaths || 0))) * Math.exp(-(now - i.time) / (2 * DAY));
-      const n = seen.length; add(e.cc, war ? "conflict" : "disaster", cap(pts, war ? 27 : 15), `${n} ${war ? "conflict" : "accident"} report${n === 1 ? "" : "s"}${e.rough ? "" : " from " + e.place.split(",")[0]}`);
-      continue;
-    }
-    const begun = e.began ?? e.time; if (begun > now || !e.ongoing && now - e.time > 3 * DAY) continue;
-    if (trend && e.src.startsWith("US National")) continue;   // expired warnings leave the feed, so any warning would look like a rise
-    if (e.cat === "health") { add(e.cc, "health", e.sev === 2 ? 6 : 2, e.title); continue; }
-    if (e.sev < 2 && e.cat === "quake" && e.mag < 5) continue;
-    add(e.cc, "disaster", e.src.startsWith("US National") ? (e.sev === 3 ? 8 : 2) : { 1: e.cat === "fire" ? .3 : 1, 2: e.cat === "drought" ? 4 : 9, 3: 22 }[e.sev], e.title);
-  }
+  for (const e of events) { const p = weigh(e, now, trend); if (p) add(e.cc, ...p); }
   for (const q of quiet) if (!q.known && q.since <= now) add(q.cc, "internet", q.score * 6, `${q.name.split(",")[0]} went quiet`);
   for (const m of markets) if (m.dir && m.ccs?.length) {
     const p = trend ? Math.min(.99, Math.max(.001, m.p - (m.day || 0) * (now < Date.now() - 12 * H ? 1 : 0))) : m.p, at = { ...m, p: m.dir > 0 ? p : 1 - p };
@@ -49,10 +54,7 @@ function tally({ events, quiet, wars, markets, advice = {}, reports }, now, tren
   }
   if (reports) for (const c of pressure([...reports.wiki, ...reports.news], quiet, now, 14, trend)) add(c.cc, "home", c.points, c.kinds.map(k => SIGNS[k].name).join(", "));
   if (!trend) for (const a of Object.values(advice)) if (a.level) add(a.cc, "advice", [0, 2, 4, 7, 10][a.level], "UK Foreign Office: " + a.words[0].toLowerCase());
-  for (const c of out.values()) {
-    c.parts = Object.keys(MAX).filter(k => c.raw[k]).map(k => ({ key: k, name: LABEL[k], pts: Math.round(cap(c.raw[k], MAX[k])), max: MAX[k], why: c.why[k].sort((a, b) => b.pts - a.pts).slice(0, 3).map(w => w.why) })).filter(p => p.pts > 0);
-    c.score = cap(c.parts.reduce((n, p) => n + p.pts, 0), 100);
-  }
+  out.forEach(total);
   return out;
 }
 
