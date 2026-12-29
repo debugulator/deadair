@@ -1,0 +1,64 @@
+// The order everything is worked out in: feeds become events, then stories, then ratings, links and warnings.
+import { D, now } from "../core/state.js";
+import { mergeEvents } from "./merge.js";
+import { groupReports, eventOf } from "./incidents.js";
+import { quietSpots } from "./quiet.js";
+import { stories } from "./stories.js";
+import { rate, plantsAtRisk, chokepoints, brief } from "./analysis.js";
+import { rateRegions } from "./regional.js";
+import { links, activity } from "./relations.js";
+import { pressure } from "./home.js";
+import { lasting } from "./blueprint.js";
+
+/** Work out one thing. If it fails, the last good answer stays, so one strange record can't freeze the whole page. */
+function keep(name, run) {
+  try {
+    D[name] = run();
+  } catch (e) {
+    console.error("working out " + name, e);
+  }
+}
+const reports = () => [...D.reports.wiki, ...D.reports.news];
+
+/** Outages people are reporting, as events. The same sentence counts once. */
+function outages() {
+  const told = new Set();
+  return [...D.reports.news, ...D.reports.wiki]
+    .filter(r => r.kind === "outage" && r.place && !told.has(r.text) && told.add(r.text))
+    .map(r => ({
+      ...r.place,
+      cat: "outage",
+      sev: 2,
+      title: r.text,
+      place: r.place.name,
+      time: r.time,
+      dayOnly: r.dayOnly,
+      url: r.url,
+      outlet: r.outlet,
+    }));
+}
+
+/** Work out everything from the latest feeds. */
+export function think() {
+  keep("events", () => {
+    const { usgs, gdacs, eonet, nws, eccc, bc, who, declared } = D.feeds;
+    const told = groupReports([...D.reports.news, ...D.reports.wiki], D.wars);
+    return mergeEvents([usgs, gdacs, eonet, nws, eccc, bc, who, declared, told].map(x => x || [])); // earlier ones win
+  });
+  keep("quiet", () => quietSpots(D, D.events, outages()));
+  keep("stories", () => stories(D.reports.news, { events: D.events, shared: D.shared }));
+  judge();
+}
+
+/** Rate and link what is already known, for the moment being looked at. */
+export function judge() {
+  const t = now();
+  keep("ratings", () => rate(D, t));
+  keep("regional", () => rateRegions(D, t));
+  keep("links", () => links(reports(), t, 7, eventOf(D.events)));
+  keep("activity", () => activity(D.links, D.markets));
+  keep("home", () => pressure(reports(), D.quiet, t, 14, false, lasting(D.blueprint)));
+  keep("near", () => plantsAtRisk(D.plants, D.events, D.quiet, t));
+  keep("chokes", () => chokepoints(D.events, D.markets, t));
+  keep("brief", () => brief(D, t));
+}

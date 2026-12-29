@@ -1,5 +1,5 @@
 // Sums for the Project 2025 trackers, and the few goals that are also warning signs.
-const DAY = 864e5;
+import { DAY } from "../core/time.js";
 /**
  * Goals that fit one of the five warning signs in home.js, chosen by hand. The test for each was: would this count if any other government did it?
  * That means muzzling the press, or removing checks on the leader. Ordinary policy doesn't count, however disputed: tax, energy, schools, abortion,

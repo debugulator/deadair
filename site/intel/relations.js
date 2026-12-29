@@ -1,4 +1,5 @@
 // Who is acting against whom, read from conflict reports. Simple grammar rules, so every link can be traced to its sentences.
+import { memo } from "../core/memo.js";
 import { mentions, ctry } from "../core/geo.js";
 
 // Armed groups that aren't governments: name | pattern | country they're based in | longitude | latitude
@@ -55,81 +56,84 @@ const MANY =
 /** True when the report passes on an accusation or claim rather than stating something as fact. */
 export const claimed = t => /\b(accus\w+|alleg\w+|blam(?:es|ed)|denie[sd]|claims?|claimed)\b/i.test(t);
 /** One sentence to at most one link: {from, to, type}, or null when it isn't clear. */
-export function link(text, place) {
-  if (ASKS.test(text)) return null;
-  const m = mentions(text)
-    .filter(
-      x =>
-        !/^(?: \w+)?[-–](?:flagged|registered|owned)\b/i.test(text.slice(x.e)) &&
-        !/\b(?:bound for|heading (?:to|for)|headed (?:to|for)|destined for|en route to) (?:the )?$/i.test(
-          text.slice(0, x.i),
-        ),
-    )
-    .map(x => ({ id: "c:" + x.cc, i: x.i, e: x.e }));
-  for (const g of GROUPS)
-    for (const x of text.matchAll(g.re)) {
-      const i = x.index;
-      const e = i + x[0].length;
-      for (let k = m.length - 1; k >= 0; k--) if (m[k].i < e && m[k].e > i) m.splice(k, 1);
-      if (!/^[- ]controlled/i.test(text.slice(e))) m.push({ id: g.id, i, e });
-    }
-  m.sort((a, b) => a.i - b.i);
-  if (!m.length) return null;
-  const other = (a, list) => list.find(x => x.id !== a.id);
-  const out = (a, b, type) => (a && b && a.id !== b.id ? { from: a.id, to: b.id, type } : null);
-  if (CLASH.test(text))
-    for (let k = 0; k + 1 < m.length; k++)
-      if (/\bbetween (the |forces from |troops from )?$/i.test(text.slice(0, m[k].i))) {
-        const b = other(m[k], m.slice(k + 1));
-        return out(m[k], b, "clash");
+export const link = memo(
+  (text, place) => {
+    if (ASKS.test(text)) return null;
+    const m = mentions(text)
+      .filter(
+        x =>
+          !/^(?: \w+)?[-–](?:flagged|registered|owned)\b/i.test(text.slice(x.e)) &&
+          !/\b(?:bound for|heading (?:to|for)|headed (?:to|for)|destined for|en route to) (?:the )?$/i.test(
+            text.slice(0, x.i),
+          ),
+      )
+      .map(x => ({ id: "c:" + x.cc, i: x.i, e: x.e }));
+    for (const g of GROUPS)
+      for (const x of text.matchAll(g.re)) {
+        const i = x.index;
+        const e = i + x[0].length;
+        for (let k = m.length - 1; k >= 0; k--) if (m[k].i < e && m[k].e > i) m.splice(k, 1);
+        if (!/^[- ]controlled/i.test(text.slice(e))) m.push({ id: g.id, i, e });
       }
-  const d = DIPLO.exec(text);
-  if (d) {
-    const a = m.filter(x => x.e <= d.index).at(-1);
-    const b =
-      a &&
-      other(
-        a,
-        m.filter(x => x.i >= d.index),
-      );
-    if (a && b) return out(a, b, "diplomatic");
-  }
-  const by = m.find(x =>
-    /\b(fired|launched|carried out|attacks?|attacked|killed|struck|strikes?|hit|shelled|bombed|claimed)\b[^.]{0,40}\bby (the )?$|\b(fired|launched) from (the )?$/i.test(
-      text.slice(0, x.i),
-    ),
-  );
-  if (by) return out(by, other(by, m), "attack");
-  if (STRAY.test(text) && !KILLS.test(text)) {
-    const a = m[0];
-    const b = a && other(a, m);
-    return out(a, b, "incident");
-  }
-  const s = DEFEND.exec(text);
-  if (s) {
-    const a = m.filter(x => x.e <= s.index).at(-1);
-    const b =
-      a &&
-      other(
-        a,
-        m.filter(x => x.i >= s.index),
-      );
-    return b ? (MANY.test(text) ? out(b, a, "attack") : out(b, a, "incident")) : null;
-  }
-  // The attacker is named just before a violent word: "Russian drone", "Ukraine strikes", "US military action".
-  for (const h of text.matchAll(new RegExp(HOSTILE.source, "gi"))) {
-    const a = m.filter(x => x.e <= h.index && h.index - x.e < 32 && !/[.;:,]/.test(text.slice(x.e, h.index))).at(-1);
-    if (!a) continue;
-    const b =
-      other(
-        a,
-        m.filter(x => x.i >= h.index && !/\bfrom (the )?$/i.test(text.slice(0, x.i))),
-      ) ||
-      (place?.cc && { id: "c:" + place.cc });
-    if (b) return out(a, b, "attack");
-  }
-  return null;
-}
+    m.sort((a, b) => a.i - b.i);
+    if (!m.length) return null;
+    const other = (a, list) => list.find(x => x.id !== a.id);
+    const out = (a, b, type) => (a && b && a.id !== b.id ? { from: a.id, to: b.id, type } : null);
+    if (CLASH.test(text))
+      for (let k = 0; k + 1 < m.length; k++)
+        if (/\bbetween (the |forces from |troops from )?$/i.test(text.slice(0, m[k].i))) {
+          const b = other(m[k], m.slice(k + 1));
+          return out(m[k], b, "clash");
+        }
+    const d = DIPLO.exec(text);
+    if (d) {
+      const a = m.filter(x => x.e <= d.index).at(-1);
+      const b =
+        a &&
+        other(
+          a,
+          m.filter(x => x.i >= d.index),
+        );
+      if (a && b) return out(a, b, "diplomatic");
+    }
+    const by = m.find(x =>
+      /\b(fired|launched|carried out|attacks?|attacked|killed|struck|strikes?|hit|shelled|bombed|claimed)\b[^.]{0,40}\bby (the )?$|\b(fired|launched) from (the )?$/i.test(
+        text.slice(0, x.i),
+      ),
+    );
+    if (by) return out(by, other(by, m), "attack");
+    if (STRAY.test(text) && !KILLS.test(text)) {
+      const a = m[0];
+      const b = a && other(a, m);
+      return out(a, b, "incident");
+    }
+    const s = DEFEND.exec(text);
+    if (s) {
+      const a = m.filter(x => x.e <= s.index).at(-1);
+      const b =
+        a &&
+        other(
+          a,
+          m.filter(x => x.i >= s.index),
+        );
+      return b ? (MANY.test(text) ? out(b, a, "attack") : out(b, a, "incident")) : null;
+    }
+    // The attacker is named just before a violent word: "Russian drone", "Ukraine strikes", "US military action".
+    for (const h of text.matchAll(new RegExp(HOSTILE.source, "gi"))) {
+      const a = m.filter(x => x.e <= h.index && h.index - x.e < 32 && !/[.;:,]/.test(text.slice(x.e, h.index))).at(-1);
+      if (!a) continue;
+      const b =
+        other(
+          a,
+          m.filter(x => x.i >= h.index && !/\bfrom (the )?$/i.test(text.slice(0, x.i))),
+        ) ||
+        (place?.cc && { id: "c:" + place.cc });
+      if (b) return out(a, b, "attack");
+    }
+    return null;
+  },
+  (text, place) => (place?.cc || "") + "|" + text,
+);
 
 /** All links in a set of reports, most active first. n counts distinct events, using eventOf to tell which event a report is about. */
 export function links(reports, now = Date.now(), days = 7, eventOf = r => r.text) {

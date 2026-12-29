@@ -10,8 +10,17 @@ globalThis.fetch = async u => ({
 });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 const geo = await import(new URL("core/geo.js", site));
-const src = await import(new URL("feeds/sources.js", site));
-const net = await import(new URL("feeds/network.js", site));
+const load = async (...files) => Object.assign({}, ...(await Promise.all(files.map(f => import(new URL(f, site))))));
+const src = await load(
+  "feeds/http.js",
+  "feeds/social.js",
+  "feeds/markets.js",
+  "feeds/advice.js",
+  "feeds/wikipedia.js",
+  "core/text.js",
+  "intel/merge.js",
+);
+const net = await load("feeds/network.js", "intel/quiet.js");
 await geo.loadGeo();
 
 for (const [text, kind, place, dead] of [
@@ -523,20 +532,16 @@ const ok = u => {
 };
 for (const c of cfg.CLOUDS) for (const r of c.regions) assert.ok(ok(c.url(r.id)), r.id);
 for (const u of Object.values(cfg.SERVICES)) assert.ok(ok(u), u);
-for (const f of ["feeds/sources.js", "feeds/network.js", "ui/map.js"])
+const { reached, wanted } = await import("../scripts/preload.mjs");
+assert.equal(wanted(page), page, "index.html lists the scripts to preload. Run npm run preload");
+for (const f of reached().filter(f => /^(feeds\/|ui\/map)/.test(f)))
   for (const m of fs
     .readFileSync(new URL(f, site), "utf8")
     .matchAll(
-      /(?:getJSON|getText|fetch|WebSocket|IODA =|GIBS =|GOV =|BSKY =|url:)\(?\s*["'`]((?:https|wss):\/\/[a-z0-9.$ {}+%()-]+)/gi,
+      /(?:getJSON|getText|fetch|WebSocket|IODA =|GIBS =|GOV =|BSKY =)\(?\s*["'`]((?:https|wss):\/\/[a-z0-9.$ {}+%()-]+)/gi,
     )) {
     const u = m[1].replace(/\$\{[^}]*\}/g, "1");
-    if (
-      !/www\.weather\.gov|health\.aws|azure\.status|status\.alibabacloud|gov\.uk\/foreign|polymarket\.com|status\.cloud|ioda\.inet|cloudflarestatus|gdacs|who\.int|bsky\.app$/.test(
-        u,
-      ) ||
-      /api/.test(u)
-    )
-      assert.ok(ok(u), `${f}: ${u} isn't on the allow list`);
+    assert.ok(ok(u), `${f}: ${u} isn't on the allow list`);
   }
 
 // The outage server drops requests at random. A failed lookup must never lose the whole feed.

@@ -108,7 +108,15 @@ export const now = () => T.at ?? Date.now();
 
 const subs = {};
 export const on = (name, fn) => (subs[name] ??= []).push(fn);
-export const emit = (name, x) => (subs[name] || []).forEach(fn => fn(x));
+/** Tell everyone listening. If one of them fails, the rest still hear about it. */
+export const emit = (name, x) =>
+  (subs[name] || []).forEach(fn => {
+    try {
+      fn(x);
+    } catch (e) {
+      console.error(name, e);
+    }
+  });
 
 export const HEALTH = {};
 export function feed(id, name, every, run, whenHidden = true) {

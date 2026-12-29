@@ -1,10 +1,11 @@
 // What governments are reported to be doing to their own people. The same rules apply to every country, and nobody starts with a score.
+import { memo } from "../core/memo.js";
+import { DAY } from "../core/time.js";
 import { findPlace, ctry, km } from "../core/geo.js";
 import { link } from "./relations.js";
 import { trust, supporters } from "./incidents.js";
 import { MAX, signPoints } from "./rules.js";
 
-const DAY = 864e5;
 const STATE =
   "(?:police|security forces|troops|the army|army|soldiers|military|national guard|paramilitar\\w+|riot police|federal agents|authorities|government forces|junta)";
 const CRITIC =
@@ -56,7 +57,7 @@ const MINORS = /\b(under[- ]?1\d|younger than|aged? 1\d|children|minors|teenager
 const ENDS = /\b(lifts?|lifted|ends?|ended|reverses?|revok(?:es|ed)|releas(?:es|ed)|pardons?|acquit\w*)\b/i;
 
 /** Which warning sign a report describes, if any. */
-export function sign(text) {
+export const sign = memo(text => {
   if (PAST.test(text)) return null;
   for (const k of ["force", "jail", "silence", "grip", "powers"])
     if (SIGNS[k].re.test(text)) {
@@ -70,7 +71,7 @@ export function sign(text) {
       return k;
     }
   return null;
-}
+});
 
 /** Every report that describes a warning sign, as {k: which, r: report, p: place, again: true if it repeats an event already in the list}. Reports of one country acting against another don't count. */
 export function warnings(reports, now = Date.now(), days = 14, trend = false) {

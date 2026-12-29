@@ -1,12 +1,33 @@
 import js from "@eslint/js";
 import globals from "globals";
+
+// Data flows one way: feeds, then intel, then ui. core knows about none of them.
+const layer = (folder, ...banned) => ({
+  files: [`site/${folder}/**/*.js`],
+  rules: {
+    "no-restricted-imports": [
+      "error",
+      {
+        patterns: banned.map(b => ({
+          group: [`**/${b}/**`],
+          message: `site/${folder} can't use site/${b}. See "How it works" in the README.`,
+        })),
+      },
+    ],
+  },
+});
 export default [
+  layer("core", "feeds", "intel", "ui"),
+  layer("feeds", "intel", "ui"),
+  layer("intel", "feeds", "ui"),
   { ignores: ["site/vendor/"] },
   js.configs.recommended,
   {
     rules: {
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-var": "error",
+      "no-duplicate-imports": "error",
+      "no-shadow-restricted-names": "error",
       "one-var": ["error", "never"],
       "prefer-const": ["error", { destructuring: "all" }],
       "no-eval": "error",

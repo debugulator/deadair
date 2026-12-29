@@ -1,11 +1,11 @@
 // The same ratings as for countries, worked out for states and provinces. Only things with a known spot count here.
+import { DAY } from "../core/time.js";
 import { areas, area, areaAt, areaByNumber, areasIn } from "../core/areas.js";
 import { addEvents, tot, total, level } from "./analysis.js";
 import { trust, supporters } from "./incidents.js";
 import { warnings, SIGNS } from "./home.js";
 import { RULES, signPoints, tollPoints as toll } from "./rules.js";
 
-const DAY = 864e5;
 // Names in reports that cover several regions, or open sea. Putting them in one region would be a guess.
 const VAGUE =
   /^(Darfur|Donbas|Kashmir|Sinai|Black Sea|Red Sea|Persian Gulf|Gulf of Aden|South China Sea|Taiwan Strait|Strait of Hormuz|Bab el-Mandeb( Strait)?)\b/;

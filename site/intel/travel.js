@@ -1,7 +1,7 @@
 // Official travel warnings from three governments, put on one scale. Each one is written for its own citizens, so none of them rates its own country.
+import { DAY } from "../core/time.js";
 import { RULES } from "./rules.js";
 
-const DAY = 864e5;
 const US = ["", "Exercise normal precautions", "Exercise increased caution", "Reconsider travel", "Do not travel"];
 const CA = [
   "Take normal security precautions",

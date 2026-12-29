@@ -1,5 +1,5 @@
 // Compares what we can measure with what providers say about themselves, and points out where the two don't match.
-const DAY = 864e5;
+import { DAY } from "../core/time.js";
 /** What a provider's own status page says about one of its regions, next to what this browser found. */
 export function compare(row, official) {
   const o = official?.[row.provider];

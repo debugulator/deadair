@@ -1,11 +1,11 @@
 // Turns reports into distinct events, and keeps two questions apart: how bad was it, and how sure are we?
 // How bad comes from the type of event, deaths and how far it spread. More reports of the same event only make us surer that it happened.
+import { HOUR as H } from "../core/time.js";
 import { km } from "../core/geo.js";
-import { cut, disasterCat } from "../feeds/sources.js";
+import { cut, disasterCat } from "../core/text.js";
 import { link, claimed, actor } from "./relations.js";
 import { RULES, deathPoints } from "./rules.js";
 
-const H = 36e5;
 const SEIZE =
   /\b(coup|junta (?:seizes|takes)|seiz\w+ power|ground (?:offensive|invasion|assault)|invades?|invaded|launch\w* (?:an? )?(?:\w+ )?(?:invasion|offensive))\b/i;
 const STRIKE =

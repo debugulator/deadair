@@ -1,7 +1,7 @@
 // The link diagram: who is acting against whom. Laid out by simple forces, always the same way for the same data.
 import { html } from "../core/html.js";
 import { actor } from "../intel/relations.js";
-import { LINKS } from "./map.js";
+import { LINKS } from "./map-style.js";
 
 export function graph(links, picked) {
   const ids = [...new Set(links.flatMap(l => [l.from, l.to]))];

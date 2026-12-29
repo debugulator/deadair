@@ -7,8 +7,9 @@ const site = new URL("../site/", import.meta.url);
 globalThis.fetch = async u => Response.json(JSON.parse(fs.readFileSync(new URL(u, site))));
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 const geo = await import("../site/core/geo.js");
-const src = await import("../site/feeds/sources.js");
-const net = await import("../site/feeds/network.js");
+const load = async (...files) => Object.assign({}, ...(await Promise.all(files.map(f => import("../site/" + f)))));
+const src = await load("feeds/http.js", "feeds/social.js", "core/text.js", "intel/merge.js");
+const net = await load("feeds/network.js", "intel/quiet.js");
 const N = await import("../site/intel/stories.js");
 const S = await import("../site/intel/status.js");
 const home = await import("../site/intel/home.js");
@@ -596,7 +597,7 @@ assert.equal(
 );
 
 /* States of emergency, from headlines seen on 29 December 2026 */
-const E = await import("../site/feeds/emergencies.js");
+const E = await load("feeds/emergencies.js", "feeds/context.js");
 const DAYS = 864e5;
 const art = (days, source, title, o) => ({
   title,
@@ -847,4 +848,42 @@ const tr = an.rate({ ...calm, events: [], ...three(today) }, now);
 assert.equal(tr.find(r => r.cc === "CU").score, 8);
 assert.equal(tr.find(r => r.cc === "CU").parts[0].items.length, 3);
 assert.throws(() => V.check({ us: { list: {} } }));
+/* One broken record or listener can't take the rest down with it */
+{
+  const { D, on, emit } = await import("../site/core/state.js");
+  const { think } = await import("../site/intel/pipeline.js");
+  const { memo } = await import("../site/core/memo.js");
+  const quietly = async run => {
+    const real = console.error;
+    const said = [];
+    console.error = (...x) => said.push(x[0]);
+    await run();
+    console.error = real;
+    return said;
+  };
+  D.reports.news = [at("Reuters", 30, "At least 12 people killed in airstrike on Kharkiv, officials say")];
+  think();
+  assert.equal(D.events.length, 1);
+  assert.ok(D.ratings.some(r => r.cc === "UA"));
+  const rated = D.ratings;
+  D.markets = [{ dir: 1, ccs: ["UA"], get p() { throw new Error("broken"); } }]; // prettier-ignore
+  D.feeds.usgs = [
+    { id: "q", src: "USGS", cat: "quake", sev: 1, title: "Quake", place: "Sea", lon: 0, lat: 0, time: now },
+  ];
+  const said = await quietly(think);
+  assert.ok(said.includes("working out ratings"));
+  assert.equal(D.ratings, rated, "the last good ratings stay");
+  assert.equal(D.events.length, 2, "and everything else still updates");
+  let heard = 0;
+  on("test", () => {
+    throw new Error("broken");
+  });
+  on("test", () => heard++);
+  await quietly(() => emit("test"));
+  assert.equal(heard, 1);
+  let runs = 0;
+  const f = memo(x => ++runs && x.length, undefined, 2);
+  [f("a"), f("a"), f("bb"), f("ccc"), f("a")].forEach(Number);
+  assert.equal(runs, 4, "answers are remembered, and the oldest is dropped when full");
+}
 console.log("All news checks passed");

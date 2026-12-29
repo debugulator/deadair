@@ -210,7 +210,7 @@ ${part(
 const yes = html`<td>Yes</td>`;
 const COMPARE = html`<table class="tbl vs">
   <tr>
-    <th></th>
+    <th><span class="sr">Part</span></th>
     <th scope="col">Country</th>
     <th scope="col">State or province</th>
   </tr>

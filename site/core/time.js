@@ -1,5 +1,8 @@
+// Times in words, always relative to the moment being looked at.
 import { now } from "./state.js";
-const DAY = 864e5;
+
+export const HOUR = 36e5;
+export const DAY = 24 * HOUR;
 export const ago = t => {
   const m = Math.max(0, Math.round((now() - t) / 6e4));
   return m < 1

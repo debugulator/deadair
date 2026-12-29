@@ -29,6 +29,82 @@
       </style></noscript
     >
     <script src="boot.js"></script>
+    <link rel="preload" href="data/countries.json" as="fetch" crossorigin />
+    <!-- scripts -->
+    <link rel="modulepreload" href="app.js" />
+    <link rel="modulepreload" href="config.js" />
+    <link rel="modulepreload" href="core/state.js" />
+    <link rel="modulepreload" href="core/html.js" />
+    <link rel="modulepreload" href="core/geo.js" />
+    <link rel="modulepreload" href="feeds/schedule.js" />
+    <link rel="modulepreload" href="intel/pipeline.js" />
+    <link rel="modulepreload" href="ui/map.js" />
+    <link rel="modulepreload" href="ui/search.js" />
+    <link rel="modulepreload" href="ui/splash.js" />
+    <link rel="modulepreload" href="ui/alerts.js" />
+    <link rel="modulepreload" href="ui/paint.js" />
+    <link rel="modulepreload" href="ui/actions.js" />
+    <link rel="modulepreload" href="ui/input.js" />
+    <link rel="modulepreload" href="ui/route.js" />
+    <link rel="modulepreload" href="core/memo.js" />
+    <link rel="modulepreload" href="core/gazetteer.js" />
+    <link rel="modulepreload" href="feeds/hazards.js" />
+    <link rel="modulepreload" href="feeds/wikipedia.js" />
+    <link rel="modulepreload" href="feeds/social.js" />
+    <link rel="modulepreload" href="feeds/markets.js" />
+    <link rel="modulepreload" href="feeds/advice.js" />
+    <link rel="modulepreload" href="feeds/context.js" />
+    <link rel="modulepreload" href="feeds/emergencies.js" />
+    <link rel="modulepreload" href="feeds/network.js" />
+    <link rel="modulepreload" href="feeds/local.js" />
+    <link rel="modulepreload" href="intel/merge.js" />
+    <link rel="modulepreload" href="intel/incidents.js" />
+    <link rel="modulepreload" href="intel/quiet.js" />
+    <link rel="modulepreload" href="intel/stories.js" />
+    <link rel="modulepreload" href="intel/analysis.js" />
+    <link rel="modulepreload" href="intel/regional.js" />
+    <link rel="modulepreload" href="intel/relations.js" />
+    <link rel="modulepreload" href="intel/home.js" />
+    <link rel="modulepreload" href="intel/blueprint.js" />
+    <link rel="modulepreload" href="core/time.js" />
+    <link rel="modulepreload" href="vendor/maplibre-gl.mjs" />
+    <link rel="modulepreload" href="core/areas.js" />
+    <link rel="modulepreload" href="ui/filters.js" />
+    <link rel="modulepreload" href="ui/parts.js" />
+    <link rel="modulepreload" href="intel/travel.js" />
+    <link rel="modulepreload" href="ui/map-style.js" />
+    <link rel="modulepreload" href="ui/dialogs.js" />
+    <link rel="modulepreload" href="ui/sections.js" />
+    <link rel="modulepreload" href="ui/details.js" />
+    <link rel="modulepreload" href="ui/strip.js" />
+    <link rel="modulepreload" href="ui/explainer.js" />
+    <link rel="modulepreload" href="ui/keep.js" />
+    <link rel="modulepreload" href="intel/report.js" />
+    <link rel="modulepreload" href="ui/sections/shared.js" />
+    <link rel="modulepreload" href="ui/layers.js" />
+    <link rel="modulepreload" href="ui/sheet.js" />
+    <link rel="modulepreload" href="ui/about.js" />
+    <link rel="modulepreload" href="feeds/http.js" />
+    <link rel="modulepreload" href="core/text.js" />
+    <link rel="modulepreload" href="intel/rules.js" />
+    <link rel="modulepreload" href="ui/sections/overview.js" />
+    <link rel="modulepreload" href="ui/sections/countries.js" />
+    <link rel="modulepreload" href="ui/sections/news.js" />
+    <link rel="modulepreload" href="ui/sections/network.js" />
+    <link rel="modulepreload" href="ui/sections/more.js" />
+    <link rel="modulepreload" href="ui/pages/shared.js" />
+    <link rel="modulepreload" href="ui/pages/country.js" />
+    <link rel="modulepreload" href="ui/pages/story.js" />
+    <link rel="modulepreload" href="ui/pages/region.js" />
+    <link rel="modulepreload" href="ui/pages/emergencies.js" />
+    <link rel="modulepreload" href="ui/pages/plan.js" />
+    <link rel="modulepreload" href="ui/pages/network.js" />
+    <link rel="modulepreload" href="ui/pages/places.js" />
+    <link rel="modulepreload" href="ui/pages/links.js" />
+    <link rel="modulepreload" href="ui/how.js" />
+    <link rel="modulepreload" href="intel/status.js" />
+    <link rel="modulepreload" href="ui/graph.js" />
+    <!-- /scripts -->
   </head>
   <body data-sheet="half">
     <svg class="sprite" aria-hidden="true">
@@ -122,14 +198,14 @@
       </div>
       <div class="tools">
         <button id="health" class="tool" aria-haspopup="dialog"><i class="lamp"></i><span>Connecting</span></button>
-        <button id="alerts" class="tool" aria-pressed="false">
+        <button id="alerts" class="tool" aria-label="Alerts" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4" /></svg
           ><span>Alerts</span>
         </button>
         <button id="casetool" class="tool phone" data-section="cases" aria-label="Case file">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5V19h17V7.5zM8.5 7.5V5h7v2.5M3.5 12.5h17" /></svg>
         </button>
-        <button id="about" class="tool">
+        <button id="about" class="tool" aria-label="About">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v5.5M12 7.5h.01" /></svg
           ><span>About</span>

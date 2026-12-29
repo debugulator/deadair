@@ -1,12 +1,12 @@
 // Emergencies declared by US states and Canadian provinces, plus official alerts from both countries.
 // No agency lists every governor's declaration, so these are found in news articles people link to on Bluesky, and need more than one site, or a trusted one, behind them.
+import { DAY, HOUR as H } from "../core/time.js";
 import { regionPoint } from "../core/geo.js";
 import { store } from "../core/state.js";
 import { OUTLETS, STATES, TRUSTED } from "../config.js";
-import { getJSON, cut, middle } from "./sources.js";
+import { getJSON } from "./http.js";
+import { cut } from "../core/text.js";
 
-const DAY = 864e5;
-const H = 36e5;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const NAMES = Object.entries(STATES)
   .flatMap(([cc, s]) => s.split("|").map(x => ({ cc, code: x.slice(0, 2), name: x.slice(3) })))
@@ -62,7 +62,6 @@ const STATEWIDE =
 const SHORT =
   /^(bit\.ly|dlvr\.it|youtu\.be|(?:m\.)?youtube\.com|share\.google|reddit\.com|t\.co|buff\.ly|ow\.ly|trib\.al|x\.com|twitter\.com|facebook\.com|instagram\.com|(?:share\.)?newsbreak\.com|news\.google\.com|msn\.com|(?:news\.)?yahoo\.com|lnkd\.in|flip\.it|tiktok\.com)$/;
 const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
-
 /** The state or province a headline is about. The first one named wins, so "Kansas joins Missouri" is about Kansas. */
 export function stateOf(text) {
   const t = text.replace(
@@ -106,7 +105,6 @@ export const trusted = s =>
   /(^|\.)gov$|\.gov\.\w+$|(^|\.)gc\.ca$|(^|\.)gov\.\w\w\.ca$|(^|\.)gov\.\w\w$/.test(s) ||
   Object.hasOwn(OUTLETS, s) ||
   TRUSTED.includes(s);
-
 /** What one linked article says: {st, local, cause, ends, who}, or null when it isn't a declaration in either country. */
 export function readDeclaration({ title, text = "", about = "" }) {
   const ends = ENDS.test(title);
@@ -158,7 +156,6 @@ export function readDeclaration({ title, text = "", about = "" }) {
       : "",
   };
 }
-
 /** Join articles into declarations: [{st, local, cause, who, since, last, until, ended, sources, items}]. */
 export function declarations(articles, now = Date.now()) {
   const open = new Map();
@@ -295,7 +292,6 @@ export function toEvent(o, now = Date.now()) {
       .map(i => ({ text: i.title, url: i.url, outlet: i.source || "a shared link", time: i.time })),
   };
 }
-
 const ASK = [
   '"state of emergency" governor',
   '"declares a state of emergency"',
@@ -371,110 +367,4 @@ export async function emergencies() {
       .slice(0, 500),
   );
   return found.map(o => toEvent(o, now)).filter(Boolean);
-}
-
-/** Environment Canada warnings at its two higher levels, orange and red. Yellow ones are everyday bad weather. */
-export async function canadaWeather() {
-  const sets = await Promise.all(
-    ["orange", "red"].map(c =>
-      getJSON(`https://api.weather.gc.ca/collections/weather-alerts/items?f=json&limit=300&risk_colour_en=${c}`),
-    ),
-  );
-  return sets.flatMap((s, i) =>
-    (s.features || []).flatMap(f => {
-      const p = f.properties;
-      if (!f.geometry || p.status_en === "ended" || Date.parse(p.expiration_datetime) < Date.now()) return [];
-      const [lon, lat] = middle(f.geometry);
-      const name = String(p.alert_name_en || "weather warning");
-      return [
-        {
-          id: "eccc:" + f.id,
-          src: "Environment Canada",
-          cat: "weather",
-          sev: i ? 3 : 2,
-          title: name[0].toUpperCase() + name.slice(1),
-          place: `${p.feature_name_en}, ${p.province}`,
-          lon,
-          lat,
-          cc: "CA",
-          time: Date.parse(p.publication_datetime),
-          url: "https://weather.gc.ca/warnings/index_e.html",
-          note: cut(String(p.alert_text_en || "").replace(/\s+/g, " "), 400),
-          facts: [
-            ["Level", i ? "Red, the highest" : "Orange"],
-            ["Ends", new Date(p.event_end_datetime || p.expiration_datetime).toUTCString().slice(5, 22) + " UTC"],
-          ],
-        },
-      ];
-    }),
-  );
-}
-/** Evacuation orders in British Columbia changed in the past 30 days, one entry per event. */
-export async function bcEvacuations() {
-  const d = await getJSON(
-    "https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/Evacuation_Orders_and_Alerts/FeatureServer/0/query?where=1%3D1&outFields=EVENT_NAME,EVENT_TYPE,ORDER_ALERT_STATUS,ISSUING_AGENCY,MULTI_SOURCED_POPULATION,MULTI_SOURCED_HOMES,DATE_MODIFIED&returnGeometry=false&returnCentroid=true&outSR=4326&f=json",
-  );
-  if (d.error) throw new Error("the map service returned an error");
-  const by = new Map();
-  for (const { attributes: a, centroid: c } of d.features || [])
-    if (a.ORDER_ALERT_STATUS === "Order" && c && Date.now() - a.DATE_MODIFIED < 30 * DAY) {
-      const e = by.get(a.EVENT_NAME) || by.set(a.EVENT_NAME, { ...a, c, people: 0, homes: 0 }).get(a.EVENT_NAME);
-      e.people += a.MULTI_SOURCED_POPULATION || 0;
-      e.homes += a.MULTI_SOURCED_HOMES || 0;
-      e.DATE_MODIFIED = Math.max(e.DATE_MODIFIED, a.DATE_MODIFIED);
-    }
-  return [...by.values()].map(e => ({
-    id: "bc:" + e.EVENT_NAME,
-    src: "Emergency Info BC",
-    cat: /fire/i.test(e.EVENT_TYPE) ? "fire" : /flood|slide|debris/i.test(e.EVENT_TYPE) ? "flood" : "incident",
-    sev: e.people >= 5000 || e.homes >= 2000 ? 3 : e.people >= 250 || e.homes >= 100 ? 2 : 1,
-    title: "Evacuation order: " + e.EVENT_NAME,
-    place: `${e.ISSUING_AGENCY}, British Columbia`,
-    lon: e.c.x,
-    lat: e.c.y,
-    cc: "CA",
-    time: e.DATE_MODIFIED,
-    ongoing: true,
-    url: "https://www.emergencyinfobc.gov.bc.ca/",
-    facts: [
-      ["Homes", e.homes.toLocaleString("en")],
-      ["People", e.people.toLocaleString("en")],
-    ],
-  }));
-}
-
-/** Federal disaster declarations for one state in the past four months, one line per disaster. */
-export async function fema(code) {
-  if (!/^[A-Z]{2}$/.test(code)) return [];
-  const from = new Date(Date.now() - 120 * DAY).toISOString().slice(0, 10);
-  const q = `$orderby=declarationDate desc&$top=1000&$filter=state eq '${code}' and declarationDate ge '${from}'&$select=femaDeclarationString,disasterNumber,declarationType,declarationDate,incidentType,declarationTitle,incidentBeginDate,incidentEndDate,designatedArea`;
-  return group(
-    (await getJSON("https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries?" + encodeURI(q)))
-      .DisasterDeclarationsSummaries || [],
-  );
-}
-const TYPE = { DR: "Major disaster", EM: "Emergency", FM: "Fire management help" };
-export function group(rows) {
-  const by = new Map();
-  for (const r of rows) {
-    const o =
-      by.get(r.femaDeclarationString) || by.set(r.femaDeclarationString, { ...r, n: 0 }).get(r.femaDeclarationString);
-    o.n++;
-  }
-  return [...by.values()].map(r => ({
-    id: r.femaDeclarationString,
-    type: TYPE[r.declarationType] || "Declaration",
-    title: r.declarationTitle
-      .toLowerCase()
-      .replace(/^./, c => c.toUpperCase())
-      .replace(
-        /\b(hurricane|tropical storm|typhoon) (\w)/gi,
-        (_, a, b) => a[0].toUpperCase() + a.slice(1) + " " + b.toUpperCase(),
-      ),
-    declared: Date.parse(r.declarationDate),
-    from: Date.parse(r.incidentBeginDate),
-    to: r.incidentEndDate ? Date.parse(r.incidentEndDate) : null,
-    areas: r.n,
-    url: "https://www.fema.gov/disaster/" + +r.disasterNumber,
-  }));
 }

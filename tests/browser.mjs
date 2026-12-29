@@ -1,6 +1,7 @@
 // Uses the site the way a person would, in a real browser with fake feeds. Fails on any script error or broken promise.
 // Run: npm run test:browser. Add SHOTS=folder to keep pictures.
 import assert from "node:assert";
+import fs from "node:fs";
 import { open, done } from "./fake.mjs";
 
 const shots = process.env.SHOTS;
@@ -427,6 +428,37 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     );
   });
   await b.close();
+}
+{
+  // Accessibility, checked by axe on every kind of page
+  const axe = fs.readFileSync(new URL(import.meta.resolve("axe-core/axe.min.js")), "utf8");
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    const { b, p } = await open({ size, wait: 7000, touch: size.width < 900 });
+    const dev = await p.context().newCDPSession(p);
+    await dev.send("Runtime.evaluate", { expression: axe }); // past the page's own rules, which refuse outside scripts
+    await step(`no accessibility faults at ${size.width} wide`, async () => {
+      const views = "s:overview s:countries s:feed s:network s:links s:cases country:CU country:US soe:all how".split(
+        " ",
+      );
+      for (const view of views) {
+        await p.evaluate(v => {
+          document.querySelector("#dlg").close();
+          location.hash = v;
+        }, view);
+        await p.waitForTimeout(700);
+        const faults = await p.evaluate(async () =>
+          (await window.axe.run(document, { resultTypes: ["violations"] })).violations.map(
+            v => `${v.impact}: ${v.help} (${v.nodes[0].target})`,
+          ),
+        );
+        assert.deepEqual(faults, [], view);
+      }
+    });
+    await b.close();
+  }
 }
 for (const [w, h] of [
   [1440, 860],

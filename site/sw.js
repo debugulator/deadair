@@ -1,5 +1,5 @@
 // Lets the page open offline and be installed. Always tries the network first, so an old copy never hides a new one.
-const CACHE = "deadair-1";
+const CACHE = "deadair-2"; // change the number to clear out files that no longer exist
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e =>
   e.waitUntil(
@@ -17,7 +17,8 @@ self.addEventListener("fetch", e => {
       .then(res => {
         if (res.ok && res.type === "basic") {
           const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(r, copy));
+          const plain = r.url.replace(/[?#].*/, ""); // one copy per file, whatever comes after the ?
+          caches.open(CACHE).then(c => c.put(plain, copy));
         }
         return res;
       })

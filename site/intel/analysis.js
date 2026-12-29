@@ -1,4 +1,5 @@
 // Turns the raw feeds into ratings and a short briefing. Plain rules, no AI, so every point can be explained.
+import { DAY, HOUR as H } from "../core/time.js";
 import { ctry, km } from "../core/geo.js";
 import { pressure, SIGNS } from "./home.js";
 import { describe, severity, trust, naming, backing } from "./incidents.js";
@@ -7,8 +8,6 @@ import { lasting } from "./blueprint.js";
 import { warningsFor, average, allWarned } from "./travel.js";
 import { SEV, CHOKES } from "../config.js";
 
-const H = 36e5;
-const DAY = 24 * H;
 export const LEVELS = [
   { min: 60, sev: 3 },
   { min: 35, sev: 2 },

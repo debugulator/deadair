@@ -1,9 +1,9 @@
 // Turns a stream of posts from many newsrooms into stories: one entry per event, with who is reporting it and how sure they sound.
+import { memo } from "../core/memo.js";
+import { DAY, HOUR as H } from "../core/time.js";
 import { mentions, norm, countryByName, findPlace } from "../core/geo.js";
 import { claimed } from "./relations.js";
 
-const H = 36e5;
-const DAY = 24 * H;
 const STOP = new Set(
   "the a an and or but of in on at to for from by with as is are was were be been being has have had he she it its his her their they them this that these those who whom what which when where why how will would could should can may might must do does did not no nor so than then there here into over under after before during amid about against between more most less least many much some any all each both other another such only own same just also very new says said say told tells tell according report reports reported reporting news live update updates latest breaking monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december today yesterday tomorrow week weeks month months year years day days first last one two three four five six seven eight nine ten people man woman men women officials official president government minister prime reuters exclusive out up down off back still while if because through since until per via you your we our us i my me early late believe believes many amid near".split(
     " ",
@@ -64,7 +64,7 @@ const COMMON = new Set([
 // Opinion, sport, lifestyle and round-ups. They can be news, but they aren't breaking news.
 const SOFT =
   /^(commentary|opinion|analysis|review|podcast|watch|photos?|best of|in opinion|explainer|quiz)\b|\bin opinion\b|\|\s*[A-Z][\p{L}'’.-]+(?: [A-Z][\p{L}'’.-]+){1,2}(?:\s*\||$)|\|\s*editorial|\b(podcast|recipes?|horoscope|crossword|album|box office|tv tonight|gift guide|celebrity|netflix|super bowl|playoffs?|touchdowns?|quarterback|nba|nfl|nhl|mlb|premier league|champions league|cricket|test match|goalscorer|points and|rebounds|innings|grand slam|coach|concussion|soccer star|holiday bowl|rose bowl|guitarist|gone cold|cold case|charts that|graphics (?:desk|team)|our photographers|visual stories|in maps|year in (?:review|pictures|photos)|defined the year|celtics|lakers|warriors|here's what to know|things to know|takeaways)\b/iu;
-export const soft = t => SOFT.test(t);
+export const soft = memo(t => SOFT.test(t));
 // Words that make a story urgent: harm to people, fighting, disasters, unrest, emergencies and things going down.
 const GRAVE =
   /\b(kill(s|ed)?|dead|deaths|death toll|shot (dead|and)|(was|were|been) shot|shooting|gunm[ae]n|attack(s|ed|ing)?|(air ?)?strikes?(?! (a )?(deal|agreement|balance|chord))|bomb(s|ed|ing|ings)?|missiles?|shelling|explosions?|exploded|blast|war|troops|warships?|invasion|invades?|riots?|unrest|clashes|tear gas|curfew|coup|martial law|state of emergency|evacuat\w+|collapsed?|rescuers?|crash(es|ed)?|derail(s|ed|ment)|(earth)?quake|storms?|nor.?easter|blizzard|hurricane|typhoon|cyclone|tornado(es)?|flood(s|ed|ing)?|wildfires?|erupt(s|ed|ion)|outbreak|epidemic|hostages?|outages?|blackouts?|cyber[- ]?(attack|security incident)\w*|data breach|hack(ed|ers)|retaliat\w+|cease-?fire|hormuz|nuclear|airspace|protest(s|ers))\b|\bflights\b.{0,50}\b(cancel|ground|halt)/i;
@@ -72,7 +72,7 @@ const LABOUR =
   /\b(workers?|unions?|nurses|teachers|pilots|walkout|pay dispute)\b.{0,60}\bstrikes?\b|\bstrikes?\b.{0,40}\b(workers?|unions?|pay|wages)\b/i;
 const MONEY =
   /\b(pmi|bonds?|stakes?|ipo|shares|stocks|profits?|earnings|fx|hedging|investors?|manufacturing|gdp|inflation|interest rates?|yuan|rupee|exports?|tariffs?|space launches)\b/i;
-export const grave = t => GRAVE.test(t) && !LABOUR.test(t) && !soft(t);
+export const grave = memo(t => GRAVE.test(t) && !LABOUR.test(t) && !soft(t));
 const stem = w => {
   let s = w;
   if (s.length > 5) s = s.replace(/(?:ing|ies|ied|ed|es|s)$/, m => (m === "ies" || m === "ied" ? "y" : ""));
@@ -82,7 +82,7 @@ const stem = w => {
 };
 
 /** The words that identify a post, with countries as codes so "Cuban", "Havana" and "Cuba" all match. */
-export function terms(text) {
+export const terms = memo(text => {
   const plain = text.replace(/\bnor[’'‘]?easter/gi, "noreaster").replace(/https?:\S+|\b\S+\.\w{2,4}\/\S+/g, " ");
   const places = mentions(plain);
   const out = new Map();
@@ -96,7 +96,7 @@ export function terms(text) {
     }
   for (const p of places) out.set("@" + p.cc, p.cc === "US" ? 0.5 : 1.7);
   return out;
-}
+});
 
 const dot = (a, b) => {
   let n = 0;
