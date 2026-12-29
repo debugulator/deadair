@@ -79,7 +79,7 @@ export async function loadGeo() {
     if (byKey.get(k)?.some(x => x.kind === "area")) continue;
     add(name, p); if (ascii && norm(ascii) !== k) add(ascii, p);
   }
-  for (const [k, [lon, lat]] of Object.entries(regions.US || {})) if (!k.startsWith("#") && k !== "washington" && k !== "georgia")
+  for (const [k, [lon, lat]] of Object.entries(regions.US || {})) if (k.length > 3 && !k.startsWith("#") && k !== "washington" && k !== "georgia")
     add(k, { kind: "area", name: k.replace(/\b[a-z]/g, c => c.toUpperCase()) , cc: "US", lon, lat, pop: 9e5, state: 1 });
 }
 
@@ -89,8 +89,8 @@ const BEFORE = [[/\b(in|at|near|across|outside|over|inside|throughout|toward|tow
 const SPEAKS = /^['’s]*\s+(says?|said|warns?|claims?|vows?|den(y|ies)|urges?|calls?|condemns?|accuses?|threatens?|seeks?|wants?|hints?|rejects?|agrees?|announces?|expects?|exports?)\b/i;
 const ACTS = /^\s+(strikes?|attacks?|launch(es)?|bombs?|fires?|intercepts?|hits?|kills?|military|army|forces?|troops|navy|drones?|missiles?|airstrikes?|air strikes?)\b/i;
 
-/** Best guess at where a piece of text is about, or null. */
-export function findPlace(text) {
+/** Best guess at where a piece of text is about, or null. Set avoid to skip a country, and strict to ignore nationalities ("Israeli"). */
+export function findPlace(text, { avoid, strict } = {}) {
   const words = [...text.matchAll(/\p{L}[\p{L}\p{M}.]*(?:['’]\p{L}+)?/gu)].map(m => ({ w: m[0], i: m.index, e: m.index + m[0].length }));
   const hits = [];
   for (let i = 0; i < words.length; i++) {
@@ -100,6 +100,7 @@ export function findPlace(text) {
       const raw = text.slice(words[i].i, last.e).replace(/['’]s$/, "");
       if (n > 1 && /[,;:!?()"“”]/.test(raw)) continue;
       const list = byKey.get(norm(raw));
+      if (list && /^[-–](flagged|born|based|backed|led|registered|run|owned|made|funded|linked|controlled)\b/i.test(text.slice(last.e))) { i += n - 1; break; }
       if (list) { hits.push({ list, i: words[i].i, e: words[i].i + raw.length, order: i }); i += n - 1; break; }
     }
   }
@@ -110,7 +111,9 @@ export function findPlace(text) {
     const local = h.list.filter(p => ccs.has(p.cc));
     let p = h.list.find(p => p.kind === "country") || local.sort((a, b) => b.pop - a.pop)[0] || h.list[0];
     if (p.kind === "city" && !local.length && !p.cap && p.pop < 400000) continue;
+    if (p.cc === avoid || strict && p.demonym) continue;
     const pre = text.slice(0, h.i), post = text.slice(h.e);
+    if (p.kind === "city" && !p.cap && p.pop < 120000 && !BEFORE.slice(0, 2).some(([re]) => re.test(pre))) continue;
     let s = (p.kind === "country" ? 0 : 3) + (p.demonym ? -2.5 : 0) - h.order * .01;
     for (const [re, v] of BEFORE) if (re.test(pre)) { s += v; break; }
     if (SPEAKS.test(post)) s -= 5; if (ACTS.test(post)) s -= 3;

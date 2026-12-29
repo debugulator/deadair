@@ -19,9 +19,21 @@ for (const [text, kind, place, dead] of [
   ["South Korean exports likely grew 87.9% in December", null],
   ["Workers strike at Boeing plant", null],
 ]) {
-  const r = src.report({ text }); assert.equal(r.kind, kind, text);
+  const r = src.report({ text, live: true }); assert.equal(r.kind, kind, text);
   if (kind) { assert.equal(r.place?.name, place, text); assert.equal(r.deaths, dead, text); }
 }
+
+// Real headlines that were once put in the wrong place, or treated as attacks when they were reactions.
+for (const [text, place, talk] of [
+  ["Drone attack kills Indian seafarer on Antigua and Barbuda-flagged vessel", null, false],
+  ["3 killed after Russian drone strikes entrance to shelter in Shostka, officials say", null, false],
+  ["President Trump told Fox News that American F-35 fighter jets had dropped 32 bombs", null, false],
+  ["Major airlines halt flights to Cuba after US air strikes", "Cuba", false],
+  ["Cuban Americans in Miami hail Trump and celebrate US strikes on the island", null, true],
+  ["Why did President Trump order military strikes against Cuba?", "Cuba", true],
+  ["Eight people are killed in Russian drone strikes in Kyiv and Barvinkove", "Kyiv, Ukraine", false],
+  ["Yemen's government says it has bombed Houthi positions in Taiz, Lahij and Marib", "Taiz, Yemen", false],
+]) { const r = src.report({ text, live: true }); assert.equal(r.place?.name ?? null, place, text); assert.equal(!!r.talk, talk, text); }
 
 const now = Date.now(), h = 36e5, ve = { cc: "VE", lon: -66, lat: 7 };
 const drop = { id: "a", name: "Venezuela", ...ve, drop: .3, whole: true, since: now - 2 * h, says: "" }, pop = { id: "cf:CCS", name: "Caracas", code: "CCS", lon: -66.9, lat: 10.5, state: "down", since: now - h };

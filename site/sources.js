@@ -20,7 +20,7 @@ async function usgs() {
   const [day, week] = await Promise.all(["2.5_day", "4.5_week"].map(f => getJSON(`https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/${f}.geojson`)));
   const seen = new Set(), out = [];
   for (const f of [...day.features, ...week.features]) {
-    if (seen.has(f.id) || f.properties.type !== "earthquake") continue; seen.add(f.id);
+    if (seen.has(f.id) || f.properties.type !== "earthquake" || f.properties.mag < 3.5 && !(f.properties.felt >= 25)) continue; seen.add(f.id);
     const p = f.properties, [lon, lat, depth] = f.geometry.coordinates, m = p.mag;
     const sev = p.alert === "red" || p.alert === "orange" || m >= 7 ? 3 : p.alert === "yellow" || m >= 5.8 ? 2 : 1;
     out.push({ id: "usgs:" + f.id, src: "USGS", cat: "quake", sev, mag: m, title: `Magnitude ${m.toFixed(1)} earthquake`, place: p.place || "", lon, lat, time: p.time, url: p.url,
@@ -117,7 +117,7 @@ export async function wars() {
   [...doc.querySelectorAll("table.wikitable")].slice(0, 2).forEach((t, i) => [...t.rows].slice(1).forEach(row => {
     if (row.cells.length < 4) return;
     const name = row.cells[1].querySelector("a")?.textContent || "", list = [...row.cells[3].querySelectorAll("a")].map(a => a.textContent).filter(Boolean);
-    const main = [list[0]]; if (/arab.israeli/i.test(name)) main.push("Palestine"); if (/russo/i.test(name)) main.push("Russia");
+    const main = [list[0]]; if (/arab.israeli/i.test(name)) main.push("Palestine"); if (/russo/i.test(name)) main.push("Russia"); if (/sahel/i.test(name)) main.splice(0, 1, "Mali", "Burkina Faso", "Niger");   // listed alphabetically there
     for (const n of main) { const c = n && countryByName(n); if (!c) continue; const o = out[c.cc] ??= { tier: i + 1, names: [] }; o.tier = Math.min(o.tier, i + 1); if (name && name !== "Aftermath") o.names.push(name); }
   }));
   if (!Object.keys(out).length) throw new Error("page layout changed");
@@ -130,7 +130,7 @@ const RE = {
   outage: /\b(internet (outage|blackout|shutdown|disruption)|network (outage|disruption)|connectivity|power (outage|cut)s?|blackout|undersea cable|submarine cable|cable cut|cyberattack|cyber attack)\b/i,
   disaster: /\b(earthquakes?|quake|tsunami|floods?|flooding|wildfires?|bushfires?|hurricane|typhoon|cyclone|landslides?|mudslide|avalanche|eruption|erupts|volcano|tornado(es)?|blizzard|heat ?wave|drought|famine|storm)\b/i,
   conflict: /\b(air ?strikes?|air raid|missiles?|rocket (fire|attack)s?|drone (attack|strike)s?|drones|shelling|shelled|bomb(s|ed|ing|ings)?|bombardment|invasion|invades?|troops|offensive|cease-?fire|militants?|insurgents?|rebels|gunmen|warplanes?|war crimes?|martial law|coup|military (strike|attack|operation|action|base)s?|frontline|front line|(attack|strike|strikes|attacks) (on|against|in|near)|terror(ist)? attack|hostages?|blockade)\b/i,
-  incident: /\b(explosions?|blast|derail(s|ed|ment)?|(plane|helicopter|jet|train|bus|ferry) (crash|crashes|sinks|collision)|crash(es|ed)? .*(kill|dead)|mass shooting|building collapse|collapses?|stampede|evacuat(e|ed|es|ion|ions)|chemical (leak|spill)|capsiz(es|ed)|state of emergency|death toll)\b/i,
+  incident: /\b(explosions?|blast|derail(s|ed|ment)?|(plane|helicopter|jet|train|bus|ferry) (crash|crashes|sinks|collision)|crash(es|ed)? .*(kill|dead)|mass shooting|(building|bridge|roof|dam|mine|tower) collapses?|stampede|crowd crush|evacuat(e|ed|es|ion|ions)|chemical (leak|spill)|capsiz(es|ed)|state of emergency|death toll)\b/i,
 };
 const NOT = /\b(box office|album|season|playoffs?|quarterback|premier league|nba|nfl|recipe|review|opinion|podcast|quiz|stocks?|shares|heart attack|hunger strike|union|walkout|workers strike|ai chatbot|movie|film)\b/i;
 const HIT = /\b(strikes?|struck|attacks?|bombs?|shells|raids?|invades?)\s+(?!Out\b|Gold\b|Deal\b)\p{Lu}|\bfighting (in|near|around)\b|\b(civilians?|soldiers?|police officers?) (are |were )?(killed|wounded)\b/u;
@@ -144,12 +144,17 @@ export function deaths(s) {
   return max;
 }
 
+// Reaction and analysis: about an emergency, but not news of one.
+const TALK = /\b(explain(s|ed|er)?|analy[sz](es|ed|is)|why|how|what to know|briefing|opinion|critici[sz]\w*|condemn\w*|protest\w*|react\w*|hail(s|ed)?|celebrat\w*|defend(s|ed)|summon(s|ed)|polls?|survey|support for|senators?|senate|congress\w*|democrats?|democratic leader|republicans?|lawmakers|dollar|markets?|experts?|dissident|correspondent|foreign minister|diplomat\w*|remain calm|suggest(s|ed)|hints?|legality|speaks|discuss\w*)\b/i;
+
 /** Turn a headline into a report: what kind of thing, where, and how bad. */
 export function report(h) {
   const kind = h.kind || classify(h.text); if (!kind) return { ...h, kind: null };
-  let place = findPlace(h.text);
+  // A strike by a country isn't a strike on it, so nationalities don't count, and the US comes last.
+  const war = kind === "conflict", talk = !!h.live && TALK.test(h.text);
+  let place = war ? findPlace(h.text, { avoid: "US", strict: true }) || (/\b(in|at|near)\s+\p{Lu}/u.test(h.text) && !findPlace(h.text, { avoid: "US" }) ? findPlace(h.text, { strict: true }) : null) : findPlace(h.text);
   if (!place || place.rough) for (const t of h.topics || []) { const p = findPlace(t); if (p && (!place || !p.rough && p.cc === place.cc)) { place = p; break; } }
-  return { ...h, kind, place, deaths: deaths(h.text) };
+  return { ...h, kind, talk, place, deaths: deaths(h.text) };
 }
 const CATOF = { conflict: "conflict", incident: "incident", disaster: null, outage: null };
 export function disasterCat(s) {
@@ -160,7 +165,7 @@ export function disasterCat(s) {
 export function groupReports(reports) {
   const g = new Map();
   for (const r of reports) {
-    if (!r.place || r.kind === "outage" || !r.kind) continue;
+    if (!r.place || r.talk || r.kind === "outage" || !r.kind) continue;
     const cat = CATOF[r.kind] || disasterCat(r.text), k = [r.place.lon, r.place.lat, cat].join();
     (g.get(k) || g.set(k, { cat, place: r.place, items: [] }).get(k)).items.push(r);
   }
@@ -176,7 +181,8 @@ export function groupReports(reports) {
 
 const BSKY = "https://public.api.bsky.app/xrpc/", link = (did, rkey) => `https://bsky.app/profile/${did}/post/${rkey}`;
 function headline(rec, outlet, url, time) {
-  const ext = rec.embed?.external; let text = (rec.text || "").replace(/https?:\/\/\S+|\b[\w-]+(\.[\w-]+)+\/\S*/g, "").replace(/\s+/g, " ").trim();
+  if (rec.langs?.length && !rec.langs.some(l => l.startsWith("en"))) return null;
+  const ext = rec.embed?.external; let text = (rec.text || "").replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, "").replace(/https?:\/\/\S+|\b[\w-]+(\.[\w-]+)+\/\S*/g, "").replace(/\s*(Follow live updates|Read more( updates)?|Read more here|More here|Watch|Details):?\s*$/i, "").replace(/\s+/g, " ").trim();
   if (ext?.title && (text.length < 25 || !text)) text = ext.title;
   return text ? report({ text: cut(text, 280), url: /^https?:/.test(ext?.uri || "") ? ext.uri : url, outlet, time, live: true }) : null;
 }

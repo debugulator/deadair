@@ -88,7 +88,7 @@ export async function services() {
 export function quietSpots({ drops = [], pops = [], regions = [] }, events, outages = [], now = Date.now()) {
   const sig = [
     ...drops.map(d => ({ ...d, kind: "internet", weight: d.weak ? .5 : d.drop > .5 ? 2 : 1 })),
-    ...pops.filter(p => p.state === "down" && now - p.since < 864e5).map(p => ({ id: p.id, name: p.name, lon: p.lon, lat: p.lat, since: p.since, says: `Cloudflare's ${p.code} location went offline`, kind: "cdn", weight: 1, url: "https://www.cloudflarestatus.com" })),
+    ...pops.filter(p => p.state === "down" && now - p.since < 432e5).map(p => ({ id: p.id, name: p.name, lon: p.lon, lat: p.lat, since: p.since, says: `Cloudflare's ${p.code} location went offline`, kind: "cdn", weight: .6, url: "https://www.cloudflarestatus.com" })),
     ...regions.filter(r => r.state === "down").map(r => ({ id: r.id, name: r.name, lon: r.lon, lat: r.lat, since: r.since, known: r.known, says: `${r.net}'s ${r.name} region isn't answering you`, kind: "cloud", weight: 1 })),
   ];
   const spots = [];
@@ -102,7 +102,7 @@ export function quietSpots({ drops = [], pops = [], regions = [] }, events, outa
     q.score = q.signals.reduce((n, s) => n + s.weight, 0); q.kinds = new Set(q.signals.map(s => s.kind)).size;
     // Something nearby that happened up to two days before the drop, or since.
     q.causes = q.known ? [] : [...outages, ...events].filter(e => (e.ongoing || e.time > q.since - 1728e5) && e.cat !== "health" && e.cat !== "drought")
-      .map(e => ({ e, d: km(q, e) })).filter(({ e, d }) => e.cat === "quake" ? d < (e.mag >= 7 ? 600 : e.mag >= 6 ? 300 : e.mag >= 5 ? 120 : 0) : e.cat === "fire" ? d < 60 : e.rough || q.signals.some(s => s.whole) ? e.cc === q.cc : d < 250)
+      .map(e => ({ e, d: km(q, e) })).filter(({ e, d }) => e.cat === "quake" ? d < (e.mag >= 7 ? 600 : e.mag >= 6 ? 300 : e.mag >= 5 ? 120 : 0) : e.cat === "fire" ? d < 60 : q.signals.some(s => s.whole) || e.rough && e.cat === "outage" ? e.cc === q.cc : !e.rough && d < 250)
       .sort((a, b) => (b.e.cat === "outage") - (a.e.cat === "outage") || b.e.sev - a.e.sev || a.d - b.d).slice(0, 4);
   }
   return spots.sort((a, b) => !!a.known - !!b.known || b.kinds - a.kinds || b.score - a.score || b.since - a.since);

@@ -148,7 +148,7 @@ function eventsHTML(ev) {
   return ev.slice(0, 200).map(e => `<button class="row" data-pick="${esc(e.id)}" style="--c:${SEV[e.sev].color}">${glyph(e.cat)}<span><strong>${esc(e.title)}</strong><span class="meta">${esc(e.place)}${e.place ? ", " : ""}${when(e)}${e.count > 1 ? `, ${e.count} reports` : ""}</span></span></button>`).join("") + (ev.length > 200 ? `<p class="empty">Showing the first 200 of ${ev.length}. Narrow the filters to see the rest.</p>` : "");
 }
 function newsHTML() {
-  const q = geo.norm(S.q), list = D.reports.news.filter(r => (!S.only || r.kind) && (!q || geo.norm(r.text + " " + (r.place?.name || "")).includes(q))).sort((a, b) => b.time - a.time).slice(0, 120);
+  const q = geo.norm(S.q), list = D.reports.news.filter(r => (!S.only || r.kind && !r.talk) && (!q || geo.norm(r.text + " " + (r.place?.name || "")).includes(q))).sort((a, b) => b.time - a.time).slice(0, 120);
   const chat = Object.entries(D.chat), rates = chat.length ? `<h3 class="sub">What people are posting about</h3><table class="tbl">${chat.map(([t, c]) => `<tr><td><a href="https://bsky.app/search?q=${encodeURIComponent(t)}" ${ext}>${esc(t)}</a></td><td class="${c.ratio >= 3 ? "bad" : ""}">${c.rate < 1 ? (c.rate * 60).toFixed(0) + " an hour" : c.rate.toFixed(1) + " a minute"}${c.ratio ? c.ratio >= 1.5 ? `, ${c.ratio.toFixed(1)} times usual` : ", about usual" : ""}</td></tr>`).join("")}</table>` : "";
   return `<label class="opt"><input type="checkbox" id="only" ${S.only ? "checked" : ""}>Emergencies only</label>` + (list.map(r => `<article class="news${r.live && r.isNew && Date.now() - r.time < 6e4 ? " fresh" : ""}"><a href="${href(r.url)}" ${ext}>${esc(r.text)}</a><div class="meta"><span>${esc(r.outlet)}, ${ago(r.time)}</span>${r.place && r.kind ? `<button class="pin" data-fly="${r.place.lon},${r.place.lat},${r.place.rough ? 3.4 : 6}">${esc(r.place.name)}</button>` : ""}</div></article>`).join("") || `<p class="empty">${HEALTH.news?.state === "wait" ? "Loading headlines." : HEALTH.news?.state === "bad" ? "Headlines can't be reached right now. Trying again shortly." : "No matching headlines."}</p>`) + rates;
 }
@@ -188,7 +188,7 @@ function pickNode(id) {
 }
 async function loadPosts() {
   const el = $("#card [data-posts]"); if (!el) return; const q = el.dataset.posts; let html = "";
-  try { const p = (await src.searchPosts(q)).filter(x => Date.now() - x.time < 7 * 864e5).slice(0, 8); html = p.length ? `<ul>${p.map(x => `<li><a href="${href(x.url)}" ${ext}>${esc(x.text || "Post without text")}</a><small>${esc(x.who)}, ${ago(x.time)}</small></li>`).join("")}</ul>` : `<p class="note" style="margin-top:0">No recent posts found.</p>`; } catch { html = `<p class="note" style="margin-top:0">Posts can't be loaded right now.</p>`; }
+  try { const by = new Set(), p = (await src.searchPosts(q, 30)).filter(x => Date.now() - x.time < 7 * 864e5 && !by.has(x.who) && by.add(x.who)).slice(0, 8); html = p.length ? `<ul>${p.map(x => `<li><a href="${href(x.url)}" ${ext}>${esc(x.text || "Post without text")}</a><small>${esc(x.who)}, ${ago(x.time)}</small></li>`).join("")}</ul>` : `<p class="note" style="margin-top:0">No recent posts found.</p>`; } catch { html = `<p class="note" style="margin-top:0">Posts can't be loaded right now.</p>`; }
   if (el.isConnected) el.innerHTML = `<h3>What people are posting</h3><p class="note" style="margin:0 0 6px">Public Bluesky posts matching “${esc(q)}”. Nobody has verified these.</p>${html}`;
 }
 
