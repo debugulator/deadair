@@ -166,7 +166,7 @@ function start() {
     const seen = new Set(D.reports.news.map(n => n.url)); for (const i of items) if (!seen.has(i.url)) { seen.add(i.url); i.isNew = fresh; D.reports.news.push(i); }
     if (D.reports.news.length > 900) D.reports.news = D.reports.news.sort((a, b) => b.time - a.time).slice(0, 700); later();
   }, up => { Object.assign(HEALTH.news, { state: up ? "good" : "bad", at: up ? Date.now() : HEALTH.news.at, why: up ? "" : "connection dropped, reconnecting" }); emit("health"); }).catch(e => { Object.assign(HEALTH.news, { state: "bad", why: e.message }); emit("health"); setTimeout(news, 60000); }); news();
-  feed("wars", "Active wars (Wikipedia)", 43200, async () => { await new Promise(f => setTimeout(f, 2500)); D.wars = await src.wars(); });
+  feed("wars", "Deadliest conflicts (Wikipedia)", 43200, async () => { await new Promise(f => setTimeout(f, 2500)); D.wars = await src.wars(); });
   feed("ioda", "Internet outage detection (IODA)", 300, async () => { D.drops = await net.ioda(); });
   feed("cloudflare", "Cloudflare locations", 120, async () => { D.pops = await net.cloudflare(); });
   feed("clouds", "Cloud region checks", 300, async () => { const first = !D.regions.length, r = await net.clouds(x => { if (first && x.state !== "down") { D.regions = [...D.regions, x]; later(); } }); D.regions = r.rows; D.offline = r.offline; if (r.offline) throw new Error("your own connection looks unreliable"); }, false);

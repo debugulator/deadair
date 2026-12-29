@@ -168,7 +168,7 @@ export const LAYERS = {
   pops: { name: "Cloudflare locations" }, regions: { name: "Cloud regions" }, places: { name: "Place names", on: 1 },
   radar: { name: "Rain radar" }, heat: { name: "Heat seen from space" }, lights: { name: "City lights at night" }, photo: { name: "Satellite photo" },
 };
-export const SHADES = { risk: "Risk rating", advice: "Official travel warnings", activity: "Government actions abroad", home: "Government pressure at home", wars: "Active wars", none: "No shading" };
+export const SHADES = { risk: "Risk rating", advice: "Official travel warnings", activity: "Government actions abroad", home: "Government pressure at home", wars: "Deadliest conflicts", none: "No shading" };
 export const PRESETS = {
   Security: { cats: ["conflict", "incident"], layers: ["events", "quiet", "links", "chokes", "places"], shade: "risk" },
   Disasters: { cats: ["incident", "quake", "storm", "weather", "flood", "fire", "volcano", "drought", "health"], layers: ["events", "radar", "plants", "places"], shade: "none" },

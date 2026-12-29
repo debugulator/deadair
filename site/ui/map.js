@@ -148,7 +148,7 @@ export function radar() {
 
 function legend() {
   const sw = (c, t) => html`<span><i style="background:${c}"></i>${t}</span>`, L = { risk: ["Watch", "Serious", "Severe"], advice: ["Parts of country", "All but essential", "All travel"], activity: ["1 or 2 reports", "3 to 7", "8 or more"], home: ["1 sign", "2 signs", "3 or more"], wars: [null, "1,000+ deaths", "10,000+ deaths"] }[S.shade];
-  const names = { risk: "Risk", advice: "UK warns against", activity: "Actions abroad", home: "Warning signs at home", wars: "Active wars" }, arcs = S.layers.includes("links") || S.section === "links";
+  const names = { risk: "Risk", advice: "UK warns against", activity: "Actions abroad", home: "Warning signs at home", wars: "Deadliest conflicts" }, arcs = S.layers.includes("links") || S.section === "links";
   render($("#legend"), html`${L ? html`<b>${names[S.shade]}</b>${L.map((t, i) => t && sw(TINT[i + 1], t))}` : ""}${arcs && D.links.length ? Object.entries({ attack: "Attack", clash: "Clash", diplomatic: "Diplomatic", incident: "Incident" }).filter(([k]) => D.links.some(l => l.type === k)).map(([k, t]) => html`<span><i class="ln" style="background:${LINKS[k][0]}"></i>${t}</span>`) : ""}`);
 }
 const HOME = [["OpenStreetMap", "https://www.openstreetmap.org/copyright"], ["OpenFreeMap", "https://openfreemap.org"], ["MapLibre", "https://maplibre.org"]];

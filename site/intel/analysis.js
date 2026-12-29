@@ -15,13 +15,18 @@ const MAX = { conflict: 60, disaster: 30, internet: 20, markets: 15, health: 8, 
 const LABEL = { conflict: "Conflict", disaster: "Disasters and accidents", internet: "Internet disruption", markets: "Prediction markets", health: "Disease", advice: "Official travel warnings", home: "Government pressure at home" };
 
 /** Points per country at a moment in time. Set trend to leave out feeds whose history is incomplete. */
+/** Names the long-running conflict instead of saying "at war", because the source list also covers cartel and gang violence. */
+export function standing({ tier, names = [] }) {
+  const n = names[0], kind = /drug war|gang|cartel/i.test(n || "") ? "Cartel and gang violence" : tier === 1 ? "Major armed conflict" : "Armed conflict";
+  return `${kind}${n ? ` (${n})` : ""}: ${tier === 1 ? "10,000" : "1,000"} or more deaths this year or last`;
+}
 function tally({ events, quiet, wars, markets, advice = {}, reports }, now, trend) {
   const out = new Map(), add = (cc, part, pts, why) => {
     if (!cc || !ctry.has(cc) || pts <= 0) return;
     const c = out.get(cc) || out.set(cc, { cc, raw: {}, why: {} }).get(cc);
     c.raw[part] = (c.raw[part] || 0) + pts; (c.why[part] ??= []).push({ pts, why });
   };
-  for (const [cc, w] of Object.entries(wars)) add(cc, "conflict", w.tier === 1 ? 36 : 20, w.tier === 1 ? "At war: 10,000 or more deaths this year or last" : "Armed conflict: 1,000 or more deaths this year or last");
+  for (const [cc, w] of Object.entries(wars)) add(cc, "conflict", w.tier === 1 ? 36 : 20, standing(w));
   for (const e of events) {
     if (e.items && (e.cat === "conflict" || e.cat === "incident")) {
       const seen = e.items.filter(i => i.time <= now && now - i.time < 3 * DAY && !(trend && i.live)); if (!seen.length) continue;
@@ -67,7 +72,7 @@ export { pct };
 export function brief({ ratings, events, quiet, markets, near: atRisk = [], advice = {}, home = [] }, now = Date.now()) {
   const out = [], say = (text, go) => out.push({ text, go });
   const severe = ratings.filter(r => r.level.sev === 3), up = ratings.filter(r => r.change >= 8 && r.level.sev > 0).sort((a, b) => b.change - a.change);
-  if (up[0]) say(`${up[0].name} is rising fastest, up ${up[0].change} points in a day to ${up[0].score}. ${end(up[0].parts.flatMap(p => p.why).find(w => !/^(At war|Armed conflict):/.test(w)) || up[0].parts[0].why[0])}`, { cc: up[0].cc });
+  if (up[0]) say(`${up[0].name} is rising fastest, up ${up[0].change} points in a day to ${up[0].score}. ${end(up[0].parts.flatMap(p => p.why).find(w => !/deaths this year or last$/.test(w)) || up[0].parts[0].why[0])}`, { cc: up[0].cc });
   if (severe.length) say(`${severe.length === 1 ? "One country is" : severe.length + " countries are"} rated severe: ${list(severe.slice(0, 5).map(r => r.name).concat(severe.length > 5 ? [`${severe.length - 5} more`] : []))}.`, { cc: severe[0].cc });
   const h = home.find(c => c.kinds.length >= 2 && now - c.last < 3 * DAY); if (h) say(`${h.name}'s government is showing ${h.kinds.length} of 5 warning signs at home: ${list(h.kinds.map(k => SIGNS[k].name.toLowerCase()))}.`, { cc: h.cc });
   const worst = events.filter(e => e.items).flatMap(e => e.items.map(i => ({ i, e }))).filter(({ i }) => now - i.time < 2 * DAY && i.deaths >= 5).sort((a, b) => b.i.deaths - a.i.deaths)[0];
