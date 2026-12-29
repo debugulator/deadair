@@ -33,7 +33,7 @@ if (window.top !== window.self) { document.body.textContent = "Open this page di
 let due = 0;
 const later = () => { if (!due) due = setTimeout(() => { due = 0; think(); paint(); }, 150); };
 function think() {
-  D.events = src.mergeEvents([D.feeds.usgs, D.feeds.gdacs, D.feeds.eonet, D.feeds.nws, D.feeds.who, groupReports([...D.reports.news, ...D.reports.wiki])].map(x => x || []));
+  D.events = src.mergeEvents([D.feeds.usgs, D.feeds.gdacs, D.feeds.eonet, D.feeds.nws, D.feeds.who, groupReports([...D.reports.news, ...D.reports.wiki], D.wars)].map(x => x || []));
   const told = new Set(), outages = [...D.reports.news, ...D.reports.wiki].filter(r => r.kind === "outage" && r.place && !told.has(r.text) && told.add(r.text)).map(r => ({ ...r.place, cat: "outage", sev: 2, title: r.text, place: r.place.name, time: r.time, dayOnly: r.dayOnly, url: r.url, outlet: r.outlet }));
   D.quiet = net.quietSpots(D, D.events, outages); D.stories = stories(D.reports.news, { events: D.events, shared: D.shared }); judge();
 }

@@ -7,9 +7,10 @@ export const RULES = {
   war: { 1: 36, 2: 20 },                                                      // 10,000 or more deaths this year or last, then 1,000 or more
   // Events in the news. base is how grave that type is before counting deaths. grave and above is marked serious on the map.
   kinds: {
-    foreign: { base: 20, name: "Attack by another country" }, seize: { base: 20, name: "Coup, invasion or ground offensive" },
-    strike: { base: 6, name: "Airstrike, missile, drone or bomb attack" }, armed: { base: 4, name: "Shooting, raid, clashes or kidnapping" }, tension: { base: 2, name: "Military incident or threat, with no attack" },
-    blast: { base: 3, name: "Explosion, plane crash, collapse or other major accident" }, crash: { base: 1.5, name: "Other accident" }, natural: { base: 1.5, name: "Natural disaster in the news" },
+    foreign: { base: 20, name: "Attack by another country" }, seize: { base: 20, name: "Coup, invasion or ground offensive", short: "Coup, invasion or offensive" },
+    strike: { base: 6, name: "Airstrike, missile, drone or bomb attack", short: "Airstrike or bombing" }, armed: { base: 4, name: "Shooting, raid, clashes or kidnapping", short: "Shooting or clashes" },
+    tension: { base: 2, name: "Military incident or threat, with no attack", short: "Military incident or threat" },
+    blast: { base: 3, name: "Explosion, plane crash, collapse or other major accident", short: "Major accident" }, emergency: { base: 3, name: "State of emergency" }, crash: { base: 1.5, name: "Other accident", short: "Accident" }, natural: { base: 1.5, name: "Natural disaster in the news", short: "Natural disaster" },
   },
   grave: 15, wide: 1.5,                                                       // spread over several cities or regions
   support: [.6, .8, 1],                                                       // share of the points with one source, two, and three or more

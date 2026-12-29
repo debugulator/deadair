@@ -10,9 +10,12 @@ const SEIZE = /\b(coup|junta (?:seizes|takes)|seiz\w+ power|ground (?:offensive|
 const STRIKE = /\b(air ?strikes?|air raids?|missiles?|rockets?|drones?|shell(?:ing|ed|s)|bomb\w*|warplanes?|artillery|struck|strikes?)\b/i;
 const ARMED = /\b(gunm[ae]n|shoot\w*|shot|raid\w*|clash\w*|fighting|ambush\w*|abduct\w*|kidnap\w*|hostages?|attack\w*|kill\w*|stabb\w*|militants?|insurgents?|rebels)\b/i;
 const CALM = /\b(intercept\w*|shoots? down|shot down|downs|downed|airspace|violat\w+|strayed|unintentional|malfunction|cease-?fire|truce|prisoners?|talks|buys?|radar|exercises?|deploy\w*|warn\w*|threat(?:en\w*|s)?|vows?|plans?|rules out|calls?|called)\b/i;
-const MAJOR = /\b(explosions?|explod\w+|blast|collaps\w+|mass shooting|chemical|capsiz\w+|sinks?|sank|derail\w*|stampede|crowd crush|state of emergency|(?:plane|jet|helicopter|airliner|aircraft|embraer|boeing|airbus|cessna)\b.{0,40}\bcrash\w*|crash\w*\b.{0,40}\b(?:plane|jet|helicopter|airliner|aircraft|embraer|boeing|airbus|cessna))\b/i;
+const MAJOR = /\b(explosions?|explod\w+|blast|collaps\w+|chemical|capsiz\w+|sinks?|sank|derail\w*|stampede|crowd crush|(?:plane|jet|helicopter|airliner|aircraft|embraer|boeing|airbus|cessna)\b.{0,40}\bcrash\w*|crash\w*\b.{0,40}\b(?:plane|jet|helicopter|airliner|aircraft|embraer|boeing|airbus|cessna))\b/i;
 const WIDE = /\b(nationwide|across the country|countrywide|(?:several|multiple|dozens of|many|\w+teen|[4-9]|\d\d+) (?:\w+ )?(?:cities|towns|regions|provinces|states|villages|districts|oblasts))\b/i;
-const FRESH = /\b(another|fresh|second|third|again|overnight|new (?:wave|round|strikes?|attacks?|airstrikes?))\b/i;
+// A new attack on a place already hit, as opposed to talk of one. And news that only exists because of an earlier attack.
+const FRESH = /\b(?:another|fresh|second|third|new|more)\s+(?:\w+\s+){0,2}(?:strikes?|attacks?|air ?strikes?|raids?|wave|barrage|shelling)\b|\bovernight\b/i, MAYBE = /\b(warn\w*|threat\w*|would|could|may|might|plans?|vows?|fears?|if|possible)\b/i;
+const AFTER = /\b(after|following|in (?:the )?(?:wake|response|aftermath)|amid|over|since)\b[^.]{0,60}\b(strikes?|attacks?|bombings?|air ?strikes?|raids?|invasion|military action)\b/i;
+const FAMILY = { foreign: 2, strike: 2, seize: 2, armed: 1, tension: 0 };   // kinds of fighting that vague reports mix up
 
 const family = r => r.kind === "conflict" || r.kind === "incident" ? r.kind : disasterCat(r.text);
 /** What kind of event one report describes, as a key of RULES.kinds. */
@@ -20,8 +23,8 @@ export function kindOf(r, cat = family(r)) { let k = known.get(r); if (!k) known
 const known = new WeakMap();   // reading a sentence is slow, and each one is asked about many times
 function work(r, cat) {
   const t = r.text, quiet = CALM.test(t) && !r.deaths;
-  if (cat === "incident") return MAJOR.test(t) ? "blast" : "crash";
-  if (cat !== "conflict") return "natural";
+  if (cat === "incident") return /\b(shooting|gunm[ae]n|shot dead)\b/i.test(t) ? "armed" : MAJOR.test(t) ? "blast" : /\bstate of emergency\b/i.test(t) ? "emergency" : "crash";
+  if (cat !== "conflict") return "natural"; if (AFTER.test(t) && !r.deaths) return "tension";
   const l = link(t, r.place); if (l?.type === "attack" && l.from.startsWith("c:") && l.to === "c:" + r.place?.cc && !quiet) return "foreign";
   return SEIZE.test(t) ? "seize" : STRIKE.test(t) && !quiet ? "strike" : ARMED.test(t) && !quiet ? "armed" : "tension";
 }
@@ -32,14 +35,14 @@ export const supporters = items => [...new Set(items.flatMap(outletsOf))];
 
 /** Sort reports into events: [{cat, place, items}]. Wikipedia logs each event once, so its entries come first and headlines join them. */
 export function incidents(reports) {
-  const told = new Set(), out = [], by = new Map(), order = r => r.via ? 0 : r.place.rough ? 2 : 1;
+  const told = new Set(), out = [], by = new Map(), loose = r => r.kind === "conflict" && !r.deaths && AFTER.test(r.text), order = r => loose(r) ? 3 : r.via ? 0 : r.place.rough ? 2 : 1;
   const list = reports.filter(r => r.place && !r.talk && r.kind && r.kind !== "outage" && r.kind !== "civic" && !told.has(r.text) && told.add(r.text)).sort((a, b) => order(a) - order(b) || a.time - b.time);
   for (const r of list) {
     const cat = family(r), kind = kindOf(r, cat), key = r.place.cc + cat, mates = by.get(key) || by.set(key, []).get(key); let best = null, top = .5;
-    if (!r.via) for (const i of mates) {
-      const gap = (r.time - i.first) / H; if (gap < (i.day ? -18 : -1) || gap > 72 || gap > 12 && FRESH.test(r.text)) continue;
+    if (!r.via || loose(r)) for (const i of mates) {
+      const gap = (r.time - i.first) / H; if (gap < (i.day ? -18 : -1) || gap > 72 || gap > 12 && FRESH.test(r.text) && !MAYBE.test(r.text)) continue;
       const near = !r.place.rough && !i.place.rough; if (near && km(r.place, i.place) > 60) continue;
-      const a = r.deaths || 0, b = i.deaths, s = (near ? 3 : 0) + (kind === i.kind ? 2 : 0) + (a && b ? a === b ? 3 : Math.max(a, b) / Math.min(a, b) <= 1.6 ? 1 : -4 : 0) - gap / 48;
+      const a = r.deaths || 0, b = i.deaths, s = (near ? 3 : 0) + (kind === i.kind ? 2.5 : !near && kind in FAMILY && (FAMILY[kind] === FAMILY[i.kind] || !FAMILY[kind]) ? 2 : 0) + (i.kind === "foreign" ? .3 : 0) + (a && b ? a === b ? 3 : Math.max(a, b) / Math.min(a, b) <= 1.6 ? 1 : -4 : 0) - gap / 48;
       if (s > top) { top = s; best = i; }
     }
     if (!best) { best = { cat, kind, place: r.place, first: r.time, day: r.dayOnly, deaths: r.deaths || 0, items: [] }; mates.push(best); out.push(best); }
@@ -58,7 +61,7 @@ export function describe(items, cat) {
   // With three or more newsrooms giving a toll, one of them alone can't set it.
   const tolls = [...items.reduce((m, r) => r.deaths ? m.set(r.outlet, Math.max(m.get(r.outlet) || 0, r.deaths)) : m, new Map()).values()].sort((a, b) => b - a), deaths = tolls[tolls.length > 2 ? 1 : 0] || 0;
   const claims = items.filter(i => claimed(i.text)).length > items.length / 2, support = claims ? Math.min(1, outlets.length) : outlets.length;
-  return { type, deaths, outlets, claims, support, by: type === "foreign" ? actorId : null, wide: items.some(i => WIDE.test(i.text)), first: Math.min(...items.map(i => i.time)), last: Math.max(...items.map(i => i.time)) };
+  return { type, cat, deaths, outlets, claims, support, by: type === "foreign" ? actorId : null, wide: items.some(i => WIDE.test(i.text)), first: Math.min(...items.map(i => i.time)), last: Math.max(...items.map(i => i.time)) };
 }
 /** How bad, before asking how sure or how long ago. */
 export const severity = (d, type = d.type) => (RULES.kinds[type].base + deathPoints(d.deaths)) * (d.wide ? RULES.wide : 1);
@@ -66,19 +69,20 @@ export const severity = (d, type = d.type) => (RULES.kinds[type].base + deathPoi
 export const trust = d => RULES.support[Math.min(d.support, RULES.support.length) - 1] ?? RULES.support[0];
 /** Support in words. Sources can repeat each other, so this never says "confirmed". */
 export const backing = d => d.outlets.length < 2 ? d.outlets.length ? `only ${d.outlets[0]} so far` : "one report" : `${d.outlets.length} sources${d.claims ? ", mostly passing on claims" : ""}`;
-/** The event in words, such as "Airstrike, missile, drone or bomb attack in Kyiv, 4 deaths". */
+const NATURAL = { quake: "Earthquake", flood: "Flooding", fire: "Fire", storm: "Storm", volcano: "Eruption", drought: "Drought" };
+/** The event in words, such as "Airstrike or bombing in Kyiv, 4 deaths". */
 export function naming(d, place, rough) {
   const spot = rough ? place : place.split(",")[0], who = d.by && actor(d.by)?.name, dead = d.deaths ? `, ${d.deaths} death${d.deaths === 1 ? "" : "s"}` : "";
-  return `${who ? `Attack by ${who === "United States" ? "the " : ""}${who}` : RULES.kinds[d.type].name} in ${spot}${dead}`;
+  const what = RULES.kinds[d.type].short || RULES.kinds[d.type].name; return `${who ? `Attack by ${who === "United States" ? "the " : ""}${who}` : d.type === "natural" && NATURAL[d.cat] || what} in ${spot}${dead}`;
 }
 
-/** One map marker per place and category, holding the events there. */
-export function groupReports(reports) {
+/** One map marker per place and category, holding the events there. wars lists countries already at war, where another strike is grave only if people die. */
+export function groupReports(reports, wars = {}) {
   const g = new Map();
   for (const i of incidents(reports)) { const k = [i.place.lon, i.place.lat, i.cat].join(); (g.get(k) || g.set(k, { cat: i.cat, place: i.place, list: [] }).get(k)).list.push(i.items); }
   return [...g].map(([k, { cat, place, list }]) => {
     const newest = l => Math.max(...l.map(i => i.time)), sets = list.sort((a, b) => newest(b) - newest(a)), items = sets.flat().sort((a, b) => b.time - a.time), told = sets.map(s => describe(s, cat)), dead = Math.max(...told.map(d => d.deaths));
-    const worst = told.reduce((a, b) => severity(b) > severity(a) ? b : a), lead = sets[told.indexOf(worst)].slice().sort((a, b) => b.time - a.time)[0], sev = dead >= 40 ? 3 : dead >= 10 || told.some(d => RULES.kinds[d.type].base >= RULES.grave) ? 2 : 1;
+    const worst = told.reduce((a, b) => severity(b) > severity(a) ? b : a), lead = sets[told.indexOf(worst)].slice().sort((a, b) => b.time - a.time)[0], sev = dead >= 40 ? 3 : dead >= 10 || told.some(d => RULES.kinds[d.type].base >= RULES.grave && !(d.type === "foreign" && wars[place.cc])) ? 2 : 1;
     return { id: "rep:" + k, src: "News reports", cat, sev, title: cut(lead.text, 110).replace(/\.$/, ""), place: place.name, lon: place.lon, lat: place.lat, cc: place.cc, rough: place.rough, time: items[0].time, dayOnly: items[0].dayOnly, items, incidents: sets, count: items.length, facts: [] };
   });
 }
