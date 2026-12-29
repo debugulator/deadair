@@ -30,6 +30,7 @@ function tally({ events, quiet, wars, markets }, now, trend) {
       continue;
     }
     const begun = e.began ?? e.time; if (begun > now || !e.ongoing && now - e.time > 3 * DAY) continue;
+    if (trend && e.src.startsWith("US National")) continue;   // expired warnings leave the feed, so any warning would look like a rise
     if (e.cat === "health") { add(e.cc, "health", e.sev === 2 ? 6 : 2, e.title); continue; }
     if (e.sev < 2 && e.cat === "quake" && e.mag < 5) continue;
     add(e.cc, "disaster", e.src.startsWith("US National") ? (e.sev === 3 ? 8 : 2) : { 1: e.cat === "fire" ? .3 : 1, 2: e.cat === "drought" ? 4 : 9, 3: 22 }[e.sev], e.title);
@@ -54,6 +55,8 @@ export function rate(data, now = Date.now()) {
     .filter(c => c.score > 0).sort((x, y) => y.score - x.score || x.name.localeCompare(y.name));
 }
 
+/** Finish a phrase with a full stop, unless it already ends in one of its own. */
+export const end = s => /[.?!…]$/.test(s) ? s : s + ".";
 const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a.at(-1);
 const pct = p => p < .01 ? "under 1%" : p > .99 ? "over 99%" : Math.round(p * 100) + "%";
 export { pct };
@@ -61,7 +64,7 @@ export { pct };
 export function brief({ ratings, events, quiet, markets }, now = Date.now()) {
   const out = [], say = (text, go) => out.push({ text, go });
   const severe = ratings.filter(r => r.level.sev === 3), up = ratings.filter(r => r.change >= 8 && r.level.sev > 0).sort((a, b) => b.change - a.change);
-  if (up[0]) say(`${up[0].name} is rising fastest, up ${up[0].change} points in a day to ${up[0].score}. ${up[0].parts[0].why[0]}.`, { cc: up[0].cc });
+  if (up[0]) say(`${up[0].name} is rising fastest, up ${up[0].change} points in a day to ${up[0].score}. ${end(up[0].parts[0].why[0])}`, { cc: up[0].cc });
   if (severe.length) say(`${severe.length === 1 ? "One country is" : severe.length + " countries are"} rated severe: ${list(severe.slice(0, 5).map(r => r.name).concat(severe.length > 5 ? [`${severe.length - 5} more`] : []))}.`, { cc: severe[0].cc });
   const worst = events.filter(e => e.items).flatMap(e => e.items.map(i => ({ i, e }))).filter(({ i }) => now - i.time < 2 * DAY && i.deaths >= 5).sort((a, b) => b.i.deaths - a.i.deaths)[0];
   if (worst) say(`Deadliest report in two days: ${worst.i.text.length > 150 ? worst.i.text.slice(0, 149).replace(/\s+\S*$/, "") + "…" : worst.i.text}`, { id: worst.e.id });

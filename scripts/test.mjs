@@ -52,13 +52,17 @@ const ev = (title, vol, ...markets) => ({ id: title, slug: "s", title, volume24h
 const ms = src.pickMarkets([
   ev("Will the U.S. invade Cuba in 2026?", 2e6, mk("Will the U.S. invade Cuba in 2026?", .0355, 2e6)),
   ev("Will China invade Taiwan by end of 2026?", 4e5, mk("Will China invade Taiwan by end of 2026?", .02, 4e5)),
+  ev("Will China invade Taiwan by June 30, 2027?", 3e4, mk("Will China invade Taiwan by June 30, 2027?", .05, 3e4)),
+  ev("Cuban airspace closed by...?", 5e4, mk("Cuban airspace closed by December 31?", .08, 3e4, { endDate: new Date(now + 48 * h).toISOString() }), mk("Cuban airspace closed by March 31?", .3, 1e4)),
   ev("Israel military action against Lebanon on...?", 7e5, mk("Israel military action against Lebanon on December 29?", .9, 5e5), mk("Israel military action against Lebanon on December 30?", .8, 1e5)),
   ev("Russia x Ukraine Ceasefire by...?", 5e4, mk("Russia x Ukraine ceasefire by June 30, 2027?", .2, 5e4)),
   ev("Israel x Iran ceasefire continues through...?", 2e5, mk("Israel x Iran ceasefire continues through January 31?", .7, 2e5)),
   ev("Russia military action against EU country by...?", 9e4, mk("Russia military action against EU country by March 31?", .04, 9e4)),
   ev("Cuba leader Miguel Diaz-Canel in US custody by...?", 7e5, mk("x", .1, 7e5)), ev("French Presidential Election Winner", 7e5, mk("x", .1, 7e5)),
 ], now);
-assert.deepEqual(ms.map(m => [m.ccs.join("+"), m.dir]), [["CU", 1], ["LB", 1], ["TW", 1], ["IL+IR", -1], ["", 1], ["RU+UA", -1]]);
+assert.deepEqual(ms.map(m => [m.ccs.join("+"), m.dir]), [["CU", 1], ["LB", 1], ["TW", 1], ["IL+IR", -1], ["", 1], ["CU", 1], ["RU+UA", -1]]);
+assert.equal(ms[5].title, "Cuban airspace closed by March 31?", "prefer a date with time left");
+assert.equal(an.rate({ events: [{ id: "w", cat: "weather", sev: 3, src: "US National Weather Service", cc: "US", title: "Blizzard Warning", time: now - h }], quiet: [], wars: {}, markets: [] }, now)[0].change, 0, "a new warning isn't a trend");
 assert.equal(ms[1].title, "Israel military action against Lebanon on December 29?");
 
 // Ratings: explainable, capped, and a new attack shows up as a rise.
