@@ -80,6 +80,19 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
   });
   await b.close();
 }
+for (const [w, h] of [[1440, 860], [390, 844]]) { // The opening screen
+  const { b, p, errs } = await open({ splash: true, wait: 1, size: { width: w, height: h }, touch: w < 901 }), gone = () => p.waitForFunction(() => document.querySelector("#splash").hidden, null, { timeout: 12000 });
+  await step(`the opening tunes in to the feeds, then lands in the header at ${w} wide`, async () => {
+    await p.waitForFunction(() => document.querySelectorAll("#splash .dial .good").length > 4, null, { timeout: 9000 }); has(await text(p, "#splash"), /\d+ of 2\d feeds/, "Skip"); assert.ok(await p.evaluate(() => document.querySelector("#body").closest("[inert]") !== null), "the page behind can't be reached yet"); await shot(p, "splash-" + w);
+    await gone(); assert.equal(await p.locator("[inert]").count(), 0); assert.ok(await p.locator(w > 900 ? ".wordmark" : ".mini").isVisible()); assert.equal(await overflow(p), 0);
+    await p.reload(); await p.waitForTimeout(400); assert.ok(!await p.locator("#splash").isVisible(), "it shows once per visit"); assert.deepEqual(errs, []);
+  });
+  if (w > 900) await step("the opening can be skipped, replayed, and never blocks a link", async () => {
+    await p.waitForTimeout(3000); await p.click("#about"); await p.click("#dlg [data-do=intro]"); assert.ok(await p.locator("#splash").isVisible()); await p.keyboard.press("Escape"); await p.waitForTimeout(900); assert.ok(!await p.locator("#splash").isVisible()); assert.equal(await p.locator("[inert]").count(), 0);
+    await p.evaluate(() => { sessionStorage.clear(); location.hash = "country:CU"; location.reload(); }); await p.waitForTimeout(1500); assert.ok(!await p.locator("#splash").isVisible()); assert.deepEqual(errs, []);
+  });
+  await b.close();
+}
 for (const [w, h] of [[390, 844], [320, 640], [844, 390], [768, 1024], [901, 700], [1180, 760]]) { // Phones, tablets and narrow windows
   const { b, p, errs } = await open({ wait: 5000, size: { width: w, height: h }, touch: w < 901, dpr: w < 500 ? 2 : 1 });
   await step(`fits ${w} by ${h}`, async () => { await p.locator(".risk").first().click(); await p.waitForTimeout(700); assert.equal(await overflow(p), 0); assert.deepEqual(errs, []); if (w === 390) { await p.evaluate(() => { location.hash = "region:MEX-2711"; }); await p.waitForTimeout(3000); has(await text(p, "#insp"), "Sinaloa", "1,480 deaths"); assert.equal(await overflow(p), 0); await shot(p, "phone-region"); }

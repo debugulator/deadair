@@ -100,5 +100,7 @@ export function standing(s) {
   if (n >= 2 && s.claims > s.items.length / 2) return { level: 1, text: `${n} newsrooms, mostly passing on claims` };
   return n === 1 ? { level: 0, text: `Only ${s.outlets[0]} so far` } : { level: n >= 4 ? 3 : 2, text: `${n} newsrooms` };
 }
+/** An urgent story that reached its fourth newsroom within the past hour. This is what lights up the logo. */
+export const lit = (list, now = Date.now()) => breaking(list, now).some(s => { const first = new Map(); for (const i of s.items) first.set(i.outlet, Math.min(i.time, first.get(i.outlet) ?? Infinity)); return s.urgent && now - [...first.values()].sort((a, b) => a - b)[3] < H; });
 /** Stories that took off fast enough to interrupt someone for. */
 export const breaking = (list, now = Date.now()) => list.filter(s => s.outlets.length >= 4 && now - s.first < 3 * H && now - s.last < H);

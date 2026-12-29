@@ -11,7 +11,7 @@ import * as an from "./intel/analysis.js";
 import * as rel from "./intel/relations.js";
 import { pressure, SIGNS } from "./intel/home.js";
 import { lasting } from "./intel/blueprint.js";
-import { stories, breaking } from "./intel/stories.js";
+import { stories, breaking, lit } from "./intel/stories.js";
 import { warningsFor } from "./intel/travel.js";
 import { rateRegions } from "./intel/regional.js";
 import { sitrep } from "./intel/report.js";
@@ -22,6 +22,7 @@ import { drawStrip, setTime, play, live } from "./ui/strip.js";
 import { initSearch, focusSearch } from "./ui/search.js";
 import { glyph } from "./ui/parts.js";
 import { about } from "./ui/about.js";
+import { splash, clear } from "./ui/splash.js";
 import * as rules from "./ui/how.js";
 import { emergencies, canadaWeather, bcEvacuations } from "./feeds/emergencies.js";
 import { groupReports, eventOf } from "./intel/incidents.js";
@@ -66,7 +67,8 @@ function drawLayers() {
     <h3>From space</h3>${["heat", "lights", "photo", "radar"].map(L)}${space ? html`<div class="sky"><label>Day <input type="date" id="skyday" value="${gl.sky.day}" min="${gl.iso(Date.now() - 90 * 864e5)}" max="${gl.iso(Date.now())}"></label><button class="btn" data-do="skyweek">${gl.sky.back ? "Back to " + gl.sky.back : "Compare a week earlier"}</button></div><p class="meta">Heat shows fires, gas flares, volcanoes and sometimes strikes. City lights going dark can mean a power cut, but cloud hides them too. Today's pictures arrive through the day.</p>` : ""}
     <h3>Network</h3>${["pops", "regions"].map(L)}`));
 }
-function paint() { drawNav(); drawBody(); details.draw(); drawStrip(); gl.paintMap(); explained(); }
+function drawLogo() { const on = isLive(), icon = $("link[rel=icon]"), file = on ? "icon-live.svg" : "icon.svg"; $(".logo").classList.toggle("live", on); if (icon.getAttribute("href") !== file) icon.href = file; }
+function paint() { drawLogo(); drawNav(); drawBody(); details.draw(); drawStrip(); gl.paintMap(); explained(); }
 
 /* ---------- Actions ---------- */
 const phone = gl.phone, sheet = s => { document.body.dataset.sheet = s; document.body.style.removeProperty("--sheet"); };
@@ -83,7 +85,7 @@ const copy = async (t, done) => { try { await navigator.clipboard.writeText(t); 
 const layer = k => { S.layers = S.layers.includes(k) ? S.layers.filter(x => x !== k) : [...S.layers, k]; if (["heat", "lights", "photo"].includes(k)) gl.satellite(); if (k === "radar") gl.radar(); change(); };
 
 const DO = {
-  close: () => { details.openRef(null); }, shut: () => $("#dlg").close(), layers: () => toggleLayers(), how: ref => explain(ref || (/^(country|region):/.test(details.ref || "") ? details.ref : "")), "how-regions": () => loadRegional().then(() => { judge(); explained(); }, () => toast("Regions can't be loaded right now")), play, live,
+  close: () => { details.openRef(null); }, shut: () => $("#dlg").close(), intro: () => { $("#dlg").close(); splash(isLive, true); }, layers: () => toggleLayers(), how: ref => explain(ref || (/^(country|region):/.test(details.ref || "") ? details.ref : "")), "how-regions": () => loadRegional().then(() => { judge(); explained(); }, () => toast("Regions can't be loaded right now")), play, live,
   watch: cc => { const on = S.watch.includes(cc); S.watch = on ? S.watch.filter(x => x !== cc) : [...S.watch, cc]; toast(on ? "Removed from your watchlist" : "Added to your watchlist"); change(); },
   watchset: v => { const l = v === "top" ? D.ratings.slice(0, 5).map(r => r.cc) : WATCHSETS[+v]?.cc || []; S.watch = [...new Set([...S.watch, ...l])]; toast("Watchlist updated"); change(); },
   "unwatch-all": () => { S.watch = []; change(); },
@@ -218,11 +220,12 @@ on("data", () => { later(); setTimeout(tryPending, 200); });
 on("time", () => { judge(); paint(); });
 on("health", () => { const h = Object.values(HEALTH), bad = h.filter(x => x.state === "bad").length, wait = h.filter(x => x.state === "wait").length, ok = h.length - bad - wait; $(".lamp").className = "lamp " + (bad > h.length / 2 ? "bad" : bad ? "part" : wait ? "" : "good"); $("#health span").textContent = `${ok} of ${h.length} feeds`; $("#health").setAttribute("aria-label", `${ok} of ${h.length} feeds live. Show status`); });
 
-initSearch(run); readHash(); change();
+const isLive = () => !T.at && lit(D.stories);
+splash(isLive); initSearch(run); readHash(); change();
 try {
   await geo.loadGeo(); D.plants = (await fetch("data/nuclear.json").then(r => r.json())).map(([name, cc, lon, lat, mw], i) => ({ id: `${cc}-${geo.norm(name).replace(/ /g, "-") || i}`, name, cc, lon, lat, mw }));
   // The map needs 3D graphics. Without them, everything else still works.
   try { gl.makeMap(r => openIt(r)); } catch (e) { console.debug("map", e); document.body.classList.add("no-map"); render($("#map"), html`<p class="nomap"><strong>This browser can't draw the map.</strong> Everything on it is also in the lists. To see it, turn on hardware acceleration or try another browser.</p>`); }
   start(); think(); paint();
-} catch (e) { console.error(e); render($("#body"), html`<p class="empty">The page couldn't start: ${e.message}. Reload the page to try again.</p>`); }
+} catch (e) { console.error(e); clear(); render($("#body"), html`<p class="empty">The page couldn't start: ${e.message}. Reload the page to try again.</p>`); }
 navigator.serviceWorker?.register("sw.js").catch(e => console.debug("offline support", e)); navigator.serviceWorker?.addEventListener("message", e => { if (typeof e.data?.hash === "string") location.hash = e.data.hash; });
