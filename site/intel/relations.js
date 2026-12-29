@@ -23,13 +23,13 @@ const DEFEND = /\b(intercept(s|ed)?|shoots? down|shot down|downs|downed|repels?|
 const CLASH = /\b(clash(es|ed)?|fighting|battles?|skirmish(es)?|exchange of fire|border war)\b/i;
 const DIPLO = /\b(sever(s|ed)?|cut(s|ting)?|break(s|ing)?|suspend(s|ed)?) (off )?(its |their )?(diplomatic|ties|relations)|\b(expel(s|led)?|sanction(s|ed)?|condemn(s|ed)?|recall(s|ed)? (its|their|the) ambassador|ultimatum|threaten(s|ed)?|closes? (its|their) embassy)\b/i;
 
-const KILLS = /\b(kill\w*|dead|deaths?|casualt\w+)\b/i, STRAY = /\b(airspace|unintentional\w*|malfunction|crossed into|strayed|accidental\w*)\b/i, ASKS = /\?\s*$|^(did|does|do|is|are|was|why|how|what|who|could|will)\b|\btimeline\b/i, MANY = /\b(\d+|two|three|four|five|six|seven|eight|nine|ten|dozens|hundreds|several|swarm|wave|barrage)\b.{0,30}\b(drones|missiles|rockets)\b/i;
+const KILLS = /\b(kill\w*|dead|deaths?|casualt\w+)\b/i, STRAY = /\b(unintentional\w*|accidental\w*|strayed|malfunction\w*|(?:violat\w+|enter(?:s|ed|ing)|cross(?:es|ed|ing)(?: into)?|breach\w*|incursions? into)\b[^.]{0,40}\b(?:airspace|border|territorial waters)|crossed into)\b/i, ASKS = /\?\s*$|^(did|does|do|is|are|was|why|how|what|who|could|will)\b|\btimeline\b/i, MANY = /\b(\d+|two|three|four|five|six|seven|eight|nine|ten|dozens|hundreds|several|swarm|wave|barrage)\b.{0,30}\b(drones|missiles|rockets)\b/i;
 /** True when the report passes on an accusation or claim rather than stating something as fact. */
 export const claimed = t => /\b(accus\w+|alleg\w+|blam(?:es|ed)|denie[sd]|claims?|claimed)\b/i.test(t);
 /** One sentence to at most one link: {from, to, type}, or null when it isn't clear. */
 export function link(text, place) {
   if (ASKS.test(text)) return null;
-  const m = mentions(text).filter(x => !/^(?: \w+)?[-–](?:flagged|registered|owned)\b/i.test(text.slice(x.e))).map(x => ({ id: "c:" + x.cc, i: x.i, e: x.e }));
+  const m = mentions(text).filter(x => !/^(?: \w+)?[-–](?:flagged|registered|owned)\b/i.test(text.slice(x.e)) && !/\b(?:bound for|heading (?:to|for)|headed (?:to|for)|destined for|en route to) (?:the )?$/i.test(text.slice(0, x.i))).map(x => ({ id: "c:" + x.cc, i: x.i, e: x.e }));
   for (const g of GROUPS) for (const x of text.matchAll(g.re)) { const i = x.index, e = i + x[0].length; for (let k = m.length - 1; k >= 0; k--) if (m[k].i < e && m[k].e > i) m.splice(k, 1); if (!/^[- ]controlled/i.test(text.slice(e))) m.push({ id: g.id, i, e }); }
   m.sort((a, b) => a.i - b.i); if (!m.length) return null;
   const other = (a, list) => list.find(x => x.id !== a.id), out = (a, b, type) => a && b && a.id !== b.id ? { from: a.id, to: b.id, type } : null;

@@ -106,23 +106,28 @@ export function parseCurrentEvents(doc, day) {
   }
   return out;
 }
+/** The portal page shows a week: [[midnight UTC, that day's box], ...] */
+export const splitDays = doc => [...doc.querySelectorAll(".current-events-content")].map(c => { const box = c.parentElement, iso = box?.querySelector(".bday")?.textContent.trim(); return [/^\d{4}-\d\d-\d\d$/.test(iso || "") ? Date.parse(iso) : NaN, box]; }).filter(([t]) => t);
 const pause = ms => new Promise(f => setTimeout(f, ms));
 const slim = l => l.map(({ text, url, outlet, topic, topics, kind, time }) => ({ text, url, outlet, topic, topics: topics.slice(0, 3), kind, time }));
 const readDays = new Map();
-/** The past 14 days, newest first, read one page at a time because Wikipedia limits how fast it can be read. Days that are over are kept on the device. */
+/** The past 14 days. Wikipedia allows only about ten page reads at a time, so one page brings the latest week and older days are read once, slowly, then kept on the device. */
 async function currentEvents(onPart) {
-  const today = Math.floor(Date.now() / 864e5) * 864e5, kept = store.get("wiki-days", {}), all = () => [...readDays.values()].flat().map(report).filter(Boolean); let why = null, wins = 0;
+  const today = Math.floor(Date.now() / 864e5) * 864e5, kept = store.get("wiki-days", {}), all = () => [...readDays.values()].flat().map(report).filter(Boolean);
   for (const [k, l] of Object.entries(kept)) if (+k > today - 14 * 864e5 && Array.isArray(l) && !readDays.has(+k)) readDays.set(+k, l.filter(x => typeof x?.text === "string").map(x => ({ ...x, text: x.text.slice(0, 1200), topics: Array.isArray(x.topics) ? x.topics.map(String) : [], dayOnly: true, via: "Wikipedia" })));
   for (const k of readDays.keys()) if (k <= today - 14 * 864e5) readDays.delete(k);
   if (readDays.size) onPart?.(all());
-  for (let n = 0; n < 14; n++) {
-    const t = today - n * 864e5, d = new Date(t); if (n > 2 && kept[t]) continue;
-    for (let tries = 0; tries < 3; tries++) try { readDays.set(t, parseCurrentEvents(await wiki(`Portal:Current_events/${d.getUTCFullYear()}_${MONTHS[d.getUTCMonth()]}_${d.getUTCDate()}`), t)); wins++; if (n > 2) kept[t] = slim(readDays.get(t)); break; }
-      catch (e) { why = e; if (!/429|50\d|reached/.test(e.message)) break; await pause(4000 * (tries + 1)); }
-    if (n === 1 || n === 4) onPart?.(all()); await pause(350);
+  const keep = (t, l) => { readDays.set(t, l); if (t < today - 2 * 864e5) kept[t] = slim(l); };
+  const save = () => store.set("wiki-days", Object.fromEntries(Object.entries(kept).filter(([k]) => +k > today - 15 * 864e5)));
+  const week = splitDays(await wiki("Portal:Current_events")); if (!week.length) throw new Error("page layout changed");
+  for (const [t, box] of week) if (t > today - 14 * 864e5 && t <= today + 864e5) keep(t, parseCurrentEvents(box, t));
+  save(); onPart?.(all());
+  for (let n = 1; n < 14; n++) {
+    const t = today - n * 864e5, d = new Date(t); if (readDays.has(t)) continue;
+    await pause(1500);
+    try { keep(t, parseCurrentEvents(await wiki(`Portal:Current_events/${d.getUTCFullYear()}_${MONTHS[d.getUTCMonth()]}_${d.getUTCDate()}`), t)); } catch { break; }   // the next refresh carries on from here
   }
-  store.set("wiki-days", Object.fromEntries(Object.entries(kept).filter(([k]) => +k > today - 15 * 864e5)));
-  if (!wins && why) throw why; return all();
+  save(); return all();
 }
 
 /** Active wars: {country code: {tier, names}}. Only each conflict's main country is used, because the lists also name every country it has spilled into. */

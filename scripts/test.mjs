@@ -88,7 +88,9 @@ for (const [text, want] of [
   ["Israeli airstrike kills 14 in southern Lebanon", "IL>LB attack"],
   ["Cuba severs diplomatic relations with the United States in response", "CU>US diplomatic"],
   ["Major airlines halt flights to Cuba after US air strikes", "US>CU attack"],
-  ["The Dominican Republic government seizes 70,000 gallons of fuel from the Comoros Islands-flagged merchant vessel Grace docked in Bajos de Haina", null],
+  ["The Dominican Republic government seizes 70,000 gallons of fuel from the Comoros Islands-flagged merchant vessel Grace docked in Bajos de Haina, on the suspicion that it was bound for Cuba.", null],
+  ["The U.S. Federal Aviation Administration issues restrictions on U.S. aircraft operating in Cuban airspace following the U.S. strikes.", x => !/incident/.test(x || "")],
+  ["Russian President Vladimir Putin confirmed that a Russian cruise missile crossed into Finland last week in what he called an unintentional incident.", "RU>FI incident"],
   ["Did Cuba's missiles, drones really pose a threat to the US?", null], ["From the Bay of Pigs to Havana air strikes: A timeline of US-Cuba tensions", null],
   ["In a call with Finland's president, Russian President Vladimir Putin said that a cruise missile shot down by Finland last week had entered Finnish airspace due to a technical malfunction.", "FI>RU incident"],
   ["The Sudanese Armed Forces subdues a cross-border attack from Ethiopia by the Rapid Support Forces and claims to have killed dozens of militants.", "Rapid Support Forces>SD attack"],
@@ -97,7 +99,7 @@ for (const [text, want] of [
   ["Drone attack kills Indian seafarer on Antigua and Barbuda-flagged vessel", null],
   ["Gunmen kill at least 21 in Nigeria's northwest ahead of election rally", null],
   ["At least 23 civilians are killed and 33 others are injured in clashes between the Sudanese Armed Forces and Rapid Support Forces in and around Metemma, Amhara Region, Ethiopia.", "SD>Rapid Support Forces clash"],
-]) { const r = src.report({ text }), l = rel.link(text, r.place); assert.equal(l ? `${l.from.slice(2)}>${l.to.slice(2)} ${l.type}` : null, want, text); }
+]) { const r = src.report({ text }), l = rel.link(text, r.place); const got = l ? `${l.from.slice(2)}>${l.to.slice(2)} ${l.type}` : null; typeof want === "function" ? assert.ok(want(got), text) : assert.equal(got, want, text); }
 const reps = ["Russian drone strikes kill 4 in Kharkiv, Ukraine", "Russian missiles hit Kyiv", "Ukraine strikes Russian oil refinery in Ryazan"].map(text => src.report({ text, time: now - h }));
 const ls = rel.links(reps, now), act = rel.activity(ls, ms); assert.equal(ls[0].id, "c:RU>c:UA:attack"); assert.equal(ls[0].n, 2);
 assert.equal(act.find(a => a.cc === "RU").out, 2); assert.equal(act.find(a => a.cc === "RU").in, 1); assert.ok(act.find(a => a.cc === "CN").odds.length, "China is the one that would act on Taiwan");
