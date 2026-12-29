@@ -33,7 +33,7 @@ const pair = (a, b, m = 60) => [post("Reuters", m, a), post("CNN", m + 30, b || 
   ...pair("Several dead as powerful storm hits East Coast with rain and snow", "More than 2,000 flights today have been delayed or canceled as a ferocious nor'easter batters the East Coast. Follow live updates."), post("NPR", 20, "Powerful nor'easter hits East Coast, at least five dead"),
 ]; l = N.stories(real, { now });
 assert.deepEqual(l.map(s => s.items[0].text.match(/Sikh|Hormuz|East Coast/)?.[0]).sort(), ["East Coast", "Hormuz", "Sikh"], l.map(s => s.title).join(" / ")); assert.equal(find(l, /East Coast/).outlets.length, 3); assert.match(find(l, /Sikh/).place.name, /California/);
-{ const m = N.stories([...real, post("AP", 30, "Powerful storm hits California, rain and snow batter the coast east of Fresno")], { now }); assert.equal(find(m, /East Coast/).place.name, "United States of America".startsWith(find(m, /East Coast/).place.name) ? find(m, /East Coast/).place.name : "United States"); }
+{ const m = N.stories([...real, post("AP", 30, "Powerful storm hits California, rain and snow batter the coast east of Fresno")], { now }); const { place } = find(m, /East Coast/); assert.equal(place.cc, "US"); assert.ok(!place.name.includes(","), place.name); }
 assert.equal(N.tidy("BYD’s ability to sell an EV for less than $10,000 rests on a strategy that brings production of almost everything in-house. Its expansion into manufacturing in Europe will test it. 📷: A Person/Agency").endsWith("in-house."), true); assert.ok(N.grave("Strikes hit Havana") && !N.grave("Company strikes a deal"));
 
 /* A place many newsrooms cover at once becomes one rolling story, and one busy newsroom can't cause that */
