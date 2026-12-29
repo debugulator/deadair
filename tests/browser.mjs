@@ -27,7 +27,7 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
   await step("regions can be found by name and linked to", async () => { await p.fill("#q", "sinal"); await p.waitForTimeout(300); has(await text(p, "#hits"), "Sinaloa, Mexico"); await p.keyboard.press("Escape"); has(decodeURIComponent(p.url()), "region:MEX-2711"); });
   await step("the Project 2025 page adds up", async () => {
     await p.click("#nav [data-section=overview]"); has(await text(p, "#body"), "13 of 40 goals carried out, 13 under way"); await p.locator('[data-open="plan:p2025"]').first().click(); await p.waitForTimeout(400); const t = await text(p, "#insp");
-    has(t, "49% by the tracker's own measure", "14 not started", "None of this affects any rating"); await p.locator('[data-part="second"] summary').click(); has(await text(p, "#insp"), "30 of 58 proposals"); await p.locator('[data-part="goals"] summary').click(); await p.waitForTimeout(300); has(await text(p, "#insp"), "Goal with <img"); await shot(p, "plan");
+    has(t, "49% by the tracker's own measure", "14 not started", "None of this affects any rating"); await p.locator('[data-part="second"] summary').click(); has(await text(p, "#insp"), "28 of 58 proposals", "comes to 30"); await p.locator('[data-part="goals"] summary').click(); await p.waitForTimeout(300); has(await text(p, "#insp"), "Goal with <img"); await shot(p, "plan");
   });
   await step("hostile text and scripts are stopped", async () => {
     assert.equal(await p.evaluate(() => { try { document.body.insertAdjacentHTML("beforeend", "<img src=x onerror=window.__w=1>"); } catch { /* blocked outright */ } return document.querySelectorAll("img[src=x]").length; }), 0);

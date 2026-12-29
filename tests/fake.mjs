@@ -10,7 +10,7 @@ const root=fileURLToPath(new URL("../site",import.meta.url)), mime={".html":"tex
 const day=n=>new Date(Date.now()-n*864e5).toISOString().slice(0,10);
 const prepared={
  "/data/deaths.json":{from:"2026-01",to:"2026-11",unplaced:{SD:[812,40]},regions:{"MEX-2711":[1480,610,["Sinaloa Cartel - Chapitos and Sinaloa Cartel - Mayos"]],"MEX-2706":[140,90,["Cartel A and Cartel B"]],"NGA-2839":[0,1,[]]}},
- "/data/blueprint.json":{updated:day(20),subjects:["energy","immigration"],second:{updated:"2026-02",agencies:[["Department of Energy",30,10,5,4],["Department of Labor",28,3,6,2]]},goals:Array.from({length:40},(_,i)=>["goal00000000"+i,i%3?"Dept. of Energy":"Dept. of Labor",i===1?"Goal with <img src=x onerror=window.__w=1> markup":"Goal number "+i,i%3,i%3===2?day(20+i*12):"",[i%2],i===5?1:0])},
+ "/data/blueprint.json":{updated:day(20),subjects:["energy","immigration"],second:{updated:"2026-02",stated:[28,58],agencies:[["Department of Energy",30,10,5,4],["Department of Labor",28,3,6,2]]},goals:Array.from({length:40},(_,i)=>["goal00000000"+i,i%3?"Dept. of Energy":"Dept. of Labor",i===1?"Goal with <img src=x onerror=window.__w=1> markup":"Goal number "+i,i%3,i%3===2?day(20+i*12):"",[i%2],i===5?1:0])},
 };
 const srv=http.createServer((q,r)=>{const name=q.url.split("?")[0]; if(prepared[name]){r.writeHead(200,{"content-type":"application/json"});return r.end(JSON.stringify(prepared[name]))} let f=path.join(root,path.normalize(name));if(f.endsWith("/"))f+="index.html";fs.readFile(f,(e,b)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{"content-type":mime[path.extname(f)]||"text/plain"});r.end(b)})}).listen(0);
 const port=await new Promise(r=>srv.on("listening",()=>r(srv.address().port)));

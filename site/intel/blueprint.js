@@ -12,5 +12,5 @@ export function summary(d, now = Date.now()) {
   if (dated.length) for (let [y, m] = dated[0][4].split("-").map(Number), end = d.updated.slice(0, 7); ;) { const k = `${y}-${String(m).padStart(2, "0")}`; months.push({ t: Date.UTC(y, m - 1, 1), n: dated.filter(g => g[4].slice(0, 7) <= k).length }); if (k >= end || months.length > 120) break; if (++m > 12) { m = 1; y++; } }
   return { ...count(goals), court: goals.filter(g => g[6]).length, updated: Date.parse(d.updated), months, latest: dated.slice(-8).reverse(), lately: dated.filter(g => Date.parse(d.updated) - Date.parse(g[4]) < 90 * DAY).length,
     agencies: by(goals, g => [g[1]]), subjects: by(goals, g => g[5].map(i => subjects[i])), stale: now - Date.parse(d.updated) > 60 * DAY,
-    second: d.second && { updated: d.second.updated, all: d.second.agencies.reduce((n, a) => n + a[1], 0), done: d.second.agencies.reduce((n, a) => n + a[2], 0), acted: d.second.agencies.reduce((n, a) => n + a[2] + a[3] + a[4], 0), agencies: d.second.agencies } };
+    second: d.second && { updated: d.second.updated, stated: d.second.stated, all: d.second.agencies.reduce((n, a) => n + a[1], 0), done: d.second.agencies.reduce((n, a) => n + a[2], 0), acted: d.second.agencies.reduce((n, a) => n + a[2] + a[3] + a[4], 0), agencies: d.second.agencies } };
 }

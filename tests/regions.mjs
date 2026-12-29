@@ -51,6 +51,7 @@ assert.deepEqual(picked.files.map(f => f.path.split("/").pop()), ["GEDEvent_v26_
 const row = o => ({ id: "1", date_end: "2026-05-02 00:00:00.000", best: "5", longitude: "-107.4", latitude: "24.8", where_prec: "1", adm_1: "Sinaloa state", country: "Mexico", side_a: "A", side_b: "B", ...o });
 const t = deaths.tally([row(), row(), row({ id: "2", where_prec: "6" }), row({ id: "3", date_end: "2024-01-01" }), row({ id: "4", country: "Yemen (North Yemen)", adm_1: "", longitude: "44.02", latitude: "13.58" })], { year: 2026, month: 11 });
 assert.deepEqual(t.regions["MEX-2711"], [5, 1, ["A and B"]], "repeats count once"); assert.deepEqual(t.unplaced, { MX: [5, 1] }); assert.ok(Object.keys(t.regions).some(id => A.area(id).name === "Taiz")); assert.equal(t.to, "2026-11");
+{ const g = deaths.tally([row({ id: "g", country: "Israel", adm_1: "Gaza strip", longitude: "34.36", latitude: "31.42" }), row({ id: "s", country: "Israel", adm_1: "HaDarom", longitude: "34.6", latitude: "31.52" })], { year: 2026, month: 11 }).regions; assert.deepEqual(Object.keys(g).map(id => A.area(id).name).sort(), ["Gaza", "Southern"], "Gaza isn't counted as Israel"); }
 assert.throws(() => deaths.check(t), /look right/, "a nearly empty file is refused"); assert.throws(() => deaths.check(null));
 assert.deepEqual(local.cleanDeaths({ from: "2026-01", to: "2026-11", regions: { a: [1, 2, [3]], b: "x" }, unplaced: { MX: [1, 1], "<b>": [1, 1] } }), { from: "2026-01", to: "2026-11", regions: { a: [1, 2, ["3"]] }, unplaced: { MX: [1, 1] } });
 
@@ -63,6 +64,7 @@ const page = `<script>self.__next_f.push([1,${JSON.stringify('x:{"objectives":' 
 const got = plan.slim(plan.goals(page)); assert.equal(got.goals.length, 3); assert.deepEqual(got.goals[0].slice(1), ["Dept. of Energy", 'Ends a "rule] here', 2, "2025-03-04", [0], 0]); assert.equal(got.goals[1][6], 1);
 assert.throws(() => plan.goals("<html>new design</html>"), /changed/); assert.throws(() => plan.check(got), /look right/);
 assert.deepEqual(plan.agency('"","Project 2025 Chapter 12: U.S. Department of Energy"\n,DEPARTMENT,PROPOSAL,TRUMP COMPLETED,TRUMP ATTEMPTED,TRUMP PROPOSED\n,DOE,End the first thing,"Rule, final",tried,\n,DOE,End the second thing,,,plan\n,DOE,End the third thing,,,\n'), ["Department of Energy", 3, 1, 0, 1]);
+assert.deepEqual(plan.stated("x\n,over 53 percent (283) of the 532 proposals tracked"), [283, 532]);
 const s = B.summary({ ...got, second: { updated: "2026-02", agencies: [["Department of Energy", 3, 1, 0, 1]] } }, Date.parse("2025-04-01")); assert.equal(s.share, .5); assert.equal(s.done, 1); assert.equal(s.second.acted, 2); assert.equal(s.months.at(-1).n, 1); assert.equal(B.summary(null), null);
 assert.equal(local.cleanBlueprint({ goals: "x" }), null);
 console.log("All regional checks passed");

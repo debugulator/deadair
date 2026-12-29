@@ -31,6 +31,9 @@ export function agency(csv) {
   return name && n[0] ? [name, ...n] : null;
 }
 
+/** The total its authors give on the front page, such as "(283) of the 532 proposals". */
+export const stated = csv => { const m = /\(([\d,]+)\) of the ([\d,]+) proposals/.exec(csv.replace(/\s+/g, " ")); return m ? [m[1], m[2]].map(n => +n.replace(/,/g, "")) : null; };
+
 export function check(d) {
   const g = d?.goals, a = d?.second?.agencies, word = s => typeof s === "string" && s.length < 230;
   if (!Array.isArray(g) || g.length < 200 || !Array.isArray(d.subjects) || !d.subjects.every(word) || !g.every(x => x.length === 7 && word(x[1]) && word(x[2]) && [0, 1, 2].includes(x[3]) && x[5].every(i => i in d.subjects))) throw new Error("the first tracker's data doesn't look right");
@@ -40,13 +43,13 @@ export function check(d) {
 async function build() {
   const out = slim(goals(await get(FIRST, { hosts: ["www.project2025.observer"], max: 20e6 })));
   try {
-    const view = await get(SECOND + "/htmlview", { hosts: GOOGLE, max: 5e6 }), tabs = [...new Set([...view.matchAll(/gid(?:=|\\x3d)(\d{3,12})/g)].map(m => m[1]))].slice(0, 40), agencies = [];
-    for (const id of tabs) { const a = agency(await get(`${SECOND}/export?format=csv&gid=${id}`, { hosts: GOOGLE, max: 5e6 })); if (a) agencies.push(a); }
-    out.second = { updated: "2026-02", agencies };
+    const view = await get(SECOND + "/htmlview", { hosts: GOOGLE, max: 5e6 }), tabs = [...new Set([...view.matchAll(/gid(?:=|\\x3d)(\d{3,12})/g)].map(m => m[1]))].slice(0, 40), agencies = []; let said = null;
+    for (const id of tabs) { const csv = await get(`${SECOND}/export?format=csv&gid=${id}`, { hosts: GOOGLE, max: 5e6 }), a = agency(csv); if (a) agencies.push(a); else said ||= stated(csv); }
+    out.second = { updated: "2026-02", stated: said, agencies };
   } catch (e) { console.warn(`::warning::The second tracker couldn't be read (${e.message}).`); }
   return out;
 }
 if (direct(import.meta.url)) {
   const d = await publish("blueprint.json", build, check), n = k => d.goals.filter(g => g[3] === k).length, sum = i => d.second.agencies.reduce((t, a) => t + a[i], 0);
-  if (d) console.log(`First tracker: ${d.goals.length} goals, ${n(2)} done, ${n(1)} under way, ${n(0)} not started, updated ${d.updated}.` + (d.second ? ` Second: ${d.second.agencies.length} agencies, ${sum(1)} proposals, ${sum(2) + sum(3) + sum(4)} acted on.` : ""));
+  if (d) console.log(`First tracker: ${d.goals.length} goals, ${n(2)} done, ${n(1)} under way, ${n(0)} not started, updated ${d.updated}.` + (d.second ? ` Second: ${d.second.agencies.length} agencies, ${sum(1)} proposals, ${sum(2) + sum(3) + sum(4)} acted on. Its authors say ${d.second.stated?.join(" of ") || "nothing"}.` : ""));
 }

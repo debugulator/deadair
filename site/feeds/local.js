@@ -14,7 +14,7 @@ export function cleanBlueprint(d) {
   const goals = (Array.isArray(d?.goals) ? d.goals : []).filter(g => Array.isArray(g) && g.length === 7 && [0, 1, 2].includes(g[3]) && Array.isArray(g[5]) && g[5].every(i => d.subjects?.[i])).map(g => [String(g[0]), String(g[1]), String(g[2]), g[3], /^\d{4}-\d\d-\d\d$/.test(g[4]) ? g[4] : "", g[5], g[6] ? 1 : 0]);
   if (!goals.length || !/^\d{4}-\d\d-\d\d$/.test(d.updated)) return null;
   const a = (Array.isArray(d.second?.agencies) ? d.second.agencies : []).filter(x => Array.isArray(x) && x.slice(1, 5).every(Number.isFinite)).map(x => [String(x[0]), ...x.slice(1, 5)]);
-  return { updated: d.updated, subjects: d.subjects.map(String), goals, second: a.length ? { updated: String(d.second.updated), agencies: a } : null };
+  return { updated: d.updated, subjects: d.subjects.map(String), goals, second: a.length ? { updated: String(d.second.updated), stated: Array.isArray(d.second.stated) && d.second.stated.length === 2 && d.second.stated.every(Number.isInteger) ? d.second.stated : null, agencies: a } : null };
 }
 export const blueprint = async () => { const d = cleanBlueprint(await read("blueprint")); if (!d) throw new Error("the data doesn't look right"); return d; };
 

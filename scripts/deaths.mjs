@@ -4,7 +4,7 @@ import { get, rows, publish, direct, readData } from "./lib.mjs";
 import { loadGeo, countryByName } from "../site/core/geo.js";
 import { useAreas, areaAt, areaNamed } from "../site/core/areas.js";
 
-const HOST = "https://ucdp.uu.se";
+const HOST = "https://ucdp.uu.se", DISPUTED = new Set(["PS", "EH", "XK", "TW"]);   // places the source may list under another country
 
 /** Which files to read: each year's longest running total, plus single months after it. */
 export function pick(html) {
@@ -20,12 +20,17 @@ export function pick(html) {
 }
 
 const land = name => countryByName(name.replace(/\s*\(.*$/, "").trim())?.cc || null;
+/** The point decides first, because the source files places like Gaza under the state that controls them. Its region name settles points on a border or offshore. */
+function region(e, cc, lon, lat) {
+  const spot = Number.isFinite(lon) && Number.isFinite(lat), inside = spot && areaAt(lon, lat, { reach: 0 }); if (inside && (inside.cc === cc || inside.note || DISPUTED.has(inside.cc))) return inside;
+  const named = cc && e.adm_1 && areaNamed(cc, e.adm_1.replace(/\s+(governorate|province|state|region|oblast|department|district)$/i, "")); return named || spot && (areaAt(lon, lat, { reach: 40, cc }) || inside) || null;
+}
 /** Add up deaths per region. Events only known to a country or a stretch of it are counted, but not placed. */
 export function tally(events, newest) {
   const end = Date.UTC(newest.year, newest.month, 1), start = Date.UTC(newest.year - 1, newest.month, 1), seen = new Set(), regions = {}, unplaced = {}; let first = Infinity;
   for (const e of events) {
     const t = Date.parse(e.date_end.slice(0, 10)), n = Math.max(0, Math.round(+e.best) || 0), lon = +e.longitude, lat = +e.latitude; if (!(t >= start && t < end) || seen.has(e.id)) continue; seen.add(e.id); first = Math.min(first, t);
-    const cc = land(e.country), sure = +e.where_prec >= 1 && +e.where_prec <= 4, a = sure && (e.adm_1 && cc && areaNamed(cc, e.adm_1.replace(/\s+(governorate|province|state|region|oblast|department|district)$/i, "")) || Number.isFinite(lon) && Number.isFinite(lat) && (areaAt(lon, lat, { reach: 40, cc }) || areaAt(lon, lat)));
+    const cc = land(e.country), a = +e.where_prec >= 1 && +e.where_prec <= 4 ? region(e, cc, lon, lat) : null;
     if (!a) { if (cc) { const u = unplaced[cc] ??= [0, 0]; u[0] += n; u[1]++; } continue; }
     const r = regions[a.id] ??= { n: 0, events: 0, sides: {} }, who = [e.side_a, e.side_b].map(s => s.trim().slice(0, 80)).join(" and "); r.n += n; r.events++; r.sides[who] = (r.sides[who] || 0) + n;
   }
@@ -50,5 +55,5 @@ async function build() {
 }
 if (direct(import.meta.url)) {
   const d = await publish("deaths.json", build, check), l = Object.entries(d?.regions || {}).sort((a, b) => b[1][0] - a[1][0]), sum = o => Object.values(o).reduce((n, x) => n + x[0], 0);
-  if (d) console.log(`${d.from} to ${d.to}: ${sum(d.regions)} deaths in ${l.length} regions, ${sum(d.unplaced)} not placed. Highest: ${l.slice(0, 15).map(([id, v]) => `${id} ${v[0]}`).join(", ")}`);
+  if (d) console.log(`${d.from} to ${d.to}: ${sum(d.regions)} deaths in ${l.length} regions, ${sum(d.unplaced)} not placed. Highest: ${l.slice(0, 15).map(([id, v]) => `${id} ${v[0]}`).join(", ")}. Not placed: ${Object.entries(d.unplaced).sort((a, b) => b[1][0] - a[1][0]).slice(0, 8).map(([cc, v]) => `${cc} ${v[0]}`).join(", ")}`);
 }
