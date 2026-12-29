@@ -17,7 +17,7 @@ export const STATES = {
   CA: "BC British Columbia|AB Alberta|SK Saskatchewan|MB Manitoba|ON Ontario|QC Quebec|NB New Brunswick|NS Nova Scotia|PE Prince Edward Island|NL Newfoundland and Labrador|YT Yukon|NT Northwest Territories|NU Nunavut",
 };
 // Local newsrooms trusted to report an emergency declaration on their own, besides government sites and the outlets above. Any other site needs a second one to back it up.
-export const TRUSTED = ["cbc.ca", "ctvnews.ca", "globalnews.ca", "cp24.com", "aptnnews.ca", "nunatsiaq.com", "cabinradio.ca", "winnipegfreepress.com", "stateline.org", "newsfromthestates.com", "abcnews.go.com", "abcnews.com", "opb.org", "route-fifty.com", "statescoop.com", "govtech.com"];
+export const TRUSTED = ["cbc.ca", "ctvnews.ca", "globalnews.ca", "cp24.com", "aptnnews.ca", "nunatsiaq.com", "cabinradio.ca", "winnipegfreepress.com", "stateline.org", "newsfromthestates.com", "abcnews.go.com", "abcnews.com", "opb.org", "route-fifty.com", "statescoop.com", "govtech.com", "missouriindependent.com", "marylandmatters.org", "virginiamercury.com", "georgiarecorder.com", "kansasreflector.com", "newjerseymonitor.com", "washingtonstatestandard.com", "westvirginiawatch.com", "calmatters.org", "wyofile.com", "kcur.org", "nj.com", "silive.com", "cleveland.com", "oregonlive.com", "mlive.com"];
 
 // Words whose posting rate on Bluesky is tracked.
 export const CHATTER = ["earthquake", "explosion", "power outage", "internet down", "evacuation"];

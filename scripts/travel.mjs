@@ -4,7 +4,7 @@ import { get, live, publish, direct } from "./lib.mjs";
 import { loadGeo, countryByName, ctry } from "../site/core/geo.js";
 
 const US = "https://cadataapi.state.gov/api/TravelAdvisories", CA = "https://data.international.gc.ca/travel-voyage/index-alpha-eng.json", day = t => new Date(t).toISOString().slice(0, 10);
-const NAMES = { "The West Bank": "PS", Gaza: "PS", "West Bank": "PS", Burma: "MM", Macau: "MO", "The Gambia": "GM", "The Bahamas": "BS", "Kyrgyz Republic": "KG", "Republic of the Congo": "CG", "Democratic Republic of the Congo": "CD", "North Korea": "KP", "South Korea": "KR", "Mainland China": "CN", China: "CN", Turkey: "TR", "Türkiye": "TR", "Cote d Ivoire": "CI", "Côte d'Ivoire": "CI", Micronesia: "FM", "Timor-Leste": "TL", "Cabo Verde": "CV", Czechia: "CZ" };
+const NAMES = { "The West Bank": "PS", Gaza: "PS", "West Bank": "PS", Burma: "MM", Macau: "MO", "The Gambia": "GM", "The Bahamas": "BS", "Kyrgyz Republic": "KG", "The Kyrgyz Republic": "KG", Naoero: "NR", "Republic of Congo": "CG", "Republic of the Congo": "CG", "Democratic Republic of the Congo": "CD", "North Korea": "KP", "South Korea": "KR", "Mainland China": "CN", China: "CN", Turkey: "TR", "Türkiye": "TR", "Cote d Ivoire": "CI", "Côte d'Ivoire": "CI", Micronesia: "FM", "Timor-Leste": "TL", "Cabo Verde": "CV", Czechia: "CZ" };
 
 /** {country: [level 1 to 4, date issued, link]}. The list uses old US country codes, so countries are matched by name. */
 export function american(list) {

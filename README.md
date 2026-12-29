@@ -22,7 +22,7 @@ tests/             checks logic, security and the whole site in a real browser
 
 Data flows one way: feeds, then intel, then ui. Feeds never touch the page, and ui never fetches events.
 
-Each push to `main` runs the tests, prepares the data and publishes `site/` to GitHub Pages. It also runs every six hours to pick up new data. If a source is down, the last good copy is kept. GitHub pauses the weekly run after 60 days without any commits, and any push starts it again.
+Each push to `main` runs the tests, prepares the data and publishes `site/` to GitHub Pages. It also runs every six hours to pick up new data. If a source is down, the last good copy is kept. GitHub pauses the timed run after 60 days without any commits, and any push starts it again.
 
 ## Run it locally
 
@@ -52,4 +52,4 @@ npm run test:browser
 
 ## Sources
 
-USGS, GDACS, NASA EONET, US National Weather Service, NOAA, WHO, UK Foreign Office (Open Government Licence), Wikidata, RIPEstat, NASA GIBS, WRI Global Power Plant Database (CC BY 4.0), Uppsala Conflict Data Program (CC BY 4.0), Project 2025 Tracker, Center for Progressive Reform, Wikipedia (CC BY-SA 4.0), Bluesky, Polymarket, IODA (copyright Georgia Tech Research Corporation), Cloudflare, Globalping and RainViewer. The map uses MapLibre, OpenFreeMap, OpenStreetMap, Natural Earth and OurAirports. The typeface is Overpass. Licences for bundled code and fonts are next to the files.
+USGS, GDACS, NASA EONET, US National Weather Service, NOAA, WHO, UK Foreign Office (Open Government Licence), Global Affairs Canada (Open Government Licence, Canada), US State Department, OpenFEMA, Environment and Climate Change Canada, Emergency Info BC, Wikidata, RIPEstat, NASA GIBS, WRI Global Power Plant Database (CC BY 4.0), Uppsala Conflict Data Program (CC BY 4.0), Project 2025 Tracker, Center for Progressive Reform, Wikipedia (CC BY-SA 4.0), Bluesky, Polymarket, IODA (copyright Georgia Tech Research Corporation), Cloudflare, Globalping and RainViewer. The map uses MapLibre, OpenFreeMap, OpenStreetMap, Natural Earth and OurAirports. The typeface is Overpass. Licences for bundled code and fonts are next to the files.

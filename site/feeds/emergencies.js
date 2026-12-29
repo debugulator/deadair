@@ -31,14 +31,16 @@ export function untilOf(text, since) {
   const m = /\b(?:emergency|order|effect|declaration|remains?)\b[^.]{0,80}\b(?:through|until|expires?(?: on)?|expiring)\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\.?\s+(\d{1,2})(?:,?\s+(20\d\d))?/i.exec(text) || /\b(?:expires?|through|until)\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\.?\s+(\d{1,2}),?\s+(20\d\d)\b[^.]{0,40}\bemergency\b/i.exec(text); if (!m) return null;
   const on = y => Date.UTC(y, MONTHS.indexOf(m[1].toLowerCase()), +m[2], 23, 59), y = +m[3] || new Date(since).getUTCFullYear(), t = on(y) < since && !m[3] ? on(y + 1) : on(y); return t > since && t - since < 370 * DAY ? t : null;
 }
+const STATION = /^[wk][a-z]{2,3}(?:tv|radio|\d{1,2})?\.(?:com|org)$/, JUNK = /\.(?:buzz|cyou|xyz|page|top|icu|click|shop|online|site|live)$|\.(?:blogspot|wordpress|substack)\.com$/;   // US stations use call signs, such as ktla.com
 export const trusted = s => /(^|\.)gov$|\.gov\.\w+$|(^|\.)gc\.ca$|(^|\.)gov\.\w\w\.ca$|(^|\.)gov\.\w\w$/.test(s) || Object.hasOwn(OUTLETS, s) || TRUSTED.includes(s);
 
 /** What one linked article says: {st, local, cause, ends, who}, or null when it isn't a declaration in either country. */
 export function readDeclaration({ title, text = "", about = "" }) {
   const ends = ENDS.test(title); if (!SAYS.test(title) || !ends && !DOES.test(title) || ASKS.test(title.replace(/\b[Ss]tate of [Ee]mergency [Ss]tatus\b/, ""))) return null;
   const st = stateOf(title) || stateOf(text) || stateOf(about); if (!st) return null;
-  const subject = title.split(/\b(?:declares?|declared|issues?|issued|proclaims?|extends?|lifts?|under|ends?)\b/i)[0].trim(), named = stateOf(subject), own = /\b([A-Z][\w'’.-]+(?: [A-Z][\w'’.-]+){0,3} (?:First Nation|Cree Nation|County|Parish|Tribe))\b/.exec(title)?.[1];
-  const local = STATEWIDE.test(title) ? false : LOCAL.test(title) || !!subject && !named && !/^(state of|[a-z])/i.test(subject.replace(/^(The|A|An) /, "").slice(0, 8)) || !!subject && !named && /^[A-Z]/.test(subject) && !/\b(state|emergency|storm)\b/i.test(subject);
+  const lead = title.split(/;\s+/).find(x => SAYS.test(x)) || title, subject = lead.split(/\b(?:declares?|declared|issues?|issued|proclaims?|extends?|lifts?|under|ends?)\b/i)[0].trim(), named = stateOf(subject), own = /\b([A-Z][\w'’.-]+(?: [A-Z][\w'’.-]+){0,3} (?:First Nation|Cree Nation|County|Parish|Tribe))\b/.exec(title)?.[1];
+  const whole = new RegExp(`^(?:BREAKING\\W+|UPDATE\\W+)?(?:The )?(?:${st.name}|${st.code}|State of ${st.name})$`, "i").test(subject);
+  const local = STATEWIDE.test(title) || whole ? false : LOCAL.test(title) || !!subject && !named && !/^(state of|[a-z])/i.test(subject.replace(/^(The|A|An) /, "").slice(0, 8)) || !!subject && !named && /^[A-Z]/.test(subject) && !/\b(state|emergency|storm)\b/i.test(subject);
   // "Sherrill declares a state of emergency" names a governor, not a town.
   const person = local && !own && !named && !LOCAL.test(title) && (st.cc === "US" && /^[\w'’-]+$/.test(subject.replace(/^(?:BREAKING|UPDATE|JUST IN)\W+/i, "")) || new RegExp(`\\b(?:Gov\\.?|Governor|Premier)\\s+(?:[\\w.-]+\\s+){0,2}${(subject.match(/[\w-]+$/)?.[0] || "-")}\\b`, "i").test(text + " " + about));
   if (person) return { st, local: false, cause: causeOf(title, text, about), ends, who: "" };
@@ -56,21 +58,23 @@ export function declarations(articles, now = Date.now()) {
     if (!o) { const same = [...open.values()].filter(x => x.st.code === d.st.code && x.st.cc === d.st.cc && x.local === d.local && !x.ended && a.time - x.last < 30 * DAY); o = cause === "other" ? same.at(-1) : same.find(x => x.cause[0] === "other"); if (o && cause !== "other") open.set(key, o); }
     // A second storm weeks later is a new declaration. A long-running cyberattack is the same one.
     if (!o || o.ended && a.time - o.ended > 12 * H && !/extend/i.test(a.title) || fam === "weather" && a.time - o.last > 6 * DAY) { o = { st: d.st, local: d.local, cause: d.cause, who: "", since: a.time, items: [], sources: new Set(), until: null }; open.set(key, o); out.push(o); }
-    o.items.push(a); o.last = a.time; if (a.source) o.sources.add(a.source); o.who ||= d.who; o.until = Math.max(o.until || 0, untilOf([a.title, a.text, a.about].join(". "), o.since) || 0) || null; if (o.cause[0] === "other") o.cause = d.cause;
+    o.items.push(a); o.last = a.time; if (a.source && !JUNK.test(a.source)) o.sources.add(a.source); o.who ||= d.who; o.until = Math.max(o.until || 0, untilOf([a.title, a.text, a.about].join(". "), o.since) || 0) || null; if (o.cause[0] === "other") o.cause = d.cause;
   }
   return out.map(o => ({ ...o, sources: [...o.sources].sort((x, y) => trusted(y) - trusted(x)) })).filter(o => (o.sources.length > 1 || o.sources.some(trusted)) && (o.ended ? now - o.ended < 3 * DAY : o.until ? o.until > now : now - o.last < LAPSE(o.cause[0]) * DAY));
 }
 const date = t => new Date(t).toLocaleDateString("en", { day: "numeric", month: "long", timeZone: "UTC" });
 /** One declaration as a map event. */
+const known = s => /(^|\.)(gov|gc\.ca|gov\.\w\w(\.\w\w)?)$/.test(s) ? 3 : trusted(s) ? 2 : STATION.test(s) ? 1 : 0;
 export function toEvent(o, now = Date.now()) {
+  const named = o.sources.filter(known).sort((a, b) => known(b) - known(a)), good = i => !JUNK.test(i.source || "") && (!named.length || known(i.source || "")), names = named.length ? named : o.sources, more = o.sources.length - Math.min(4, names.length);
   const [cause, , words, cat] = o.cause, land = o.st.cc === "US" ? "United States" : "Canada", at = regionPoint(o.st.cc, o.st.name) || regionPoint(o.st.cc, "#" + o.st.code); if (!at) return null;
   const where = o.local ? o.who || "part of " + o.st.name : o.st.name, over = !!o.ended;
-  const lead = [...o.items].filter(i => over ? ENDS.test(i.title) : i.source).sort((a, b) => trusted(b.source || "") - trusted(a.source || "") || b.time - a.time)[0] || o.items[0];
+  const lead = [...o.items].filter(i => over ? ENDS.test(i.title) : i.source).sort((a, b) => known(b.source || "") - known(a.source || "") || JUNK.test(a.source || "") - JUNK.test(b.source || "") || b.time - a.time)[0] || o.items[0];
   return { id: `soe:${o.st.cc}-${o.st.code}-${o.local ? "local-" : ""}${cause}-${new Date(o.since).toISOString().slice(0, 10)}`, src: "Emergency declarations", cat, sev: over || o.local ? 1 : 2, cc: o.st.cc, ...at,
     title: `${o.local ? "Local" : "State of"} emergency ${over ? "lifted " : ""}in ${where}${words ? ": " + words : ""}`, place: `${o.st.name}, ${land}`, time: over ? o.ended : o.since, began: o.since, ongoing: !over, url: lead.url,
     declared: { local: o.local, cause, state: o.st.name, code: o.st.code, sources: o.sources, support: o.sources.some(s => /gov|gc\.ca$/.test(s) && trusted(s)) ? 3 : o.sources.length, ended: o.ended || null, until: o.until, since: o.since },
-    facts: [["Declared", `${date(o.since)}, or a day or two before`], ["Reason", words || "Not clear from the headlines"], ["Status", over ? "Reported lifted " + date(o.ended) : o.until ? "In force until " + date(o.until) : "No report that it has ended"], ["Found in", `${o.sources.length} ${o.sources.length === 1 ? "site" : "sites"}: ${o.sources.slice(0, 4).join(", ")}`]],
-    news: [...o.items].sort((a, b) => b.time - a.time).map(i => ({ text: i.title, url: i.url, outlet: i.source || "a shared link", time: i.time })) };
+    facts: [["Declared", `${date(o.since)}, or a day or two before`], ["Reason", words || "Not clear from the headlines"], ["Status", over ? "Reported lifted " + date(o.ended) : o.until ? "In force until " + date(o.until) : "No report that it has ended"], ["Found in", names.slice(0, 4).join(", ") + (more > 0 ? ` and ${more} more` : "")]],
+    news: (o.items.some(good) ? o.items.filter(good) : [lead]).sort((a, b) => b.time - a.time).map(i => ({ text: i.title, url: i.url, outlet: i.source || "a shared link", time: i.time })) };
 }
 
 const ASK = ['"state of emergency" governor', '"declares a state of emergency"', '"declares state of emergency"', '"state of emergency" cyberattack', '"state of emergency" storm governor', '"state of emergency" flooding governor', '"state of emergency" winter', '"declared a state of emergency"', '"disaster emergency" governor', '"state of emergency" Canada', '"state of emergency" "First Nation"', '"state of emergency" province', '"lifts state of emergency"', '"ends state of emergency"'];

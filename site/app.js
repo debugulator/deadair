@@ -12,6 +12,7 @@ import * as rel from "./intel/relations.js";
 import { pressure, SIGNS } from "./intel/home.js";
 import { lasting } from "./intel/blueprint.js";
 import { stories, breaking } from "./intel/stories.js";
+import { warningsFor } from "./intel/travel.js";
 import { rateRegions } from "./intel/regional.js";
 import { sitrep } from "./intel/report.js";
 import * as gl from "./ui/map.js";
@@ -163,6 +164,7 @@ function alerts() {
     const r = D.ratings.find(x => x.cc === cc), c = geo.ctry.get(cc), a = D.advice[cc], old = was.get(cc); if (!c) continue;
     if (r && (old === undefined || r.score < old)) was.set(cc, r.score); else if (r && r.score >= old + 10) { was.set(cc, r.score); add(`rate:${cc}:${r.score}`, `${c.name}'s risk rating is up ${r.score - old} points`, `Now ${r.score} of 100. ${r.parts[0].why[0]}`, c, r.level.color, "country:" + cc); }
     for (const k of D.home.find(x => x.cc === cc)?.kinds || []) add(`home:${cc}:${k}`, `New warning sign in ${c.name}: ${SIGNS[k].name.toLowerCase()}`, D.home.find(x => x.cc === cc).signs[k][0].text, c, "#ff9d3d", "country:" + cc);
+    for (const w of warningsFor(cc, D)) if (w.by !== "UK Foreign Office" && w.pts && !w.old && Date.now() - w.changed < 3 * 864e5) add(`advice:${cc}:${w.by}:${w.changed}`, `${w.by} travel warning updated: ${c.name}`, w.words, c, "#ff9d3d", "country:" + cc);
     if (a?.changed) add(`advice:${cc}:${a.changed}`, `UK travel warning changed: ${c.name}`, a.note, c, "#ff9d3d", "country:" + cc);
   }
   for (const n of news.slice(0, 5)) { say(`${n.t}. ${n.body}`); if (n.o) gl.pulse(n.o, n.color); if (S.alerts && globalThis.Notification?.permission === "granted") notify(n); }
