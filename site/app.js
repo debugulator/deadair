@@ -64,7 +64,7 @@ function drawLayers() {
     <h3>From space</h3>${["heat", "lights", "photo", "radar"].map(L)}${space ? html`<div class="sky"><label>Day <input type="date" id="skyday" value="${gl.sky.day}" min="${gl.iso(Date.now() - 90 * 864e5)}" max="${gl.iso(Date.now())}"></label><button class="btn" data-do="skyweek">${gl.sky.back ? "Back to " + gl.sky.back : "Compare a week earlier"}</button></div><p class="meta">Heat shows fires, gas flares, volcanoes and sometimes strikes. City lights going dark can mean a power cut, but cloud hides them too. Today's pictures arrive through the day.</p>` : ""}
     <h3>Network</h3>${["pops", "regions"].map(L)}`));
 }
-function paint() { drawNav(); drawBody(); details.draw(); drawStrip(); gl.paintMap(); }
+function paint() { drawNav(); drawBody(); details.draw(); drawStrip(); gl.paintMap(); explained(); }
 
 /* ---------- Actions ---------- */
 const phone = gl.phone, sheet = s => { document.body.dataset.sheet = s; document.body.style.removeProperty("--sheet"); };
@@ -74,7 +74,7 @@ function toggleLayers(show = $("#layers").hidden) { $("#layers").hidden = !show;
 function openIt(r) { if (!r) return details.openRef(null); if (details.openRef(r)) { if (phone()) sheet("half"); toggleLayers(false); $("#insp").focus({ preventScroll: true }); } }
 function dialog(t, body) { const d = $("#dlg"); d._last = null; render(d, html`<div class="pophead"><h2>${t}</h2><button class="icon" data-do="shut" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>${body}`); if (!d.open) d.showModal(); }
 /** The page on how ratings work. ref picks the country or region used as the example. */
-let example = ""; const explained = () => { if (!$("#howeg")) return; render($("#howpick"), rules.picker(example)); render($("#howeg"), rules.example(example)); };
+let example = ""; const explained = () => { if (!$("#dlg").open || !$("#howeg")) return; if (document.activeElement?.dataset.local !== "how") render($("#howpick"), rules.picker(example)); render($("#howeg"), rules.example(example)); };
 function explain(ref) { example = ref || rules.subject()?.ref || ""; dialog("How ratings work", rules.how()); if (example.startsWith("region:") && !D.regional.length) DO["how-regions"](); else explained(); $("#dlg").scrollTop = 0; }
 let toastT; function toast(t) { let el = $("#toast"); if (!el) { el = document.createElement("div"); el.id = "toast"; el.setAttribute("role", "status"); document.body.append(el); } el.textContent = t; el.className = "on"; clearTimeout(toastT); toastT = setTimeout(() => el.className = "", 2600); }
 const copy = async (t, done) => { try { await navigator.clipboard.writeText(t); toast(done); } catch { dialog("Copy this", html`<textarea class="copy" rows="12" readonly>${t}</textarea>`); } };
