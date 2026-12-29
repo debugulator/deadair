@@ -1,7 +1,7 @@
 // Is the internet still up, and where isn't it?
 import { CLOUDS, KNOWN_DOWN, SERVICES, CHECK_FROM } from "./config.js";
 import { getJSON } from "./sources.js";
-import { airports, findPlace, ctry, regionPoint, km, ccAt } from "./geo.js";
+import { airports, findPlace, ctry, regionPoint, regionCountry, km, ccAt } from "./geo.js";
 
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } } };
 
@@ -48,11 +48,15 @@ export async function clouds(onEach) {
 /* ---------- Internet outage detection by Georgia Tech (IODA) ---------- */
 const IODA = "https://api.ioda.inetintel.cc.gatech.edu/v2/", SAYS = { bgp: "of its internet routes disappeared", "ping-slash24": "of its networks stopped answering pings", "merit-nt": "less background traffic than usual" };
 const entity = store.get("ioda-places", {});
+// This server drops the odd request, so ask up to three times.
+async function askIoda(path) {
+  for (let i = 1; ; i++) try { return (await getJSON(IODA + path)).data || []; } catch (e) { if (i === 3) throw e; await new Promise(f => setTimeout(f, 700 * i)); }
+}
 export async function ioda() {
   const now = Math.floor(Date.now() / 1000), out = [];
-  const sets = await Promise.all(["country", "region"].map(t => getJSON(`${IODA}outages/alerts?from=${now - 86400}&until=${now}&entityType=${t}&limit=5000`)));
+  const sets = await Promise.all(["country", "region"].map(t => askIoda(`outages/alerts?from=${now - 86400}&until=${now}&entityType=${t}&limit=5000`)));
   const last = new Map();
-  for (const a of sets.flatMap(s => s.data || [])) {
+  for (const a of sets.flat()) {
     const k = [a.entity.type, a.entity.code, a.datasource].join(), o = last.get(k);
     if (!o || a.time >= o.a.time) last.set(k, { a, since: o && o.a.level !== "normal" && a.level !== "normal" ? o.since : a.time });
   }
@@ -64,7 +68,11 @@ export async function ioda() {
     if (country) at = ctry.get(cc);
     else {
       let e = entity[a.entity.code];
-      if (!e) { const x = (await getJSON(`${IODA}entities/query?entityType=region&entityCode=${encodeURIComponent(a.entity.code)}`)).data?.[0]?.attrs; if (!x) continue; e = entity[a.entity.code] = { cc: x.country_code, country: x.country_name }; store.set("ioda-places", entity); }
+      if (!e) {
+        const x = (await askIoda(`entities/query?entityType=region&entityCode=${encodeURIComponent(a.entity.code)}`).catch(() => []))[0]?.attrs;
+        if (x) { e = entity[a.entity.code] = { cc: x.country_code, country: x.country_name }; store.set("ioda-places", entity); }
+        else { const c = regionCountry(a.entity.name); if (!c) continue; e = { cc: c, country: ctry.get(c)?.name || c }; }   // one bad lookup mustn't lose the rest
+      }
       cc = e.cc; name = `${a.entity.name}, ${e.country}`; const r = regionPoint(cc, a.entity.name), c = ctry.get(cc);
       at = r || c && { lon: c.lon, lat: c.lat };
     }

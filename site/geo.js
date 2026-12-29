@@ -141,4 +141,6 @@ export function ccAt(lon, lat) {
   return null;
 }
 export const regionPoint = (cc, name) => { const p = regions[cc]?.[norm(name)] || regions[cc]?.[name]; return p ? { lon: p[0], lat: p[1] } : null; };
+/** Country code for a region name, if only one country has a region called that. */
+export const regionCountry = name => { const k = norm(name), hits = Object.keys(regions).filter(cc => regions[cc][k]); return hits.length === 1 ? hits[0] : null; };
 export const countryByName = n => (byKey.get(norm(n)) || []).find(p => p.kind === "country" && !p.demonym);

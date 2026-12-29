@@ -42,4 +42,16 @@ let q = net.quietSpots({ drops: [drop], pops: [pop] }, [], [cut]);
 assert.equal(q.length, 1); assert.equal(q[0].signals.length, 2); assert.equal(q[0].causes[0].e.title, cut.title);
 q = net.quietSpots({ drops: [drop] }, [{ cat: "quake", mag: 4.8, sev: 1, lon: -66, lat: 7, time: now - 3 * h }]);
 assert.equal(q[0].causes.length, 0, "a small earthquake shouldn't be offered as a reason");
+
+// The outage server drops requests at random. A failed lookup must never lose the whole feed.
+const files = globalThis.fetch, s = Math.floor(now / 1000), calls = {};
+const alert = (type, code, name, value) => ({ entity: { type, code, name }, datasource: "ping-slash24", time: s - 7200, level: "critical", value, historyValue: 165 });
+globalThis.fetch = async u => {
+  calls[u] = (calls[u] || 0) + 1;
+  if (!u.includes("ioda")) return files(u);
+  if (u.includes("entities/query") || calls[u] === 1) throw new TypeError("Failed to fetch");
+  return { ok: true, json: async () => ({ data: u.includes("entityType=region") ? [alert("region", "4486", "Táchira", 125), alert("region", "9", "Nowhere at all", 100)] : [alert("country", "VE", "Venezuela", 100)] }) };
+};
+const found = (await net.ioda()).map(d => d.name).sort();
+assert.deepEqual(found, ["Táchira, Venezuela", "Venezuela"]);
 console.log("All checks passed");
