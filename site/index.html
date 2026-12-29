@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dead Air: live disaster, conflict and outage map</title>
+<meta name="description" content="A live world map of disasters, conflict and internet outages, and the places that have suddenly gone quiet.">
+<meta name="theme-color" content="#141d30">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12h5l2-6 3 12 2-6h1.5"/><path class="flat" d="M16 12h7"/></svg><span id="name">Dead Air</span></h1>
+  <div class="seg" id="view" role="group" aria-label="What the map shows">
+    <button data-v="events">Events</button><button data-v="network">Network</button><button data-v="both">Both</button>
+  </div>
+  <label class="win"><span>Past</span>
+    <select id="window"><option value="6">6 hours</option><option value="24">24 hours</option><option value="72">3 days</option><option value="168">7 days</option><option value="720">30 days</option></select></label>
+  <button id="alerts" class="plain" aria-pressed="false">Alert me</button>
+  <button id="health" class="plain" aria-haspopup="dialog"><i class="lamp"></i><span>Connecting</span></button>
+  <time id="clock"></time>
+</header>
+
+<aside class="rail" id="rail" aria-label="Filters">
+  <div class="rail-head"><h2>Filters</h2><button class="plain close" data-close="rail" aria-label="Close filters">Close</button></div>
+  <input id="q" type="search" placeholder="Search places and events" aria-label="Search places and events" autocomplete="off">
+  <fieldset><legend>How serious</legend><div class="seg wide" id="sev" role="group">
+    <button data-s="1"><i style="--c:#dccf9f"></i>All</button><button data-s="2"><i style="--c:#ff9d3d"></i>Serious</button><button data-s="3"><i style="--c:#ff5252"></i>Severe</button></div></fieldset>
+  <fieldset><legend>Events <button class="plain all" data-all="cats">Show all</button></legend><div id="cats" class="layers"></div></fieldset>
+  <fieldset><legend>Network</legend><div id="nets" class="layers"></div></fieldset>
+  <fieldset><legend>Map overlays</legend><div id="overs" class="layers"></div></fieldset>
+  <button class="plain about" id="about">Sources and limits</button>
+</aside>
+
+<main id="map" aria-label="World map"></main>
+<div id="card" class="card" hidden></div>
+<button id="openrail" class="float">Filters</button>
+
+<section class="side" aria-label="Live lists">
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-news" data-t="news">Headlines</button>
+    <button role="tab" id="t-events" data-t="events">Events <b id="n-events"></b></button>
+    <button role="tab" id="t-quiet" data-t="quiet">Quiet spots <b id="n-quiet"></b></button>
+    <button role="tab" id="t-net" data-t="net">Services</button>
+  </div>
+  <div id="panel" class="panel" role="tabpanel" tabindex="0"></div>
+</section>
+
+<dialog id="dlg"></dialog>
+<div id="live" class="sr" aria-live="polite"></div>
+<noscript>This page needs JavaScript to load live data.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
