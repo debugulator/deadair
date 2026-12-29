@@ -20,7 +20,7 @@ export async function getText(url, ms = 25000) {
   finally { clearTimeout(t); }
 }
 const utc = s => { const v = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z"); return Number.isFinite(v) ? v : Date.now(); };
-const cut = (s, n) => s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s;
+export const cut = (s, n) => s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s;
 
 /* ---------- Disasters ---------- */
 
@@ -155,7 +155,7 @@ const RE = {
   outage: /\b(internet (outage|blackout|shutdown|disruption)|network (outage|disruption)|connectivity|power (outage|cut)s?|blackout|undersea cable|submarine cable|cable cut|cyberattack|cyber attack)\b/i,
   disaster: /\b(earthquakes?|quake|tsunami|floods?|flooding|wildfires?|bushfires?|hurricane|typhoon|cyclone|landslides?|mudslide|avalanche|eruption|erupts|volcano|tornado(es)?|blizzard|heat ?wave|drought|famine|storm)\b/i,
   conflict: /\b(air ?strikes?|air raid|missiles?|rocket (fire|attack)s?|drone (attack|strike)s?|drones|shelling|shelled|bomb(s|ed|ing|ings)?|bombardment|invasion|invades?|troops|offensive|cease-?fire|militants?|insurgents?|rebels|gunmen|warplanes?|war crimes?|martial law|coup|military (strike|attack|operation|action|base)s?|frontline|front line|(attack|strike|strikes|attacks) (on|against|in|near)|terror(ist)? attack|hostages?|blockade)\b/i,
-  incident: /\b(explosions?|blast|derail(s|ed|ment)?|(plane|helicopter|jet|train|bus|ferry) (crash|crashes|sinks|collision)|(crash(es|ed)?|collision|collapse[sd]?) .*(kill(s|ed|ing)?|dead|dies|died)|(kill(s|ed)?|dead|died) .*(crash|collision|collapse)|mass shooting|(building|bridge|roof|dam|mine|tower) collapses?|stampede|crowd crush|evacuat(e|ed|es|ion|ions)|chemical (leak|spill)|capsiz(es|ed)|state of emergency|death toll)\b/i,
+  incident: /\b(explosions?|blast|derail(s|ed|ment)?|(plane|helicopter|jet|train|bus|ferry) (crash|crashes|sinks|collision)|(crash(es|ed)?|collision|collapse[sd]?) .*(kill(s|ed|ing)?|dead|dies|died)|(kill(s|ed)?|dead|died) .*(crash(es|ed)?|collisions?|collapse[sd]?)|mass shooting|(building|bridge|roof|dam|mine|tower) collapses?|stampede|crowd crush|evacuat(e|ed|es|ion|ions)|chemical (leak|spill)|capsiz(es|ed)|state of emergency|death toll)\b/i,
 };
 const NOT = /\b(box office|album|season|playoffs?|quarterback|premier league|nba|nfl|recipe|review|opinion|podcast|quiz|stocks?|shares|heart attack|hunger strike|union|walkout|workers strike|ai chatbot|movie|film)\b/i;
 const HIT = /\b(strikes?|struck|attacks?|bombs?|shells|raids?|invades?)\s+(?!Out\b|Gold\b|Deal\b)\p{Lu}|\bfighting (in|near|around)\b|\b(civilians?|soldiers?|police officers?) (are |were )?(killed|wounded)\b/u;
@@ -181,25 +181,9 @@ export function report(h) {
   if (!place || place.rough) for (const t of h.topics || []) { const p = findPlace(t); if (p && (!place || !p.rough && p.cc === place.cc)) { place = p; break; } }
   return { ...h, kind, talk, place, deaths: deaths(h.text) };
 }
-const CATOF = { conflict: "conflict", incident: "incident", disaster: null, outage: null };
+/** Which kind of natural disaster a report is about. */
 export function disasterCat(s) {
   return /quake|tsunami/i.test(s) ? "quake" : /flood|landslide|mudslide/i.test(s) ? "flood" : /fire/i.test(s) ? "fire" : /hurricane|typhoon|cyclone|storm/i.test(s) ? "storm" : /erupt|volcano/i.test(s) ? "volcano" : /drought|famine/i.test(s) ? "drought" : "incident";
-}
-
-/** Group located reports into one map marker per place and kind. */
-export function groupReports(reports) {
-  const g = new Map();
-  for (const r of reports) {
-    if (!r.place || r.talk || r.kind === "outage" || r.kind === "civic" || !r.kind) continue;
-    const cat = CATOF[r.kind] || disasterCat(r.text), k = [r.place.lon, r.place.lat, cat].join();
-    (g.get(k) || g.set(k, { cat, place: r.place, items: [] }).get(k)).items.push(r);
-  }
-  return [...g].map(([k, { cat, place, items }]) => {
-    items.sort((a, b) => b.time - a.time);
-    const told = new Set(); items = items.filter(i => !told.has(i.text) && told.add(i.text));
-    const top = Math.max(...items.map(i => i.deaths || 0)), days = new Set(items.map(i => i.outlet || i.via)).size;
-    return { id: "rep:" + k, src: "News reports", cat, sev: top >= 40 ? 3 : top >= 10 || days >= 4 ? 2 : 1, title: cut(items[0].text, 110).replace(/\.$/, ""), place: place.name, lon: place.lon, lat: place.lat, cc: place.cc, rough: place.rough, time: items[0].time, dayOnly: items[0].dayOnly, items, count: items.length, facts: [] };
-  });
 }
 
 /* ---------- Bluesky ---------- */

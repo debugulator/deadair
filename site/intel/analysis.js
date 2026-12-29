@@ -1,7 +1,8 @@
 // Turns the raw feeds into ratings and a short briefing. Plain rules, no AI, so every point can be explained.
 import { ctry, km } from "../core/geo.js";
 import { pressure, SIGNS } from "./home.js";
-import { MAX, LABEL, RULES, reportPoints, signPoints } from "./rules.js";
+import { describe, severity, trust, naming, backing } from "./incidents.js";
+import { MAX, LABEL, RULES, fade, signPoints } from "./rules.js";
 import { lasting } from "./blueprint.js";
 import { SEV, CHOKES } from "../config.js";
 
@@ -18,18 +19,35 @@ export function standing({ tier, names = [] }) {
   const n = names[0], kind = /drug war|gang|cartel/i.test(n || "") ? "Cartel and gang violence" : tier === 1 ? "Major armed conflict" : "Armed conflict";
   return `${kind}${n ? ` (${n})` : ""}: ${tier === 1 ? "10,000" : "1,000"} or more deaths this year or last`;
 }
-/** What one event adds to a rating, as [part, points, reason], or null. Set trend to leave out feeds whose history is incomplete. */
+/** What one event listed by an agency adds to a rating, as [part, points, reason, repeats], or null. Set trend to leave out feeds whose history is incomplete. */
 export function weigh(e, now, trend) {
-  if (e.items && (e.cat === "conflict" || e.cat === "incident")) {
-    const seen = e.items.filter(i => i.time <= now && now - i.time < RULES.report.days * DAY && !(trend && i.live)), war = e.cat === "conflict", n = seen.length; if (!n) return null;
-    const kind = war ? "conflict" : "incident", pts = seen.reduce((sum, i) => sum + reportPoints(kind, i.deaths, now - i.time), 0);
-    return [war ? "conflict" : "disaster", cap(pts, RULES.report[kind].place), `${n} ${war ? "conflict" : "accident"} report${n === 1 ? "" : "s"}${e.rough ? ` that name${n === 1 ? "s" : ""} only the country` : " from " + e.place.split(",")[0]}`];
-  }
-  const official = e.src.startsWith("US National"); if ((e.began ?? e.time) > now || !e.ongoing && now - e.time > RULES.report.days * DAY) return null;
+  const official = e.src.startsWith("US National"); if ((e.began ?? e.time) > now || !e.ongoing && now - e.time > RULES.days * DAY) return null;
   if (trend && official) return null;   // expired warnings leave the feed, so any warning would look like a rise
   if (e.cat === "health") return ["health", RULES.disease[e.sev === 2 ? 2 : 1], e.title];
   if (e.sev < 2 && e.cat === "quake" && e.mag < RULES.quake) return null;
   return ["disaster", official ? RULES.warning[e.sev === 3 ? 3 : 2] : e.sev === 1 && e.cat === "fire" ? RULES.fire : e.sev === 2 && e.cat === "drought" ? RULES.drought : RULES.event[e.sev], e.title, official];
+}
+/**
+ * Add up events for each country or region. at(e) says which one an event belongs to, or null.
+ * An event in the news is worth its severity, times how well supported it is, times how recent it is. Repeating a headline changes only the second.
+ */
+export function addEvents({ events, wars = {} }, now, trend, at, add) {
+  const by = new Map();
+  for (const e of events) {
+    const k = at(e); if (!k) continue;
+    if (!e.items) { const p = weigh(e, now, trend); if (p) add(k, ...p); continue; }
+    for (const set of e.incidents || [e.items]) {
+      const seen = set.filter(i => i.time <= now && !(trend && i.live)), d = seen.length && describe(seen, e.cat), left = d ? fade((now - d.first) / DAY) : 0;
+      if (left) (by.get(k) || by.set(k, []).get(k)).push({ e, d, share: left * trust(d) });
+    }
+  }
+  for (const [k, list] of by) {
+    // Being attacked by another country is grave because it's a new war. After the first attack, or in a war already counted, more of them count as ordinary strikes.
+    let fresh = !wars[list[0].e.cc]; for (const { e, d, share } of list.sort((a, b) => severity(b.d) * b.share - severity(a.d) * a.share)) {
+      const type = d.type === "foreign" && !fresh ? "strike" : d.type; if (type === "foreign") fresh = false;
+      add(k, e.cat === "conflict" ? "conflict" : "disaster", severity(d, type) * share, `${naming(d, e.place, e.rough)}, ${backing(d)}`);
+    }
+  }
 }
 /** Add points and a reason. One storm brings a separate warning for every zone it crosses, so repeats of a warning add a quarter each, up to double. */
 export function tot(c, part, pts, why, repeats) {
@@ -50,7 +68,7 @@ function tally({ events, quiet, wars, markets, advice = {}, reports, blueprint }
     tot(c, part, pts, why, repeats);
   };
   for (const [cc, w] of Object.entries(wars)) add(cc, "conflict", RULES.war[w.tier === 1 ? 1 : 2], standing(w));
-  for (const e of events) { const p = weigh(e, now, trend); if (p) add(e.cc, ...p); }
+  addEvents({ events, wars }, now, trend, e => e.cc, add);
   for (const q of quiet) if (!q.known && q.since <= now) add(q.cc, "internet", q.score * RULES.internet, `${q.name.split(",")[0]} went quiet`);
   for (const m of markets) if (m.dir && m.ccs?.length) {
     const p = trend ? Math.min(.99, Math.max(.001, m.p - (m.day || 0) * (now < Date.now() - 12 * H ? 1 : 0))) : m.p, at = { ...m, p: m.dir > 0 ? p : 1 - p };
@@ -58,7 +76,7 @@ function tally({ events, quiet, wars, markets, advice = {}, reports, blueprint }
     for (const cc of m.ccs) add(cc, "markets", monthly(at) * RULES.market, m.title);
   }
   if (reports) for (const c of pressure([...reports.wiki, ...reports.news], quiet, now, RULES.sign.days, trend, lasting(blueprint))) for (const k of c.kinds) {
-    const goals = c.signs[k].filter(i => i.plan).length; add(c.cc, "home", signPoints(c.weight[k]), SIGNS[k].name + (goals ? `, from ${goals === c.signs[k].length ? "" : "reports and "}${goals} Project 2025 goal${goals === 1 ? "" : "s"}` : ""));
+    const goals = c.signs[k].filter(i => i.plan).length; add(c.cc, "home", signPoints(c.weight[k]) * trust({ support: c.support[k] }), SIGNS[k].name + (goals ? `, from ${goals === c.signs[k].length ? "" : "reports and "}${goals} Project 2025 goal${goals === 1 ? "" : "s"}` : ""));
   }
   if (!trend) for (const a of Object.values(advice)) if (a.level) add(a.cc, "advice", RULES.advice[a.level], "UK Foreign Office: " + a.words[0].toLowerCase());
   out.forEach(total);
@@ -119,7 +137,7 @@ export function plantsAtRisk(plants, events, quiet, now = Date.now()) {
 /** How things stand around each shipping chokepoint. */
 export function chokepoints(events, markets, now = Date.now()) {
   return CHOKES.map(c => {
-    const hits = near(c, events.filter(e => e.cat === "conflict" && !e.rough && recent(e, now, 7)), 450), reports = hits.reduce((n, h) => n + (h.x.count || 1), 0), odds = markets.filter(m => m.dir > 0 && c.re.test(m.title));
+    const hits = near(c, events.filter(e => e.cat === "conflict" && !e.rough && recent(e, now, 7)), 450), reports = hits.reduce((n, h) => n + (h.x.incidents ? h.x.incidents.filter(s => s.some(i => i.time <= now && now - i.time < 7 * DAY)).length : 1), 0), odds = markets.filter(m => m.dir > 0 && c.re.test(m.title));
     return { ...c, reports, hits: hits.slice(0, 4).map(h => ({ e: h.x, d: Math.round(h.d) })), odds, sev: reports >= 5 ? 3 : reports >= 2 ? 2 : reports || odds.some(o => o.p >= .25) ? 1 : 0 };
   }).sort((a, b) => b.sev - a.sev || b.reports - a.reports);
 }

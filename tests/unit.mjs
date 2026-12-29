@@ -70,7 +70,7 @@ assert.equal(geo.findPlace("Cyclone nears the east coast of Australia").cc, "AU"
 assert.equal(ms[1].title, "Israel military action against Lebanon on December 29?");
 
 // Ratings: explainable, capped, and a new attack shows up as a rise.
-const rep = (cc, place, deaths, ago, n = 1) => ({ id: cc + ago, cat: "conflict", cc, place, sev: 1, time: now - ago * h, items: Array.from({ length: n }, (_, i) => ({ text: place + i, deaths, time: now - ago * h })) });
+const rep = (cc, place, deaths, ago, n = 1) => ({ id: cc + ago, cat: "conflict", cc, place, sev: 1, time: now - ago * h, items: Array.from({ length: n }, (_, i) => ({ text: `US airstrike kills ${deaths} in ${place}, update ${i}`, outlet: "Outlet " + i, deaths, time: now - ago * h, place: { name: place, cc } })) });
 assert.equal(an.standing({ tier: 1, names: ["Mexican drug war"] }), "Cartel and gang violence (Mexican drug war): 10,000 or more deaths this year or last", "Mexico isn't at war");
 assert.match(an.standing({ tier: 1, names: ["Russo-Ukrainian war"] }), /^Major armed conflict \(Russo-Ukrainian war\)/); assert.match(an.standing({ tier: 2 }), /^Armed conflict: 1,000/);
 const rs = an.rate({ events: [rep("CU", "Havana, Cuba", 4, 5, 6), rep("UA", "Kyiv, Ukraine", 8, 30, 6), { id: "eq", cat: "quake", mag: 3.6, sev: 1, src: "USGS", cc: "JP", time: now }], quiet: [], wars: { UA: { tier: 1 } }, markets: ms }, now), by = Object.fromEntries(rs.map(r => [r.cc, r]));

@@ -1,6 +1,7 @@
 // What governments are reported to be doing to their own people. The same rules apply to every country, and nobody starts with a score.
-import { findPlace, ctry } from "../core/geo.js";
+import { findPlace, ctry, km } from "../core/geo.js";
 import { link } from "./relations.js";
+import { trust, supporters } from "./incidents.js";
 import { MAX, signPoints } from "./rules.js";
 
 const DAY = 864e5, STATE = "(?:police|security forces|troops|the army|army|soldiers|military|national guard|paramilitar\\w+|riot police|federal agents|authorities|government forces|junta)", CRITIC = "(?:opposition|activists?|protest(?:er|or)s?|demonstrators?|dissidents?|critics?|union leaders?|student leaders?|human rights (?:lawyers?|defenders?|groups?)|political prisoners?)";
@@ -22,7 +23,7 @@ export function sign(text) {
   return null;
 }
 
-/** Every report that describes a warning sign, as {k: which, r: report, p: place}. Reports of one country acting against another don't count. */
+/** Every report that describes a warning sign, as {k: which, r: report, p: place, again: true if it repeats an event already in the list}. Reports of one country acting against another don't count. */
 export function warnings(reports, now = Date.now(), days = 14, trend = false) {
   const seen = new Set(), out = [];
   for (const r of reports) {
@@ -30,15 +31,16 @@ export function warnings(reports, now = Date.now(), days = 14, trend = false) {
     const k = sign(r.text); if (!k) continue; seen.add(r.text);
     const p = r.place || findPlace(r.text); if (!p?.cc || !ctry.has(p.cc)) continue;
     const l = link(r.text, p); if (l && l.from !== "c:" + p.cc && l.to === "c:" + p.cc) continue;
-    out.push({ k, r, p });
+    const again = out.some(o => o.k === k && o.p.cc === p.cc && !(o.r.via && r.via) && Math.abs(o.r.time - r.time) < 3 * DAY && (o.p.rough || p.rough || km(o.p, p) < 60));
+    out.push({ k, r, p, again });
   }
   return out;
 }
 /** Warning signs per country over the past two weeks. lasting holds policies already in force, as {cc, k, item, weight}, which stay until reversed. */
 export function pressure(reports, quiet = [], now = Date.now(), days = 14, trend = false, lasting = []) {
-  const by = new Map(), get = cc => by.get(cc) || by.set(cc, { cc, name: ctry.get(cc).name, signs: {}, n: 0, last: 0, lasting: 0, weight: {} }).get(cc), put = (c, k, item, w = 1) => { (c.signs[k] ??= []).push(item); c.weight[k] = (c.weight[k] || 0) + w; };
-  for (const { k, r, p } of warnings(reports, now, days, trend)) { const c = get(p.cc); put(c, k, r); c.n++; c.last = Math.max(c.last, r.time); }
-  for (const { cc, k, item, weight } of lasting) if (item.time <= now) { const c = get(cc); put(c, k, item, weight); c.lasting++; }
-  for (const q of quiet) for (const s of q.signals || []) if (s.whole && !s.weak && !q.known && q.since <= now && ctry.has(q.cc)) { const c = get(q.cc); put(c, "silence", { text: `Nationwide internet drop: ${s.says}`, url: s.url, outlet: "IODA", time: s.since, unsure: true }); c.last = Math.max(c.last, s.since); }
-  return [...by.values()].map(c => { const kinds = Object.keys(SIGNS).filter(k => c.signs[k]); return { ...c, kinds, level: Math.min(3, kinds.length), points: Math.min(MAX.home, Math.round(kinds.reduce((t, k) => t + signPoints(c.weight[k]), 0))) }; }).sort((a, b) => b.kinds.length - a.kinds.length || b.n - a.n || b.last - a.last);
+  const by = new Map(), get = cc => by.get(cc) || by.set(cc, { cc, name: ctry.get(cc).name, signs: {}, n: 0, last: 0, lasting: 0, weight: {}, support: {} }).get(cc), put = (c, k, item, w = 1) => { (c.signs[k] ??= []).push(item); c.weight[k] = (c.weight[k] || 0) + w; };
+  for (const { k, r, p, again } of warnings(reports, now, days, trend)) { const c = get(p.cc); put(c, k, r, again ? 0 : 1); c.n++; c.support[k] = supporters(c.signs[k]).length; c.last = Math.max(c.last, r.time); }
+  for (const { cc, k, item, weight } of lasting) if (item.time <= now) { const c = get(cc); put(c, k, item, weight); c.support[k] = 3; c.lasting++; }
+  for (const q of quiet) for (const s of q.signals || []) if (s.whole && !s.weak && !q.known && q.since <= now && ctry.has(q.cc)) { const c = get(q.cc); put(c, "silence", { text: `Nationwide internet drop: ${s.says}`, url: s.url, outlet: "IODA", time: s.since, unsure: true }); c.support.silence = 3; c.last = Math.max(c.last, s.since); }
+  return [...by.values()].map(c => { const kinds = Object.keys(SIGNS).filter(k => c.signs[k]); return { ...c, kinds, level: Math.min(3, kinds.length), points: Math.min(MAX.home, Math.round(kinds.reduce((t, k) => t + signPoints(c.weight[k]) * trust({ support: c.support[k] }), 0))) }; }).sort((a, b) => b.kinds.length - a.kinds.length || b.n - a.n || b.last - a.last);
 }

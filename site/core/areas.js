@@ -31,6 +31,8 @@ export function loadAreas() {
 export const area = id => byId.get(id) || null;
 export const areaByNumber = n => byNumber.get(String(n)) || null;
 export const areasIn = cc => byCountry.get(cc) || [];
+/** True when a country has only this one region, so there is nothing to break down. */
+export const alone = a => areasIn(a.cc).length < 2;
 /** A region of this country by any of its names. */
 export const areaNamed = (cc, name) => { const k = norm(name); return areasIn(cc).find(a => norm(a.name) === k) || areasIn(cc).find(a => a.also.includes(k)) || null; };
 
@@ -57,4 +59,4 @@ export function areaAt(lon, lat, { reach = 20, cc } = {}) {
   if (!found.has(k)) { if (found.size > 20000) found.clear(); found.set(k, search(lon, lat, reach, own || areas)); }
   return found.get(k);
 }
-export const shapes = () => ({ type: "FeatureCollection", features: areas.map(a => ({ type: "Feature", properties: { id: a.id, cc: a.cc, name: a.name, disputed: !!a.note }, geometry: { type: "MultiPolygon", coordinates: a.polygons } })) });
+export const shapes = () => ({ type: "FeatureCollection", features: areas.map(a => ({ type: "Feature", properties: { id: a.id, cc: a.cc, name: a.name, disputed: !!a.note, one: alone(a) }, geometry: { type: "MultiPolygon", coordinates: a.polygons } })) });

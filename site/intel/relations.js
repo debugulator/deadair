@@ -46,8 +46,8 @@ export function link(text, place) {
   return null;
 }
 
-/** All links in a set of reports, strongest first. */
-export function links(reports, now = Date.now(), days = 7) {
+/** All links in a set of reports, most active first. n counts distinct events, using eventOf to tell which event a report is about. */
+export function links(reports, now = Date.now(), days = 7, eventOf = r => r.text) {
   const seen = new Set(), map = new Map();
   for (const r of reports) {
     if (r.talk || !(r.kind === "conflict" || r.kind === "incident" || (!r.kind || r.kind === "civic") && DIPLO.test(r.text)) || r.time > now || now - r.time > days * 864e5 || seen.has(r.text)) continue; seen.add(r.text);
@@ -55,7 +55,7 @@ export function links(reports, now = Date.now(), days = 7) {
     const k = l.type === "clash" || l.type === "incident" ? [l.from, l.to].sort().join("~") + ":" + l.type : `${l.from}>${l.to}:${l.type}`;
     const e = map.get(k) || map.set(k, { id: k, ...l, items: [] }).get(k); e.items.push(r); e.last = Math.max(e.last || 0, r.time);
   }
-  return [...map.values()].map(e => ({ ...e, n: e.items.length, claims: e.items.filter(i => claimed(i.text)).length })).sort((a, b) => b.n - a.n || b.last - a.last);
+  return [...map.values()].map(e => ({ ...e, n: new Set(e.items.map(eventOf)).size, claims: e.items.filter(i => claimed(i.text)).length })).sort((a, b) => b.n - a.n || b.last - a.last);
 }
 
 /** What each government is reported to be doing beyond its own borders, plus what markets expect of it. */

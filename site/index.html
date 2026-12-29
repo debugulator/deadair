@@ -39,7 +39,7 @@
 </section>
 <main class="stage" id="stage">
   <div id="map" role="application" aria-label="World map. Everything on it is also in the lists."></div>
-  <div class="mapbar"><button id="layersbtn" class="chip" aria-expanded="false" aria-controls="layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21 8.5l-9 5-9-5zM3.5 12.5l8.5 4.8 8.5-4.8M3.5 16.5l8.5 4.8 8.5-4.8"/></svg>Layers</button><div class="zoom"><button id="zin" class="icon" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="zout" class="icon" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button></div></div>
+  <div class="mapbar"><div class="maprow"><div class="seg" id="by" role="group" aria-label="Show the map by"><button data-set="split" data-val="false">Countries</button><button data-set="split" data-val="true">Regions</button></div><button id="layersbtn" class="chip" aria-expanded="false" aria-controls="layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21 8.5l-9 5-9-5zM3.5 12.5l8.5 4.8 8.5-4.8M3.5 16.5l8.5 4.8 8.5-4.8"/></svg>Layers</button></div><div class="zoom"><button id="zin" class="icon" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="zout" class="icon" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button></div></div>
   <div id="layers" class="pop" hidden></div>
   <div id="past" class="past" role="status" hidden></div>
   <div class="foot"><div id="legend" class="legend"></div><div id="credit" class="credit"></div></div>

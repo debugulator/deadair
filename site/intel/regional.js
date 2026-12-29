@@ -1,6 +1,7 @@
 // The same ratings as for countries, worked out for states and provinces. Only things with a known spot count here.
 import { areas, area, areaAt, areaByNumber, areasIn } from "../core/areas.js";
-import { weigh, tot, total, level } from "./analysis.js";
+import { addEvents, tot, total, level } from "./analysis.js";
+import { trust, supporters } from "./incidents.js";
 import { warnings, SIGNS } from "./home.js";
 import { RULES, signPoints, tollPoints as toll } from "./rules.js";
 
@@ -13,15 +14,15 @@ export const placed = o => o.rough || VAGUE.test(o.place || "") ? null : areaAt(
 /** The region an outage signal belongs to. The outage service numbers regions the same way as our borders. */
 export const wired = s => s.whole ? null : (s.ne && areaByNumber(s.ne)) || areaAt(s.lon, s.lat, { cc: s.cc || undefined, reach: 40 });
 
-function tally({ events, quiet, deaths, reports }, now, trend) {
+function tally({ events, wars, quiet, deaths, reports }, now, trend) {
   const out = new Map(), at = a => out.get(a.id) || out.set(a.id, { area: a, raw: {}, why: {} }).get(a.id);
   const add = (a, part, pts, why, repeats) => { if (a && pts > 0) tot(at(a), part, pts, why, repeats); };
   for (const [id, [n]] of Object.entries(deaths?.regions || {})) add(area(id), "conflict", toll(n), `${n.toLocaleString("en")} deaths from organised violence, ${span(deaths)}`);
-  for (const e of events) { const p = e.cat !== "health" && weigh(e, now, trend); if (p) add(placed(e), ...p); }
+  addEvents({ events, wars }, now, trend, e => e.cat === "health" ? null : placed(e), add);
   for (const q of quiet) if (!q.known) for (const s of q.signals) if (s.since <= now) add(wired(s), "internet", s.weight * RULES.internet, s.says);
   // Warning signs reported in one place, such as troops sent to a city. A tightening grip on power is about the whole country, wherever it's announced.
-  const signs = new Map(); if (reports) for (const { k, r, p } of warnings([...reports.wiki, ...reports.news], now, RULES.sign.days, trend)) { const a = k !== "grip" && placed({ ...p, place: p.name }); if (!a) continue; const s = signs.get(a) || signs.set(a, {}).get(a); (s[k] ??= []).push(r); }
-  for (const [a, s] of signs) { for (const k in s) add(a, "home", signPoints(s[k].length), SIGNS[k].name); at(a).signs = s; }
+  const signs = new Map(); if (reports) for (const { k, r, p, again } of warnings([...reports.wiki, ...reports.news], now, RULES.sign.days, trend)) { const a = k !== "grip" && placed({ ...p, place: p.name }); if (!a) continue; const s = signs.get(a) || signs.set(a, {}).get(a); (s[k] ??= []).push(r); if (!again) s[k].events = (s[k].events || 0) + 1; }
+  for (const [a, s] of signs) { for (const k in s) add(a, "home", signPoints(s[k].events || 1) * trust({ support: supporters(s[k]).length }), SIGNS[k].name); at(a).signs = s; }
   out.forEach(total); return out;
 }
 const MONTHS = "January February March April May June July August September October November December".split(" ");

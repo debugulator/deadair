@@ -10,13 +10,13 @@ import * as rel from "../intel/relations.js";
 import * as src from "../feeds/sources.js";
 import { regionCodes, regionSignal } from "../feeds/network.js";
 import { loadRegional } from "../feeds/local.js";
-import { areas, area, areaAt } from "../core/areas.js";
+import { areas, area, areaAt, areasIn } from "../core/areas.js";
 import { placed, wired, adviceNaming, span } from "../intel/regional.js";
 import { summary, lasting, MATCH } from "../intel/blueprint.js";
 import { standing } from "../intel/stories.js";
 import { compare } from "../intel/status.js";
 import { setFocus, fly, frame, paintMap } from "./map.js";
-import { ext, eventRow, market, linkRow, linkText, report, spark, quietRow, change, rated, regionRow, riskRow, stack, planCard } from "./parts.js";
+import { ext, eventRow, market, linkRow, linkText, report, spark, quietRow, change, incident, rated, regionRow, riskRow, stack, planCard } from "./parts.js";
 
 const $ = s => document.querySelector(s), extra = new Map(), openParts = new Set(["latest", "who", "sharing", "counts", "why", "warn", "home", "events", "rnet", "regions", "over", "agencies"]);
 export let ref = null;
@@ -46,7 +46,7 @@ const KINDS = {
       ${part("warn", "Official travel warning", a ? html`<p>${a.level === undefined ? "Checking the current level." : html`<strong>${a.words.map(an.end).join(" ")}</strong>`}</p>${a.note ? html`<p class="meta">Latest change, ${ago(a.changed)}: ${an.end(a.note)}</p>` : ""}${ext(a.url, "UK Foreign Office advice", "go")}` : "")}
       ${part("home", "What the government is doing at home", H ? html`${Object.entries(SIGNS).map(([k, s]) => html`<div class="sign${H.signs[k] ? " on" : ""}"><strong>${s.name}</strong><small>${H.signs[k] ? "" : "None reported"}</small></div>${H.signs[k] ? html`<ul class="reports">${H.signs[k].filter(x => !x.plan).slice(0, 5).map(report)}${H.signs[k].filter(x => x.plan).map(x => html`<li>${ext(x.url, x.text)}<small>${x.outlet}, ${x.plan === 2 ? "carried out" : "under way, counts half"}</small></li>`)}</ul>` : ""}`)}<p class="meta">Reports from the past 14 days. Software picks them out, so check the wording.${H.lasting ? " Policies already in force stay listed until they're reversed. No other country has a tracker like this, so the US can score higher for the same behaviour." : ""}${Object.values(H.signs).flat().some(x => x.unsure) ? " An internet drop can also be a fault, not a decision." : ""}</p>` : html`<p class="meta">None of the five warning signs reported in the past 14 days. That can also mean nobody is able to report them.</p>`, H ? `${H.kinds.length} of 5 signs` : "")}
       ${cc === "US" ? part("plan", "Project 2025", planCard(summary(D.blueprint))) : ""}
-      ${part("regions", "By region", areas ? (l => html`${l.slice(0, 8).map(regionRow)}${l.length ? "" : html`<p class="meta">Nothing has been placed in a particular region.</p>`}<button class="link" data-do="regions">${S.split ? "Show whole countries on the map" : "Show regions on the map"}</button>`)(D.regional.filter(x => x.cc === cc && x.score)) : html`<button class="btn" data-do="regions">Break down by region</button>`)}
+      ${part("regions", "By region", areas ? (l => html`${l.slice(0, 8).map(regionRow)}${l.length ? "" : html`<p class="meta">Nothing has been placed in a particular region.</p>`}${areasIn(cc).length > 1 ? html`<details class="plain"><summary>All ${areasIn(cc).length} regions</summary><div class="names">${[...areasIn(cc)].sort((x, y) => x.name.localeCompare(y.name)).map(x => html`<button class="pin" data-open="region:${x.id}">${x.name}</button>`)}</div></details>` : ""}<button class="link" data-do="regions">${S.split ? "Show whole countries on the map" : "Show regions on the map"}</button>`)(D.regional.filter(x => x.cc === cc && x.score)) : html`<button class="btn" data-do="regions">Break down by region</button>`)}
       ${part("links", "Who it's in conflict with", mine.length || act ? html`${mine.map(linkRow)}${!mine.length ? html`<p class="meta">No reported actions in the past 7 days.</p>` : ""}` : "", mine.length ? plural(mine.reduce((n, l) => n + l.n, 0), "report") : "")}
       ${part("events", "Events, past 7 days", ev.length ? html`${ev.slice(0, 12).map(eventRow)}${ev.length > 12 ? html`<p class="meta">and ${ev.length - 12} more</p>` : ""}` : "", ev.length || "")}
       ${part("odds", "Betting odds", mk.length ? mk.slice(0, 8).map(market) : "", mk.length || "")}
@@ -98,10 +98,10 @@ const KINDS = {
   event(id) {
     const e = D.events.find(x => x.id === id); if (!e) return null;
     const town = (e.cat === "quake" ? e.place.split(/ of /).pop() : e.place).split(/[,;]/)[0].trim() || ctry.get(e.cc)?.name || "", word = { quake: "earthquake", storm: "storm", weather: "warning", flood: "flood", fire: "fire", volcano: "volcano", drought: "drought", health: "outbreak" }[e.cat] || "", plants = D.near.filter(n => n.hits.some(h => h.e.id === id));
-    return { title: e.count > 1 ? `${CATS[e.cat].name}: ${e.place}` : e.title, at: e, track: e.track, fly: [e, e.rough ? 3.2 : 5], color: SEV[e.sev].color, save: { place: e.place, url: e.url || e.items?.[0]?.url, time: e.time }, country: e.cc,
-      sub: `${e.count > 1 ? `${e.count} reports, latest ${when(e)}` : `${e.place}${e.place ? ", " : ""}${when(e)}`}. ${SEV[e.sev].name}`,
+    return { title: e.incidents?.length > 1 ? `${CATS[e.cat].name}: ${e.place}` : e.title, at: e, track: e.track, fly: [e, e.rough ? 3.2 : 5], color: SEV[e.sev].color, save: { place: e.place, url: e.url || e.items?.[0]?.url, time: e.time }, country: e.cc,
+      sub: `${e.incidents?.length > 1 ? `${e.incidents.length} events, latest ${when(e)}` : `${e.place}${e.place ? ", " : ""}${when(e)}`}. ${SEV[e.sev].name}`,
       body: html`${e.note ? html`<p>${e.note}</p>` : ""}${plants.map(n => html`<p class="alarm">${n.hits.find(h => h.e.id === id).d} km from <button class="pin" data-open="plant:${n.plant.id}">${n.plant.name} nuclear plant</button></p>`)}${e.facts.length ? html`<dl>${e.facts.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>` : ""}
-      ${e.items ? html`${e.rough ? html`<p class="meta">The exact spot isn't known, so this is placed at the centre of the country.</p>` : ""}<ul class="reports">${e.items.slice(0, 25).map(report)}</ul>` : html`<p>${ext(e.url, "Full report from " + e.src, "go")}${(e.also || []).map(([n, u]) => html`<br>${ext(u, "Also reported by " + n, "go")}`)}</p>`}
+      ${e.items ? html`${e.rough ? html`<p class="meta">The exact spot isn't known, so this is placed at the centre of the country.</p>` : ""}${(e.incidents || [e.items]).slice(0, 12).map(s => incident(s, e))}<p class="meta">Severity comes from the type of event, deaths and how far it spread. The number of sources only shows how well supported it is, and sources can repeat each other.</p>` : html`<p>${ext(e.url, "Full report from " + e.src, "go")}${(e.also || []).map(([n, u]) => html`<br>${ext(u, "Also reported by " + n, "go")}`)}</p>`}
       ${part("newsfor", "In the news", e.news?.length ? html`<ul class="reports">${e.news.slice(0, 8).map(report)}</ul>` : "")}${nearNet(e)}${posts(`${town} ${word}`.trim())}` };
   },
   quiet(id) {
@@ -122,13 +122,13 @@ const KINDS = {
   },
   choke(name) {
     const c = D.chokes.find(x => x.name === name); if (!c) return null;
-    return { title: c.name, at: c, fly: [c, 4.5], color: c.sev ? SEV[c.sev].color : "var(--ok)", save: { place: "Shipping chokepoint" }, sub: c.reports ? `${plural(c.reports, "conflict report")} within 450 km in 7 days` : "No conflict reported within 450 km in 7 days",
+    return { title: c.name, at: c, fly: [c, 4.5], color: c.sev ? SEV[c.sev].color : "var(--ok)", save: { place: "Shipping chokepoint" }, sub: c.reports ? `${plural(c.reports, "conflict event")} within 450 km in 7 days` : "No conflict reported within 450 km in 7 days",
       body: html`${c.hits.map(h => html`${eventRow(h.e)}`)}${part("odds", "Betting odds", c.odds.length ? c.odds.map(market) : "", c.odds.length || "")}<p class="meta">One of the narrow waterways that much of the world's trade and oil passes through. This looks at nearby conflict, not at actual ship traffic.</p>` };
   },
   link(id) {
     const l = D.links.find(x => x.id === id); if (!l) return null; const a = rel.actor(l.from), b = rel.actor(l.to), back = D.links.filter(x => x.from === l.to && x.to === l.from);
-    return { title: linkText(l), link: id, frame: [a, b], color: { attack: "#ff6b6b", clash: "#ff9d3d", diplomatic: "#8fc3e8", incident: "#e3d27a" }[l.type], save: { place: plural(l.n, "report") }, sub: `${plural(l.n, "report")} in 7 days, latest ${when(l.items.reduce((x, y) => y.time > x.time ? y : x))}`,
-      body: html`<p class="pair">${[a, b].map(x => x.group ? html`<button class="btn" data-open="${x.id}">${x.name}</button>` : html`<button class="btn" data-open="country:${x.cc}">${x.name}</button>`)}</p>${back.length ? html`<h3>The other way</h3>${back.map(linkRow)}` : ""}<h3>Reports behind this</h3>${l.claims ? html`<p class="meta">${l.claims === l.n ? (l.n === 1 ? "This report passes" : "All of these pass") + " on accusations or claims, not established facts." : `${l.claims} of ${l.n} pass on accusations or claims, not established facts.`}</p>` : ""}<ul class="reports">${l.items.sort((x, y) => y.time - x.time).slice(0, 25).map(report)}</ul><p class="meta">Software read these to work out who acted against whom. Check the wording before relying on it.</p>` };
+    return { title: linkText(l), link: id, frame: [a, b], color: { attack: "#ff6b6b", clash: "#ff9d3d", diplomatic: "#8fc3e8", incident: "#e3d27a" }[l.type], save: { place: plural(l.n, "event") }, sub: `${plural(l.n, "event")} in 7 days, latest ${when(l.items.reduce((x, y) => y.time > x.time ? y : x))}`,
+      body: html`<p class="pair">${[a, b].map(x => x.group ? html`<button class="btn" data-open="${x.id}">${x.name}</button>` : html`<button class="btn" data-open="country:${x.cc}">${x.name}</button>`)}</p>${back.length ? html`<h3>The other way</h3>${back.map(linkRow)}` : ""}<h3>Reports behind this</h3>${l.claims ? html`<p class="meta">${l.claims === l.n ? (l.n === 1 ? "This report passes" : "All of these pass") + " on accusations or claims, not established facts." : `${l.claims} of ${l.items.length} reports pass on accusations or claims, not established facts.`}</p>` : ""}<ul class="reports">${l.items.sort((x, y) => y.time - x.time).slice(0, 25).map(report)}</ul><p class="meta">Software read these to work out who acted against whom. Check the wording before relying on it.</p>` };
   },
   g(name) {
     const id = "g:" + name, g = rel.actor(id); if (!g) return null; const mine = D.links.filter(l => l.from === id || l.to === id);

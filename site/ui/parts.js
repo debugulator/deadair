@@ -8,12 +8,15 @@ import { SIGNS } from "../intel/home.js";
 import { actor, LINK_WORDS } from "../intel/relations.js";
 import { ctry } from "../core/geo.js";
 import { standing } from "../intel/stories.js";
+import { describe, backing, naming, supporters } from "../intel/incidents.js";
 
 export const EXT = "noopener noreferrer";
 export const glyph = c => html`<svg class="g${CATS[c].fill ? " f" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${CATS[c].d}"/></svg>`;
 export const ext = (u, text, cls = "") => html`<a href="${url(u)}" target="_blank" rel="${EXT}" class="${cls}">${text}</a>`;
 export const seg = (name, cur, opts, label) => html`<div class="seg" role="group" aria-label="${label}">${opts.map(([v, t, c]) => html`<button data-set="${name}" data-val="${v}" aria-pressed="${String(v) === String(cur)}">${c ? html`<i style="background:${c}"></i>` : ""}${t}</button>`)}</div>`;
-export const eventRow = e => html`<button class="row" data-open="event:${e.id}" style="--c:${SEV[e.sev].color}">${glyph(e.cat)}<span><strong>${e.title}</strong><span class="meta">${e.place}${e.place ? ", " : ""}${when(e)}${e.count > 1 ? `, ${e.count} reports` : ""}</span></span></button>`;
+/** Who is behind a map marker, in a few words: how many events it holds, or how many sources its one event has. */
+export const sourced = e => { const n = e.incidents?.length || 1, s = supporters(e.items); return n > 1 ? plural(n, "event") : s.length > 1 ? plural(s.length, "source") : `only ${s[0] || "one report"}`; };
+export const eventRow = e => html`<button class="row" data-open="event:${e.id}" style="--c:${SEV[e.sev].color}">${glyph(e.cat)}<span><strong>${e.title}</strong><span class="meta">${e.place}${e.place ? ", " : ""}${when(e)}${e.items ? ", " + sourced(e) : ""}</span></span></button>`;
 export const change = n => Math.abs(n) >= 3 ? updown(n) + " in a day" : "steady";
 export const riskRow = r => html`<button class="risk" data-open="country:${r.cc}" style="--c:${r.level.color}"><span class="rn">${r.name}${S.watch.includes(r.cc) ? html` <em title="On your watchlist">Watching</em>` : ""}</span><span class="rl"><i class="dot"></i>${r.level.name}</span><b>${r.score}</b><span class="meter"><i style="width:${r.score}%"></i></span><span class="ch">${change(r.change)}</span></button>`;
 export const regionRow = r => html`<button class="risk" data-open="region:${r.id}" style="--c:${r.level.color}"><span class="rn">${r.name}<small>${ctry.get(r.cc)?.name || ""}</small></span><span class="rl"><i class="dot"></i>${r.level.name}</span><b>${r.score}</b><span class="meter"><i style="width:${r.score}%"></i></span><span class="ch">${change(r.change)}</span></button>`;
@@ -35,7 +38,12 @@ export function spark(points, label, zero = false) {
   return html`<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${label}"><path d="${points.map((p, i) => (i ? "L" : "M") + (i / (points.length - 1) * w).toFixed(1) + " " + y(p.n).toFixed(1)).join("")}"/></svg>`;
 }
 /** How many newsrooms, as filled blocks, so one-source stories stand out at a glance. */
-const weight = s => html`<span class="srcs l${standing(s).level}"><i></i><i></i><i></i>${standing(s).text}</span>`;
+const blocks = (level, text) => html`<span class="srcs l${level}"><i></i><i></i><i></i>${text}</span>`, weight = s => blocks(standing(s).level, standing(s).text);
+/** One event inside a map marker: what it was, how well supported it is, and its reports. */
+export function incident(items, e) {
+  const d = describe(items, e.cat), all = [...items].sort((a, b) => b.time - a.time);
+  return html`<section class="inc"><h3>${naming(d, e.place, e.rough)}</h3>${blocks(d.claims || d.support < 2 ? 0 : d.support === 2 ? 2 : 3, backing(d).replace(/^./, c => c.toUpperCase()))}<ul class="reports">${all.slice(0, 5).map(report)}</ul>${all.length > 5 ? html`<details class="plain"><summary>${plural(all.length - 5, "more report")}</summary><ul class="reports">${all.slice(5, 40).map(report)}</ul></details>` : ""}</section>`;
+}
 export const storyRow = (s, big) => html`<button class="story${big ? " big" : ""}${Date.now() - s.first < 36e5 ? " new" : ""}" data-open="story:${s.id}">${Date.now() - s.first < 36e5 ? html`<em>New</em>` : ""}<strong>${s.title}</strong>${weight(s)}<small>${s.items.length > 1 ? `${plural(s.items.length, "post")}, latest ${ago(s.last)}` : ago(s.last)}${s.place ? `. ${s.place.name}` : ""}</small></button>`;
 export const clashRow = c => html`<button class="item clash${c.old ? " old" : ""}" data-open="${c.id}"><strong>${c.title}</strong><span>${c.text}</span>${c.since ? html`<small>Since ${ago(c.since)}</small>` : ""}</button>`;
 export const quietRow = q => html`<button class="quiet${q.known ? " old" : ""}" data-open="quiet:${q.id}"><h3>${q.name}</h3>${q.signals.slice(0, 3).map(s => html`<p>${s.says}</p>`)}${q.signals.length > 3 ? html`<p>and ${plural(q.signals.length - 3, "more signal")}</p>` : ""}<p class="meta">${q.known ? "Long-running" : "Started " + ago(q.since)}</p>${q.known ? html`<p class="meta">${q.known}</p>` : q.causes.length ? html`<p class="why">Possibly: ${q.causes[0].e.title}, ${when(q.causes[0].e)}</p>` : html`<p class="why none">Nothing reported nearby yet</p>`}</button>`;

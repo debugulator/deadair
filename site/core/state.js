@@ -32,7 +32,7 @@ export const emit = (name, x) => (subs[name] || []).forEach(fn => fn(x));
 
 export const HEALTH = {};
 export function feed(id, name, every, run, whenHidden = true) {
-  HEALTH[id] = { name, state: "wait" }; let fails = 0;
+  HEALTH[id] = { name, state: "wait", every, rests: !whenHidden }; let fails = 0;
   const go = async () => {
     if (!whenHidden && document.hidden) return setTimeout(go, 15000);
     try { await run(); fails = 0; Object.assign(HEALTH[id], { state: "good", at: Date.now(), why: "" }); }

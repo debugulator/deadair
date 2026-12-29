@@ -1,5 +1,5 @@
 // Starts everything: loads map data, runs the feeds, and turns taps and keys into actions.
-import { NAME, SECTIONS, LAYERS, SHADES, REGIONAL, PRESETS, CATS, SEV, WATCHSETS } from "./config.js";
+import { NAME, SECTIONS, LAYERS, SHADES, PRESETS, CATS, SEV, WATCHSETS } from "./config.js";
 import { S, D, T, HEALTH, feed, save, store, on, emit, now } from "./core/state.js";
 import { html, render } from "./core/html.js";
 import { ago } from "./core/time.js";
@@ -20,8 +20,9 @@ import * as details from "./ui/details.js";
 import { drawStrip, setTime, play, live } from "./ui/strip.js";
 import { initSearch, focusSearch } from "./ui/search.js";
 import { glyph } from "./ui/parts.js";
-import { ABOUT } from "./ui/about.js";
+import { about } from "./ui/about.js";
 import * as rules from "./ui/how.js";
+import { groupReports, eventOf } from "./intel/incidents.js";
 
 const $ = s => document.querySelector(s), say = t => $("#live").textContent = t;
 document.title = document.title.replace(/^[^:]+/, NAME); $("#name").textContent = NAME;
@@ -32,12 +33,12 @@ if (window.top !== window.self) { document.body.textContent = "Open this page di
 let due = 0;
 const later = () => { if (!due) due = setTimeout(() => { due = 0; think(); paint(); }, 150); };
 function think() {
-  D.events = src.mergeEvents([D.feeds.usgs, D.feeds.gdacs, D.feeds.eonet, D.feeds.nws, D.feeds.who, src.groupReports([...D.reports.news, ...D.reports.wiki])].map(x => x || []));
+  D.events = src.mergeEvents([D.feeds.usgs, D.feeds.gdacs, D.feeds.eonet, D.feeds.nws, D.feeds.who, groupReports([...D.reports.news, ...D.reports.wiki])].map(x => x || []));
   const told = new Set(), outages = [...D.reports.news, ...D.reports.wiki].filter(r => r.kind === "outage" && r.place && !told.has(r.text) && told.add(r.text)).map(r => ({ ...r.place, cat: "outage", sev: 2, title: r.text, place: r.place.name, time: r.time, dayOnly: r.dayOnly, url: r.url, outlet: r.outlet }));
   D.quiet = net.quietSpots(D, D.events, outages); D.stories = stories(D.reports.news, { events: D.events, shared: D.shared }); judge();
 }
 function judge() {
-  const t = now(); D.ratings = an.rate(D, t); D.regional = rateRegions(D, t); D.links = rel.links([...D.reports.wiki, ...D.reports.news], t); D.activity = rel.activity(D.links, D.markets); D.home = pressure([...D.reports.wiki, ...D.reports.news], D.quiet, t, 14, false, lasting(D.blueprint));
+  const t = now(); D.ratings = an.rate(D, t); D.regional = rateRegions(D, t); D.links = rel.links([...D.reports.wiki, ...D.reports.news], t, 7, eventOf(D.events)); D.activity = rel.activity(D.links, D.markets); D.home = pressure([...D.reports.wiki, ...D.reports.news], D.quiet, t, 14, false, lasting(D.blueprint));
   D.near = an.plantsAtRisk(D.plants, D.events, D.quiet, t); D.chokes = an.chokepoints(D.events, D.markets, t); D.brief = an.brief(D, t);
 }
 
@@ -58,7 +59,6 @@ function drawLayers() {
   keep($("#layers"), () => render($("#layers"), html`<div class="pophead"><h2>Layers and filters</h2><button class="icon" data-do="layers" aria-label="Close layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <h3>Quick views</h3><div class="chips">${Object.keys(PRESETS).map(p => html`<button class="btn" data-do="preset" data-val="${p}">${p}</button>`)}</div>
     <h3>Shade countries by</h3>${Object.entries(SHADES).map(([k, n]) => html`<label><input type="radio" name="shade" data-set="shade" value="${k}" ${S.shade === k ? "checked" : ""}><span class="key ring"></span><span>${n}</span></label>`)}
-    <label class="under"><input type="checkbox" data-set="split" ${S.split ? "checked" : ""}><span class="key" style="border-radius:2px;border:1.5px dashed var(--soft)"></span><span>Break down by region</span></label><p class="meta">Splits countries into states and provinces for risk, internet disruption and deadliest conflicts. The other shadings only exist for whole countries.</p>
     <h3>On the map</h3>${["events", "quiet", "links", "chokes", "plants", "places"].map(L)}
     <h3>Event types <button class="link" data-do="cats-all">${S.cats.length === Object.keys(CATS).length ? "Hide all" : "Show all"}</button></h3>${Object.entries(CATS).map(([k, c]) => box("cat", k, glyph(k), c.name))}
     <h3>From space</h3>${["heat", "lights", "photo", "radar"].map(L)}${space ? html`<div class="sky"><label>Day <input type="date" id="skyday" value="${gl.sky.day}" min="${gl.iso(Date.now() - 90 * 864e5)}" max="${gl.iso(Date.now())}"></label><button class="btn" data-do="skyweek">${gl.sky.back ? "Back to " + gl.sky.back : "Compare a week earlier"}</button></div><p class="meta">Heat shows fires, gas flares, volcanoes and sometimes strikes. City lights going dark can mean a power cut, but cloud hides them too. Today's pictures arrive through the day.</p>` : ""}
@@ -68,7 +68,7 @@ function paint() { drawNav(); drawBody(); details.draw(); drawStrip(); gl.paintM
 
 /* ---------- Actions ---------- */
 const phone = gl.phone, sheet = s => { document.body.dataset.sheet = s; document.body.style.removeProperty("--sheet"); };
-function change(redrawLayers = true) { save(); document.body.classList.toggle("no-panel", !S.panel); const f = $("#fold"); f.setAttribute("aria-label", S.panel ? "Hide this panel" : "Show this panel"); f.setAttribute("aria-expanded", S.panel); $("#alerts").setAttribute("aria-pressed", S.alerts); if (redrawLayers && !$("#layers").hidden) drawLayers(); paint(); }
+function change(redrawLayers = true) { save(); document.body.classList.toggle("no-panel", !S.panel); const f = $("#fold"); f.setAttribute("aria-label", S.panel ? "Hide this panel" : "Show this panel"); f.setAttribute("aria-expanded", S.panel); $("#alerts").setAttribute("aria-pressed", S.alerts); for (const b of $("#by").children) b.setAttribute("aria-pressed", String(S.split) === b.dataset.val); if (redrawLayers && !$("#layers").hidden) drawLayers(); paint(); }
 function section(k, tab) { if (!Object.hasOwn(SECTIONS, k)) return; if (k === S.section && !tab && !phone() && S.panel && !details.ref) S.panel = false; else { S.section = k; S.panel = true; } if (tab && S.tabs[k] !== undefined) S.tabs[k] = tab; if (phone()) { details.openRef(null); if (document.body.dataset.sheet === "peek") sheet("half"); } $("#body").scrollTop = 0; change(); }
 function toggleLayers(show = $("#layers").hidden) { $("#layers").hidden = !show; $("#layersbtn").setAttribute("aria-expanded", show); document.body.classList.toggle("layering", show); if (show) { drawLayers(); $("#layers").querySelector("button").focus(); } }
 function openIt(r) { if (!r) return details.openRef(null); if (details.openRef(r)) { if (phone()) sheet("half"); toggleLayers(false); $("#insp").focus({ preventScroll: true }); } }
@@ -91,7 +91,7 @@ const DO = {
   "report-save": () => { const a = document.createElement("a"), u = URL.createObjectURL(new Blob([sitrep()], { type: "text/markdown" })); a.href = u; a.download = `situation-report-${gl.iso(Date.now())}.md`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); toast("Report downloaded"); },
   preset: p => { const v = PRESETS[p]; if (!v) return; S.cats = [...v.cats]; S.layers = [...v.layers]; S.shade = v.shade; gl.satellite(); gl.radar(); change(); toast(p + " view"); },
   "cats-all": () => { S.cats = S.cats.length === Object.keys(CATS).length ? [] : Object.keys(CATS); change(); },
-  regions: () => { split(!S.split); if (S.split && !REGIONAL.includes(S.shade)) S.shade = "risk"; change(); toast(S.split ? "Countries are split into regions" : "Showing whole countries"); },
+  regions: () => { split(!S.split); change(); toast(S.split ? "Countries are split into regions" : "Showing whole countries"); },
   skyweek: () => { const s = gl.sky; if (s.back) { s.day = s.back; s.back = null; } else { s.back = s.day; s.day = gl.iso(Date.parse(s.day) - 7 * 864e5); } gl.satellite(); drawLayers(); },
   clearcheck: () => { D.check = null; D.checkMsg = ""; paint(); },
   health: () => dialog("Feed status", html`<table class="tbl">${Object.values(HEALTH).map(h => html`<tr><td>${h.name}</td><td class="${h.state === "bad" ? "bad" : ""}">${h.state === "good" ? "Updated " + ago(h.at) : h.state === "wait" ? "Connecting" : (h.why || "Not answering") + (h.at ? `, last updated ${ago(h.at)}` : "")}</td></tr>`)}</table>`),
@@ -100,7 +100,7 @@ const run = d => { if (d.open) openIt(d.open); else if (d.goto) { const [k, t] =
 /** Turn the regional breakdown on or off, fetching its data the first time. */
 function split(on) { S.split = !!on; if (on) loadRegional().catch(e => { S.split = false; toast("Regions can't be loaded right now"); console.debug(e); change(); }); }
 function set(path, v) {
-  if (path === "sev") S.sev = +v; else if (path === "shade" && Object.hasOwn(SHADES, v)) S.shade = v; else if (path === "only") S.only = v; else if (path === "split") split(v);
+  if (path === "sev") S.sev = +v; else if (path === "shade" && Object.hasOwn(SHADES, v)) S.shade = v; else if (path === "only") S.only = v; else if (path === "split") { const want = v === true || v === "true"; if (want === S.split) return; split(want); }
   else if (path.startsWith("tabs.")) { S.tabs[path.slice(5)] = v; $("#body").scrollTop = 0; } change();
 }
 
@@ -127,11 +127,11 @@ document.addEventListener("keydown", e => {
   const typing = /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "range" && e.target.type !== "checkbox"; if (e.target.closest?.("[data-open]") && e.target.tagName !== "BUTTON" && e.key === "Enter") openIt(e.target.closest("[data-open]").dataset.open);
   if (e.key === "Escape" && !$("#dlg").open) { if (!$("#layers").hidden) { toggleLayers(false); $("#layersbtn").focus(); } else if (details.ref) details.openRef(null); }
   if (typing || e.altKey || $("#dlg").open) return;
-  if (e.key === "/") { e.preventDefault(); focusSearch(); } else if (e.key === "[") { S.panel = !S.panel; change(); } else if (e.key === "l") toggleLayers(); else if (/^[1-6]$/.test(e.key)) { const k = Object.keys(SECTIONS)[e.key - 1]; if (k !== S.section || !S.panel) section(k); }
+  if (e.key === "/") { e.preventDefault(); focusSearch(); } else if (e.key === "[") { S.panel = !S.panel; change(); } else if (e.key === "l") toggleLayers(); else if (e.key === "r") DO.regions(); else if (/^[1-6]$/.test(e.key)) { const k = Object.keys(SECTIONS)[e.key - 1]; if (k !== S.section || !S.panel) section(k); }
 });
 $("#fold").onclick = () => { if (phone()) sheet(document.body.dataset.sheet === "peek" ? "half" : "peek"); else { S.panel = !S.panel; change(); } };
 $("#layersbtn").onclick = () => toggleLayers(); $("#zin").onclick = () => gl.map?.zoomIn(); $("#zout").onclick = () => gl.map?.zoomOut();
-$("#health").onclick = DO.health; $("#about").onclick = () => dialog("About " + NAME, ABOUT);
+$("#health").onclick = DO.health; $("#about").onclick = () => dialog("About " + NAME, about());
 $("#alerts").onclick = async () => {
   if (!S.alerts) {
     if (!("Notification" in window)) return dialog("Alerts aren't available here", html`<p>This browser can't show notifications from web pages. On an iPhone, use Share, then Add to Home Screen, and open it from there.</p>`);

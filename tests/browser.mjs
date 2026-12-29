@@ -5,11 +5,11 @@ import { open, done } from "./fake.mjs";
 
 const shots = process.env.SHOTS, text = async (p, s) => (await p.innerText(s)).replace(/\s+/g, " "), has = (where, ...words) => words.forEach(w => assert.ok(w instanceof RegExp ? w.test(where) : where.includes(w), `expected ${w} in: ${where.slice(0, 2500)}`));
 const shot = async (p, name) => { if (shots) await p.screenshot({ path: `${shots}/${name}.png` }); };
-const steps = []; const step = async (name, run) => { try { await run(); steps.push("ok   " + name); } catch (e) { steps.push("FAIL " + name + "\n     " + e.message.split("\n").slice(0, 4).join("\n     ")); process.exitCode = 1; } };
+const steps = [], pages = []; const step = async (name, run) => { try { await run(); steps.push("ok   " + name); } catch (e) { for (const c of pages) await c.evaluate(() => document.querySelector("#dlg")?.close()).catch(() => {}); steps.push("FAIL " + name + "\n     " + e.message.split("\n").slice(0, 4).join("\n     ")); process.exitCode = 1; } };
 const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
 { // A computer
-  const { b, p, errs } = await open({ wait: 9000 });
+  const { b, p, errs } = await open({ wait: 9000 }); pages.push(p); p.setDefaultTimeout(8000);
   await step("feeds, ratings and map load", async () => { has(await text(p, "#body"), "Right now", "Highest risk"); assert.ok(await p.locator(".maplibregl-canvas").count()); await shot(p, "overview"); });
   await step("breaking stories are grouped, with one-source ones marked", async () => {
     has(await text(p, "#body"), "Breaking"); await p.click("#nav [data-section=feed]"); await p.waitForTimeout(300); const t = await text(p, "#body");
@@ -22,12 +22,23 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     await p.evaluate(() => { document.querySelectorAll("details.plain").forEach(d => { d.open = true; }); }); await p.locator(".clash", { hasText: "UAE" }).click(); has(await text(p, "#insp"), "What AWS says", "still lists a disruption here", "Increased Error Rates");
   });
   await step("search opens a country with its details", async () => { await p.fill("#q", "cuba"); await p.waitForTimeout(200); await p.keyboard.press("Enter"); await p.waitForTimeout(800); has(await text(p, "#insp"), "Cuba", "Why this rating", "Avoid all travel"); });
+  await step("a map marker shows its events, with severity apart from support", async () => { await p.evaluate(async () => { const { D } = await import("/core/state.js"); location.hash = encodeURIComponent("event:" + D.events.find(e => /Havana/.test(e.place)).id); }); await p.waitForTimeout(600); has(await text(p, "#insp"), "Attack by the United States in Havana", "Severity comes from the type of event"); await shot(p, "event"); await p.evaluate(() => { location.hash = "country:CU"; }); await p.waitForTimeout(500); });
+  await step("the About page says how each feed is kept up to date", async () => { await p.click("#about"); has(await text(p, "#dlg"), "Fetched by your browser", /Every minute USGS earthquakes/, /Every 10 minutes [^.]*Betting odds/, "Prepared by GitHub", "Every Monday", /was published \w+ \d+ \w+/); await shot(p, "about"); await p.click("#dlg [data-do=shut]"); });
   await step("a saved item keeps its note", async () => { await p.click("#insp [data-do=save]"); await p.click("#nav [data-section=cases]"); await p.fill("[data-note]", "Check port status"); await p.waitForTimeout(400); assert.equal(await p.inputValue("[data-note]"), "Check port status"); });
   await step("links open the reports behind them", async () => { await p.click("#nav [data-section=links]"); await p.locator(".lrow").first().click(); has(await text(p, "#insp"), "Reports behind this"); });
   await step("the time strip looks back", async () => { await p.locator("#scrub").evaluate(e => { e.value = 60; e.dispatchEvent(new Event("input", { bubbles: true })); }); await p.waitForTimeout(300); has(await text(p, "#past"), "Showing"); await p.click("[data-do=live]"); });
   await step("countries break down by region", async () => {
-    await p.click("#nav [data-section=countries]"); await p.click("#body [data-val=risk]"); await p.click('#body [data-set="split"]'); await p.waitForTimeout(2500);
+    await p.click("#nav [data-section=countries]"); await p.click("#body [data-val=risk]"); await p.click("#by [data-val=true]"); await p.waitForTimeout(2500);
     has(await text(p, "#body"), "Sinaloa"); has(await text(p, "#legend"), "Nothing recorded"); await shot(p, "regions");
+  });
+  await step("every region can be opened from the map, even with nothing recorded", async () => {
+    for (const [cc, land] of [["KZ", "Kazakhstan"], ["US", "United States"], ["AU", "Australia"]]) {
+      await p.evaluate(c => { location.hash = "country:" + c; }, cc); await p.waitForTimeout(1600); const m = await p.locator("#map").boundingBox(); await p.mouse.click(m.x + m.width / 2 + 70, m.y + m.height / 2 - 60); await p.waitForTimeout(500);
+      const id = decodeURIComponent(p.url()).split("#")[1] || ""; assert.match(id, /^region:/, `${land}: opened ${id}`); has(await text(p, "#insp"), land); if (cc === "US") await shot(p, "state");
+    }
+    await p.evaluate(() => { location.hash = "country:US"; }); await p.waitForTimeout(500); await p.locator("#insp summary", { hasText: "All 51 regions" }).click(); await p.locator("#insp .names button", { hasText: "Vermont" }).click(); has(await text(p, "#insp"), "Vermont", "United States");
+    await p.click("#layersbtn"); await p.locator("label", { has: p.locator("input[name=shade][value=home]") }).click(); await p.click("#layers [data-do=layers]"); await p.waitForTimeout(400); assert.equal(await p.getAttribute("#by [data-val=true]", "aria-pressed"), "true", "regions stay on for national shadings"); await p.click("#layersbtn"); await p.locator("label", { has: p.locator("input[name=shade][value=risk]") }).click(); await p.click("#layers [data-do=layers]");
+    await p.click("#nav [data-section=countries]"); if (!await p.locator("#body .risk").count()) await p.click("#nav [data-section=countries]"); await p.waitForTimeout(300);
   });
   await step("a region shows deaths, live internet and its own travel advice", async () => {
     await p.locator(".risk", { hasText: "Sinaloa" }).click(); await p.waitForTimeout(2500); const t = await text(p, "#insp");
@@ -44,7 +55,7 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     await p.evaluate(() => { location.hash = "country:CU"; }); await p.waitForTimeout(600); await p.locator("#insp [data-do=how]").click(); await p.waitForTimeout(300);
     const sums = () => p.evaluate(() => { const n = e => +e.textContent.replace("+", ""), l = [...document.querySelectorAll("#howeg ol>li")], b = l.map(x => n(x.querySelector(":scope>b"))); return { parts: b.slice(0, -1).reduce((a, x) => a + x, 0), total: b.at(-1), name: l.at(-1).innerText }; });
     let s = await sums(); has(s.name, "Cuba"); assert.ok(s.total > 0); assert.equal(Math.min(100, s.parts), s.total); await shot(p, "how");
-    await p.locator("#dlg details summary", { hasText: "Conflict" }).first().click(); has(await text(p, "#dlg"), "One report, 100 deaths 15.8", "Most that reports from one place can add 27"); await p.locator("#dlg details").first().scrollIntoViewIfNeeded(); await shot(p, "how-rules");
+    await p.locator("#dlg details summary", { hasText: "Conflict" }).first().click(); has(await text(p, "#dlg"), "Attack by another country 20", "Plus, for 100 deaths +13.3", "How bad, and how sure", "fifty stories about one attack count as one attack"); await p.locator("#dlg details").first().scrollIntoViewIfNeeded(); await shot(p, "how-rules");
     await p.selectOption("[data-local=how]", "region:MEX-2711"); s = await sums(); has(s.name, "Sinaloa"); assert.equal(Math.min(100, s.parts), s.total); has(await text(p, "#howeg"), "1,480 deaths"); assert.ok(await p.locator("#dlg details[open]").count(), "changing the example leaves the rules open");
     await p.click("#dlg [data-do=shut]"); await p.evaluate(() => { location.hash = "how"; }); await p.waitForTimeout(900); has(await text(p, "#dlg"), "How ratings work", "Countries compared with regions"); await p.click("#dlg [data-do=shut]");
   });
@@ -58,7 +69,7 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
   const { b, p, errs } = await open({ wait: 7000, flat: true });
   await step("everything but the map works without 3D graphics", async () => {
     has(await text(p, "#map"), "can't draw the map"); await p.click("#nav [data-section=feed]"); has(await text(p, "#body"), "Truck crash kills at least 41"); await p.locator(".story").first().click(); await p.waitForTimeout(300); has(await text(p, "#insp"), "newsroom");
-    await p.click("#nav [data-section=countries]"); await p.click("#body [data-val=risk]"); await p.click('#body [data-set="split"]'); await p.waitForTimeout(2000); await p.locator(".risk").first().click(); await p.click("#layersbtn"); await p.click('#layers [data-val="Disasters"]'); assert.deepEqual(errs.filter(e => !/webgl/i.test(e)), []);
+    await p.click("#nav [data-section=countries]"); await p.click("#body [data-val=risk]"); await p.click("#by [data-val=true]"); await p.waitForTimeout(2000); await p.locator(".risk").first().click(); await p.click("#layersbtn"); await p.click('#layers [data-val="Disasters"]'); assert.deepEqual(errs.filter(e => !/webgl/i.test(e)), []);
   });
   await b.close();
 }
