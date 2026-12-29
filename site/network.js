@@ -109,7 +109,8 @@ export function quietSpots({ drops = [], pops = [], regions = [] }, events, outa
   for (const q of spots) {
     q.score = q.signals.reduce((n, s) => n + s.weight, 0); q.kinds = new Set(q.signals.map(s => s.kind)).size;
     // Something nearby that happened up to two days before the drop, or since.
-    q.causes = q.known ? [] : [...outages, ...events].filter(e => (e.ongoing || e.time > q.since - 1728e5) && e.cat !== "health" && e.cat !== "drought")
+    q.causes = q.known ? [] : [...outages, ...events].filter(e => (e.ongoing || e.time > q.since - 1728e5) && e.cat !== "health" && e.cat !== "drought"
+        && (e.cat !== "incident" || /explo|blast|collaps|fire|sabotage|state of emergency|substation|power/i.test(e.title)))   // a bus crash doesn't take a city offline
       .map(e => ({ e, d: km(q, e) })).filter(({ e, d }) => e.cat === "quake" ? d < (e.mag >= 7 ? 600 : e.mag >= 6 ? 300 : e.mag >= 5 ? 120 : 0) : e.cat === "fire" ? d < 60 : q.signals.some(s => s.whole) || e.rough && e.cat === "outage" ? e.cc === q.cc : !e.rough && d < 250)
       .sort((a, b) => (b.e.cat === "outage") - (a.e.cat === "outage") || b.e.sev - a.e.sev || a.d - b.d).slice(0, 4);
   }

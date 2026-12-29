@@ -42,6 +42,8 @@ let q = net.quietSpots({ drops: [drop], pops: [pop] }, [], [cut]);
 assert.equal(q.length, 1); assert.equal(q[0].signals.length, 2); assert.equal(q[0].causes[0].e.title, cut.title);
 q = net.quietSpots({ drops: [drop] }, [{ cat: "quake", mag: 4.8, sev: 1, lon: -66, lat: 7, time: now - 3 * h }]);
 assert.equal(q[0].causes.length, 0, "a small earthquake shouldn't be offered as a reason");
+const near = title => net.quietSpots({ pops: [pop] }, [{ cat: "incident", sev: 1, title, lon: -66.9, lat: 10.5, time: now - 3 * h }])[0].causes.length;
+assert.equal(near("Four killed as jet crashes near airport"), 0); assert.equal(near("Explosion at power substation"), 1);
 
 // The outage server drops requests at random. A failed lookup must never lose the whole feed.
 const files = globalThis.fetch, s = Math.floor(now / 1000), calls = {};
