@@ -51,7 +51,9 @@ async function places() {
 async function build() {
   await places(); const { files, newest } = pick(await get(HOST + "/downloads/")); if (!newest) throw new Error("no data files listed");
   const events = []; for (const f of files) for (const e of rows(await get(HOST + f.path, { optional: f.optional }))) events.push(e);
-  console.log(`${events.length} events from ${files.length} files`); return tally(events, newest);
+  // The largest single entries, so an odd total can be traced from the deploy log.
+  const big = [...new Map(events.map(e => [e.id, e])).values()].sort((a, b) => b.best - a.best).slice(0, 25).map(e => `${e.best} ${e.country} / ${e.adm_1 || "no region"} / ${e.where_coordinates || ""} precision ${e.where_prec} (${e.latitude}, ${e.longitude}) ${e.date_start.slice(0, 10)} to ${e.date_end.slice(0, 10)}`);
+  console.log(`${events.length} events from ${files.length} files. Largest:\n  ${big.join("\n  ")}`); return tally(events, newest);
 }
 if (direct(import.meta.url)) {
   const d = await publish("deaths.json", build, check), l = Object.entries(d?.regions || {}).sort((a, b) => b[1][0] - a[1][0]), sum = o => Object.values(o).reduce((n, x) => n + x[0], 0);
