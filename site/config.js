@@ -3,7 +3,7 @@ export const NAME = "Dead Air";
 
 // News accounts on Bluesky. Headlines stream in live from these.
 export const OUTLETS = {
-  "reuters.com": "Reuters", "apnews.com": "AP", "afp.com": "AFP", "aljazeera.com": "Al Jazeera", "bloomberg.com": "Bloomberg", "euronews.com": "Euronews",
+  "reuters.com": "Reuters", "apnews.com": "AP", "aljazeera.com": "Al Jazeera", "bloomberg.com": "Bloomberg", "euronews.com": "Euronews",
   "theguardian.com": "The Guardian", "npr.org": "NPR", "cnn.com": "CNN", "nbcnews.com": "NBC News", "cbsnews.com": "CBS News", "cnbc.com": "CNBC", "usatoday.com": "USA Today",
   "nytimes.com": "New York Times", "washingtonpost.com": "Washington Post", "wsj.com": "Wall Street Journal", "latimes.com": "Los Angeles Times", "nypost.com": "New York Post", "newsweek.com": "Newsweek",
   "politico.com": "Politico", "axios.com": "Axios", "thehill.com": "The Hill", "seattletimes.com": "Seattle Times", "kuow.org": "KUOW",

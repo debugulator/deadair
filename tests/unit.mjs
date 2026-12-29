@@ -75,7 +75,7 @@ assert.equal(an.standing({ tier: 1, names: ["Mexican drug war"] }), "Cartel and 
 assert.match(an.standing({ tier: 1, names: ["Russo-Ukrainian war"] }), /^Major armed conflict \(Russo-Ukrainian war\)/); assert.match(an.standing({ tier: 2 }), /^Armed conflict: 1,000/);
 const rs = an.rate({ events: [rep("CU", "Havana, Cuba", 4, 5, 6), rep("UA", "Kyiv, Ukraine", 8, 30, 6), { id: "eq", cat: "quake", mag: 3.6, sev: 1, src: "USGS", cc: "JP", time: now }], quiet: [], wars: { UA: { tier: 1 } }, markets: ms }, now), by = Object.fromEntries(rs.map(r => [r.cc, r]));
 assert.ok(by.CU.change >= 15 && by.CU.score < 60, "Cuba " + JSON.stringify([by.CU.change, by.CU.score])); assert.ok(by.UA.score > by.CU.score); assert.ok(!by.JP, "a small quake isn't a risk"); assert.ok(!by.US);
-for (const r of rs) { assert.ok(r.score <= 100); assert.equal(r.score, r.parts.reduce((n, p) => n + p.pts, 0)); assert.ok(r.parts.every(p => p.why.length)); }
+for (const r of rs) { for (const p of r.parts) assert.ok(Math.abs(p.items.reduce((n, i) => n + i.pts, 0) - p.raw) < 1e-6 && Math.round(Math.min(p.raw, p.max)) === p.pts, "the reasons add up to the points"); assert.ok(r.score <= 100); assert.equal(r.score, r.parts.reduce((n, p) => n + p.pts, 0)); assert.ok(r.parts.every(p => p.why.length)); }
 assert.ok(an.brief({ ratings: rs, events: [], quiet: [], markets: ms }, now)[0].text.startsWith("Cuba is rising fastest"));
 assert.ok(!an.brief({ ratings: [{ ...by.UA, change: 20 }], events: [], quiet: [], markets: [] }, now)[0].text.includes("deaths this year"), "a long-running war isn't why today changed");
 

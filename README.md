@@ -47,6 +47,7 @@ npm run test:browser
 
 - **Rename it:** change `NAME` in `site/config.js`, and the title in `site/index.html`.
 - **Add a news account:** add its Bluesky handle to `OUTLETS` in `site/config.js`.
+- **Change the scoring:** edit `site/intel/rules.js`. The "How ratings work" page reads the same numbers.
 - **Add a feed:** write a function in `site/feeds/sources.js` that returns events, add it to `EVENT_FEEDS`, and add its host to the policy in `site/index.html`. The feed has to allow requests from browsers (CORS) and need no key.
 
 ## Sources

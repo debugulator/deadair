@@ -170,7 +170,7 @@ export function deaths(s) {
 }
 
 // Reaction and analysis: about an emergency, but not news of one.
-const TALK = /\b(explain(s|ed|er)?|analy[sz](es|ed|is)|why|how|what to know|briefing|opinion|critici[sz]\w*|condemn\w*|protest\w*|react\w*|hail(s|ed)?|celebrat\w*|defend(s|ed)|summon(s|ed)|polls?|survey|support for|senators?|senate|congress\w*|democrats?|democratic leader|republicans?|lawmakers|dollar|markets?|experts?|dissident|correspondent|foreign minister|diplomat\w*|remain calm|suggest(s|ed)|hints?|legality|speaks|discuss\w*)\b/i;
+const TALK = /\b(explain(s|ed|er)?|analy[sz](es|ed|is)|why|how|what to know|briefing|opinion|critici[sz]\w*|condemn\w*|protest\w*|react\w*|hail(s|ed)?|celebrat\w*|defend(s|ed)|summon(s|ed)|polls?|survey|support for|senators?|senate|congress\w*|democrats?|democratic leader|republicans?|lawmakers|dollar|markets?|experts?|dissident|correspondent|foreign minister|diplomat\w*|remain calm|suggest(s|ed)|hints?|legality|speaks|discuss\w*|solidarity|in talks|rais(?:es|ing) questions?|misinformation|commentary|has fined|arms production)\b/i;
 
 /** Turn a headline into a report: what kind of thing, where, and how bad. */
 export function report(h) {
@@ -204,12 +204,14 @@ export function groupReports(reports) {
 
 /* ---------- Bluesky ---------- */
 
+/** Some accounts mark every post as English. Four or more common French, Spanish, German or Portuguese words mean it isn't. */
+export const foreign = s => (s.match(/(?<![\p{L}'’])(?:les|une|dans|après|contre|pour|sur|avec|vont|est|sont|qui|aux|los|las|una|para|por|del|con|que|der|die|das|und|ist|nicht|mit|von|auf|não|uma|dos)(?![\p{L}])/gu) || []).length >= 4;
 const BSKY = "https://public.api.bsky.app/xrpc/", link = (did, rkey) => `https://bsky.app/profile/${did}/post/${rkey}`;
 function headline(rec, outlet, url, time) {
   if (rec.langs?.length && !rec.langs.some(l => l.startsWith("en"))) return null;
   const ext = rec.embed?.external; let text = (rec.text || "").replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, "").replace(/https?:\/\/\S+|\b[\w-]+(\.[\w-]+)+\/\S*/g, "").replace(/\s*(Follow live updates|Read more( updates)?|Read more here|More here|Watch|Details):?\s*$/i, "").replace(/\s+/g, " ").trim();
   if (ext?.title && (text.length < 25 || !text)) text = ext.title;
-  return text ? report({ text: cut(text, 280), url: /^https?:/.test(ext?.uri || "") ? ext.uri : url, outlet, time, live: true }) : null;
+  return text && !foreign(text) ? report({ text: cut(text, 280), url: /^https?:/.test(ext?.uri || "") ? ext.uri : url, outlet, time, live: true }) : null;
 }
 /** Loads recent headlines, then keeps a live connection open. */
 export async function headlines(onItems, onState) {

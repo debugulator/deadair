@@ -40,6 +40,14 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     await p.click("#nav [data-section=overview]"); has(await text(p, "#body"), "13 of 40 goals carried out, 13 under way"); await p.locator('[data-open="plan:p2025"]').first().click(); await p.waitForTimeout(400); const t = await text(p, "#insp");
     has(t, "49% by the tracker's own measure", "14 not started", "What counts towards the US rating", "These goals fit the five warning signs", "On their own they add"); await p.locator('[data-part="second"] summary').click(); has(await text(p, "#insp"), "28 of 58 proposals", "comes to 30"); await p.locator('[data-part="goals"] summary').click(); await p.waitForTimeout(300); has(await text(p, "#insp"), "Goal with <img"); await shot(p, "plan");
   });
+  await step("how a rating adds up is explained, for countries and regions", async () => {
+    await p.evaluate(() => { location.hash = "country:CU"; }); await p.waitForTimeout(600); await p.locator("#insp [data-do=how]").click(); await p.waitForTimeout(300);
+    const sums = () => p.evaluate(() => { const n = e => +e.textContent.replace("+", ""), l = [...document.querySelectorAll("#howeg ol>li")], b = l.map(x => n(x.querySelector(":scope>b"))); return { parts: b.slice(0, -1).reduce((a, x) => a + x, 0), total: b.at(-1), name: l.at(-1).innerText }; });
+    let s = await sums(); has(s.name, "Cuba"); assert.ok(s.total > 0); assert.equal(Math.min(100, s.parts), s.total); await shot(p, "how");
+    await p.locator("#dlg details summary", { hasText: "Conflict" }).first().click(); has(await text(p, "#dlg"), "One report, 100 deaths 15.8", "Most that reports from one place can add 27"); await p.locator("#dlg details").first().scrollIntoViewIfNeeded(); await shot(p, "how-rules");
+    await p.selectOption("[data-local=how]", "region:MEX-2711"); s = await sums(); has(s.name, "Sinaloa"); assert.equal(Math.min(100, s.parts), s.total); has(await text(p, "#howeg"), "1,480 deaths"); assert.ok(await p.locator("#dlg details[open]").count(), "changing the example leaves the rules open");
+    await p.click("#dlg [data-do=shut]"); await p.evaluate(() => { location.hash = "how"; }); await p.waitForTimeout(900); has(await text(p, "#dlg"), "How ratings work", "Countries compared with regions"); await p.click("#dlg [data-do=shut]");
+  });
   await step("hostile text and scripts are stopped", async () => {
     assert.equal(await p.evaluate(() => { try { document.body.insertAdjacentHTML("beforeend", "<img src=x onerror=window.__w=1>"); } catch { /* blocked outright */ } return document.querySelectorAll("img[src=x]").length; }), 0);
     assert.equal(await p.evaluate(() => fetch("https://evil.example/steal").then(() => "sent", () => "blocked")), "blocked"); assert.equal(await p.evaluate(() => window.__w), undefined);
@@ -56,7 +64,8 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
 }
 for (const [w, h] of [[390, 844], [320, 640], [844, 390], [768, 1024], [901, 700], [1180, 760]]) { // Phones, tablets and narrow windows
   const { b, p, errs } = await open({ wait: 5000, size: { width: w, height: h }, touch: w < 901, dpr: w < 500 ? 2 : 1 });
-  await step(`fits ${w} by ${h}`, async () => { await p.locator(".risk").first().click(); await p.waitForTimeout(700); assert.equal(await overflow(p), 0); assert.deepEqual(errs, []); if (w === 390) { await p.evaluate(() => { location.hash = "region:MEX-2711"; }); await p.waitForTimeout(3000); has(await text(p, "#insp"), "Sinaloa", "1,480 deaths"); assert.equal(await overflow(p), 0); await shot(p, "phone-region"); } });
+  await step(`fits ${w} by ${h}`, async () => { await p.locator(".risk").first().click(); await p.waitForTimeout(700); assert.equal(await overflow(p), 0); assert.deepEqual(errs, []); if (w === 390) { await p.evaluate(() => { location.hash = "region:MEX-2711"; }); await p.waitForTimeout(3000); has(await text(p, "#insp"), "Sinaloa", "1,480 deaths"); assert.equal(await overflow(p), 0); await shot(p, "phone-region"); }
+    await p.evaluate(() => { location.hash = "how:country:CU"; }); await p.waitForTimeout(700); has(await text(p, "#howeg"), "Cuba"); assert.ok(await p.evaluate(() => { const d = document.querySelector("#dlg"); return d.scrollWidth <= d.clientWidth; }), "the explainer fits"); if (w < 400) await shot(p, "how-" + w); });
   await b.close();
 }
 done(); console.log(steps.join("\n"));

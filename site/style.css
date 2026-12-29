@@ -119,3 +119,12 @@ dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);bo
 .clash strong::before{content:"≠";color:var(--warm);margin-right:7px}.clash.old{opacity:.8}.tbl td small{display:block;color:var(--soft);font-size:13.5px}.why{color:#ffb266}
 .nomap{max-width:340px;margin:22vh auto 0;padding:0 20px;color:var(--soft);line-height:1.45}.nomap strong{display:block;color:var(--text);margin-bottom:4px}.no-map .zoom,.no-map .foot{display:none}
 .empty{overflow-wrap:anywhere}
+
+/* How ratings work */
+.pick{display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:600}.pick span{white-space:nowrap}.pick select{flex:0 1 320px;min-width:0}
+.fall{margin:14px 0 4px;--lines:linear-gradient(var(--line) 0 0) 15% 0/1px 100% no-repeat,linear-gradient(var(--line) 0 0) 35% 0/1px 100% no-repeat,linear-gradient(var(--line) 0 0) 60% 0/1px 100% no-repeat}
+.ax{position:relative;height:38px;font-size:13px;line-height:1.25;color:var(--soft)}.ax span{position:absolute;bottom:4px;padding-left:5px;border-left:1px solid var(--line)}.ax b{display:block;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.fall ol,.fall ul{list-style:none;margin:0;padding:0}.fall ol>li{display:grid;grid-template-columns:1fr auto;gap:3px 12px;align-items:baseline;padding:10px 0 8px;border-top:1px solid var(--line)}.fall ol>li>span{font-weight:650}.fall ol>li>b{font-size:17px;font-variant-numeric:tabular-nums}
+.ft{grid-column:1/3;display:block;position:relative;height:14px;border-radius:3px;background:var(--lines),var(--raise);overflow:hidden}.ft i{position:absolute;top:0;bottom:0;background:var(--c);border-radius:2px}
+.fall ul{grid-column:1/3;padding-top:3px}.fall ul li{display:flex;justify-content:space-between;gap:16px;color:var(--soft);font-size:14px;line-height:1.38;padding:2px 0}.fall ul b{font-weight:400;font-variant-numeric:tabular-nums}.fall small{grid-column:1/3;font-size:14px}.fall .sum{border-top:2px solid var(--soft)}
+dialog details:first-of-type{margin-top:6px}dialog details p{margin-top:8px}.vs{margin:8px 0 10px}.vs th{font-weight:600;text-align:left;padding:9px 12px 7px 0;vertical-align:baseline;border-top:1px solid var(--line)}.vs tr:first-child th{border-top:0;color:var(--soft)}.vs td,.vs td:last-child{text-align:left;color:var(--text);padding:9px 12px 7px 0}

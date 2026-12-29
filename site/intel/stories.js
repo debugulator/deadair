@@ -9,10 +9,10 @@ const SAME = { airstrike: "strike", airstrikes: "strike", attack: "strike", bomb
 // Too common in this kind of news to show that two posts are about the same thing.
 const COMMON = new Set(["@US", "kill", "strike", "shoot", "police", "officer", "state", "injur", "trump", "militar", "military", "warn", "call", "claim", "critic", "civilian"]);
 // Opinion, sport, lifestyle and round-ups. They can be news, but they aren't breaking news.
-const SOFT = /^(commentary|opinion|analysis|review|podcast|watch|photos?|best of|in opinion|explainer|quiz)\b|\bin opinion\b|\|\s*[A-Z][\p{L}'’.-]+(?: [A-Z][\p{L}'’.-]+){1,2}(?:\s*\||$)|\|\s*editorial|\b(podcast|recipes?|horoscope|crossword|album|box office|tv tonight|gift guide|celebrity|netflix|super bowl|playoffs?|touchdowns?|quarterback|nba|nfl|nhl|mlb|premier league|champions league|cricket|test match|goalscorer|points and|rebounds|innings|grand slam|coach|concussion|soccer star|holiday bowl|rose bowl|guitarist|gone cold|cold case|charts that|visual stories|in maps|year in (?:review|pictures|photos)|defined the year|celtics|lakers|warriors|here's what to know|things to know|takeaways)\b/iu;
+const SOFT = /^(commentary|opinion|analysis|review|podcast|watch|photos?|best of|in opinion|explainer|quiz)\b|\bin opinion\b|\|\s*[A-Z][\p{L}'’.-]+(?: [A-Z][\p{L}'’.-]+){1,2}(?:\s*\||$)|\|\s*editorial|\b(podcast|recipes?|horoscope|crossword|album|box office|tv tonight|gift guide|celebrity|netflix|super bowl|playoffs?|touchdowns?|quarterback|nba|nfl|nhl|mlb|premier league|champions league|cricket|test match|goalscorer|points and|rebounds|innings|grand slam|coach|concussion|soccer star|holiday bowl|rose bowl|guitarist|gone cold|cold case|charts that|graphics (?:desk|team)|our photographers|visual stories|in maps|year in (?:review|pictures|photos)|defined the year|celtics|lakers|warriors|here's what to know|things to know|takeaways)\b/iu;
 export const soft = t => SOFT.test(t);
 // Words that make a story urgent: harm to people, fighting, disasters, unrest, emergencies and things going down.
-const GRAVE = /\b(kill(s|ed)?|dead|deaths|death toll|shot (dead|and)|(was|were|been) shot|shooting|gunm[ae]n|attack(s|ed|ing)?|(air ?)?strikes?(?! (a )?(deal|agreement|balance|chord))|bomb(s|ed|ing|ings)?|missiles?|shelling|explosions?|exploded|blast|war|troops|warships?|invasion|invades?|riots?|unrest|clashes|tear gas|curfew|coup|martial law|state of emergency|evacuat\w+|collapsed?|rescuers?|crash(es|ed)?|derail(s|ed|ment)|(earth)?quake|storms?|nor.?easter|blizzard|hurricane|typhoon|cyclone|tornado(es)?|flood(s|ed|ing)?|wildfires?|erupt(s|ed|ion)|outbreak|epidemic|hostages?|outages?|blackouts?|cyber ?(attack|security incident)\w*|cease-?fire|hormuz|nuclear|airspace|protest(s|ers))\b|\bflights\b.{0,50}\b(cancel|ground|halt)/i;
+const GRAVE = /\b(kill(s|ed)?|dead|deaths|death toll|shot (dead|and)|(was|were|been) shot|shooting|gunm[ae]n|attack(s|ed|ing)?|(air ?)?strikes?(?! (a )?(deal|agreement|balance|chord))|bomb(s|ed|ing|ings)?|missiles?|shelling|explosions?|exploded|blast|war|troops|warships?|invasion|invades?|riots?|unrest|clashes|tear gas|curfew|coup|martial law|state of emergency|evacuat\w+|collapsed?|rescuers?|crash(es|ed)?|derail(s|ed|ment)|(earth)?quake|storms?|nor.?easter|blizzard|hurricane|typhoon|cyclone|tornado(es)?|flood(s|ed|ing)?|wildfires?|erupt(s|ed|ion)|outbreak|epidemic|hostages?|outages?|blackouts?|cyber[- ]?(attack|security incident)\w*|data breach|hack(ed|ers)|retaliat\w+|cease-?fire|hormuz|nuclear|airspace|protest(s|ers))\b|\bflights\b.{0,50}\b(cancel|ground|halt)/i;
 const LABOUR = /\b(workers?|unions?|nurses|teachers|pilots|walkout|pay dispute)\b.{0,60}\bstrikes?\b|\bstrikes?\b.{0,40}\b(workers?|unions?|pay|wages)\b/i;
 const MONEY = /\b(pmi|bonds?|stakes?|ipo|shares|stocks|profits?|earnings|fx|hedging|investors?|manufacturing|gdp|inflation|interest rates?|yuan|rupee|exports?|tariffs?|space launches)\b/i;
 export const grave = t => GRAVE.test(t) && !LABOUR.test(t) && !soft(t);
@@ -62,10 +62,10 @@ export function group(posts) {
   return [...big.values(), ...out];
 }
 
-const WIRE = new Set(["Reuters", "AP", "AFP"]);
+const WIRE = new Set(["Reuters", "AP"]);
 /** The headline that says it best: close to what everyone is saying, recent, and written as a headline. */
 function lead(g, now) {
-  const n = size(g.c), rate = ({ p, v, n: m }) => dot(v, g.c) / (m * n) + (WIRE.has(p.outlet) ? .12 : 0) + .25 * Math.exp(-(now - p.time) / (8 * H)) - (p.text.length > 150 ? .15 : 0) - (/[?…]\s*$|^["“‘']|\blive$/i.test(p.text) ? .2 : 0) - (p.talk ? .15 : 0) + (grave(p.text) ? .3 : 0) - (MONEY.test(p.text) ? .3 : 0);
+  const n = size(g.c), rate = ({ p, v, n: m }) => dot(v, g.c) / (m * n) + (WIRE.has(p.outlet) ? .12 : 0) + .25 * Math.exp(-(now - p.time) / (8 * H)) - (p.text.length > 150 ? .15 : 0) - (/[?…:]\s*$|^["“‘']|\blive$|\b(?:is|are) (?:tracking|following)\b/i.test(p.text) ? .2 : 0) - (p.talk ? .15 : 0) + (grave(p.text) ? .3 : 0) - (MONEY.test(p.text) ? .3 : 0);
   return g.docs.reduce((a, b) => rate(b) > rate(a) ? b : a).p;
 }
 /** Remove link stubs and trailing "live" from a headline. */
@@ -74,8 +74,8 @@ const clean = t => t.replace(/\s*(📷|📸|🎥).*$/su, "").replace(/\s*\b[\w-]
 /** Where a story is: the place in its headline, or the one its posts name most. */
 function where(top, items) {
   const own = top.place || findPlace(top.text); if (own && (!own.rough && own.cc !== "US" || own.wide || own.name.includes(","))) return own;
-  const n = new Map(); for (const { place: p } of items) if (p && (p.cc !== "US" || p.name.includes(","))) { const x = n.get(p.name) || n.set(p.name, { p, n: 0 }).get(p.name); x.n++; }
-  return [...n.values()].sort((a, b) => b.n - a.n)[0]?.p || own || null;
+  const n = new Map(), named = items.filter(i => i.place).length; for (const { place: p } of items) if (p && (p.cc !== "US" || p.name.includes(","))) { const x = n.get(p.name) || n.set(p.name, { p, n: 0 }).get(p.name); x.n++; }
+  const best = [...n.values()].sort((a, b) => b.n - a.n)[0]; return best && best.n * 3 >= named && best.n * 5 >= items.length ? best.p : own || null;   // one stray mention in a big story doesn't place it
 }
 const HARD = { conflict: 1.6, disaster: 1.6, outage: 1.6, incident: 1.4 };
 
@@ -91,7 +91,7 @@ export function stories(news, { events = [], shared = [], now = Date.now() } = {
     const near = links.filter(l => g.rolling ? l.t.has("@" + g.rolling) : [...l.t.keys()].filter(k => g.c.has(k) && k !== "@US").length >= 3).map(l => l.s), sharers = near.reduce((n, s) => n + s.accounts, 0);
     const heat = [...latest.values()].reduce((n, t) => n + Math.exp(-(now - t) / (5 * H)), 0) * (HARD[kind] || 1) * (urgent ? 1 : .5) + Math.log2(1 + sharers) * .15 + Math.min(1, Math.max(0, ...items.map(i => i.deaths || 0)) / 40);
     return { id: first.url, title: tidy(top.text), url: top.url, by: top.outlet, items, outlets, first: first.time, last: items[0].time, kind, place: where(top, items), urgent, claims, official: event ? { src: event.src, id: event.id } : null, sharers, links: near.slice(0, 5), rolling: g.rolling || null, heat };
-  }).filter(s => s.outlets.length >= 5 || s.urgent && s.outlets.length > 1 || s.kind && s.items.some(i => i.kind && !i.talk) && now - s.first < 8 * H).sort((a, b) => b.heat - a.heat).slice(0, 60);
+  }).filter(s => s.outlets.length >= 8 || s.urgent && s.outlets.length > 1 || s.kind && s.items.some(i => i.kind && !i.talk) && now - s.first < 8 * H).sort((a, b) => b.heat - a.heat).slice(0, 60);
 }
 /** How well supported a story is, in words. Several newsrooms can be repeating one source, so this never says "confirmed". */
 export function standing(s) {

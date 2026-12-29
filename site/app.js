@@ -20,7 +20,8 @@ import * as details from "./ui/details.js";
 import { drawStrip, setTime, play, live } from "./ui/strip.js";
 import { initSearch, focusSearch } from "./ui/search.js";
 import { glyph } from "./ui/parts.js";
-import { ABOUT, HOW } from "./ui/about.js";
+import { ABOUT } from "./ui/about.js";
+import * as rules from "./ui/how.js";
 
 const $ = s => document.querySelector(s), say = t => $("#live").textContent = t;
 document.title = document.title.replace(/^[^:]+/, NAME); $("#name").textContent = NAME;
@@ -72,12 +73,15 @@ function section(k, tab) { if (!Object.hasOwn(SECTIONS, k)) return; if (k === S.
 function toggleLayers(show = $("#layers").hidden) { $("#layers").hidden = !show; $("#layersbtn").setAttribute("aria-expanded", show); document.body.classList.toggle("layering", show); if (show) { drawLayers(); $("#layers").querySelector("button").focus(); } }
 function openIt(r) { if (!r) return details.openRef(null); if (details.openRef(r)) { if (phone()) sheet("half"); toggleLayers(false); $("#insp").focus({ preventScroll: true }); } }
 function dialog(t, body) { const d = $("#dlg"); d._last = null; render(d, html`<div class="pophead"><h2>${t}</h2><button class="icon" data-do="shut" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>${body}`); if (!d.open) d.showModal(); }
+/** The page on how ratings work. ref picks the country or region used as the example. */
+let example = ""; const explained = () => { if (!$("#howeg")) return; render($("#howpick"), rules.picker(example)); render($("#howeg"), rules.example(example)); };
+function explain(ref) { example = ref || rules.subject()?.ref || ""; dialog("How ratings work", rules.how()); if (example.startsWith("region:") && !D.regional.length) DO["how-regions"](); else explained(); $("#dlg").scrollTop = 0; }
 let toastT; function toast(t) { let el = $("#toast"); if (!el) { el = document.createElement("div"); el.id = "toast"; el.setAttribute("role", "status"); document.body.append(el); } el.textContent = t; el.className = "on"; clearTimeout(toastT); toastT = setTimeout(() => el.className = "", 2600); }
 const copy = async (t, done) => { try { await navigator.clipboard.writeText(t); toast(done); } catch { dialog("Copy this", html`<textarea class="copy" rows="12" readonly>${t}</textarea>`); } };
 const layer = k => { S.layers = S.layers.includes(k) ? S.layers.filter(x => x !== k) : [...S.layers, k]; if (["heat", "lights", "photo"].includes(k)) gl.satellite(); if (k === "radar") gl.radar(); change(); };
 
 const DO = {
-  close: () => { details.openRef(null); }, shut: () => $("#dlg").close(), layers: () => toggleLayers(), how: () => dialog("How ratings work", HOW), play, live,
+  close: () => { details.openRef(null); }, shut: () => $("#dlg").close(), layers: () => toggleLayers(), how: ref => explain(ref || (/^(country|region):/.test(details.ref || "") ? details.ref : "")), "how-regions": () => loadRegional().then(() => { judge(); explained(); }, () => toast("Regions can't be loaded right now")), play, live,
   watch: cc => { const on = S.watch.includes(cc); S.watch = on ? S.watch.filter(x => x !== cc) : [...S.watch, cc]; toast(on ? "Removed from your watchlist" : "Added to your watchlist"); change(); },
   watchset: v => { const l = v === "top" ? D.ratings.slice(0, 5).map(r => r.cc) : WATCHSETS[+v]?.cc || []; S.watch = [...new Set([...S.watch, ...l])]; toast("Watchlist updated"); change(); },
   "unwatch-all": () => { S.watch = []; change(); },
@@ -107,7 +111,7 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("input", e => { const d = e.target.dataset; if (d.local === "q" || d.local === "host") { local[d.local] = e.target.value; if (d.local === "q") drawBody(); } if (e.target.id === "scrub") setTime(e.target.value); if (d.note) { const c = S.cases.find(c => c.id === d.note); if (c) { c.note = e.target.value.slice(0, 4000); save(); } } });
 document.addEventListener("change", e => {
-  const t = e.target, d = t.dataset;
+  const t = e.target, d = t.dataset; if (d.local === "how") { example = t.value; render($("#howeg"), rules.example(example)); return; }
   if (t.id === "win") { S.win = +t.value; live(); change(); } else if (t.id === "skyday" && /^\d{4}-\d\d-\d\d$/.test(t.value)) { gl.sky.day = t.value; gl.sky.back = null; gl.satellite(); drawLayers(); }
   else if (d.layer) layer(d.layer); else if (d.cat) { S.cats = t.checked ? [...S.cats, d.cat] : S.cats.filter(x => x !== d.cat); change(); } else if (d.set === "shade") set("shade", t.value); else if (d.set === "only" || d.set === "split") set(d.set, t.checked); else if (d.local === "watchOnly") { local.watchOnly = t.checked; drawBody(); }
 });
@@ -141,9 +145,9 @@ $("#alerts").onclick = async () => {
   const end = () => { if (!from) return; const h = from.h - from.moved, m = Math.abs(from.moved); from = null; document.body.classList.remove("dragging"); if (m > 4) sheet(h < innerHeight * .24 ? "peek" : h < innerHeight * .64 ? "half" : "full"); }; addEventListener("pointerup", end); addEventListener("pointercancel", end); }
 
 /* ---------- Links to a particular view ---------- */
-let pending = null;
-const readHash = () => { let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* broken link */ } if (h.startsWith("s:") && Object.hasOwn(SECTIONS, h.slice(2))) { S.section = h.slice(2); S.panel = true; } else if (/^(country|region|plan|story|event|quiet|node|plant|choke|link|g):.{1,300}$/.test(h)) pending = { r: h, until: Date.now() + 60000 }; };
-const tryPending = () => { if (!pending) return; if (details.openRef(pending.r) || Date.now() > pending.until) pending = null; };
+let pending = null, askHow = null;
+const readHash = () => { let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* broken link */ } const m = h.match(/^how(?::(country:[A-Z]{2}|region:[^:]{1,40}))?$/); if (m) askHow = { r: m[1] || "", until: Date.now() + 20000 }; else if (h.startsWith("s:") && Object.hasOwn(SECTIONS, h.slice(2))) { S.section = h.slice(2); S.panel = true; } else if (/^(country|region|plan|story|event|quiet|node|plant|choke|link|g):.{1,300}$/.test(h)) pending = { r: h, until: Date.now() + 60000 }; };
+const tryPending = () => { if (askHow !== null && (D.ratings.length > 5 || Date.now() > askHow.until)) { const r = askHow.r; askHow = null; explain(r); } if (!pending) return; if (details.openRef(pending.r) || Date.now() > pending.until) pending = null; };
 on("route", () => { if (!pending) history.replaceState(null, "", details.ref ? "#" + encodeURIComponent(details.ref) : location.pathname + location.search); });
 addEventListener("hashchange", () => { readHash(); tryPending(); change(); });
 

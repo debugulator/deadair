@@ -27,7 +27,7 @@ for (const [text, want] of [
 ]) assert.equal(geo.findPlace(text)?.name ?? null, want, text);
 
 /* Scoring */
-assert.equal(R.toll(10), 0); assert.equal(Math.round(R.toll(100)), 18); assert.equal(R.toll(1000), 36); assert.equal(R.toll(50000), 36); assert.equal(R.toll(0), 0);
+{ const { tollPoints: t } = await import("../site/intel/rules.js"); assert.equal(t(10), 0); assert.equal(Math.round(t(100)), 18); assert.equal(t(1000), 36); assert.equal(t(50000), 36); assert.equal(t(0), 0); }
 const ev = (o, ...dead) => ({ id: "rep:" + o.place, src: "News reports", cat: "conflict", sev: 2, title: "Attack", time: now - h, items: dead.map((d, i) => ({ text: "r" + i, time: now - h * (i + 1), deaths: d })), ...o });
 const D = { deaths: { from: "2026-01", to: "2026-11", unplaced: {}, regions: { "MEX-2711": [1480, 600, []], "MEX-2706": [140, 90, []], "NGA-2839": [3, 1, []] } },
   events: [ev({ place: "Culiacán, Mexico", cc: "MX", lon: -107.4, lat: 24.8 }, 8, 2), ev({ place: "Mexico", cc: "MX", lon: -102, lat: 23, rough: true }, 90), ev({ place: "Darfur, Sudan", cc: "SD", lon: 25, lat: 13.5 }, 40)],

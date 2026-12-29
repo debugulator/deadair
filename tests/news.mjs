@@ -6,7 +6,7 @@ import fs from "node:fs";
 const site = new URL("../site/", import.meta.url);
 globalThis.fetch = async u => Response.json(JSON.parse(fs.readFileSync(new URL(u, site))));
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-const geo = await import("../site/core/geo.js"), src = await import("../site/feeds/sources.js"), net = await import("../site/feeds/network.js"), N = await import("../site/intel/stories.js"), S = await import("../site/intel/status.js"), home = await import("../site/intel/home.js"), plan = await import("../site/intel/blueprint.js"), an = await import("../site/intel/analysis.js"), R = await import("../site/intel/regional.js"), A = await import("../site/core/areas.js");
+const geo = await import("../site/core/geo.js"), src = await import("../site/feeds/sources.js"), net = await import("../site/feeds/network.js"), N = await import("../site/intel/stories.js"), S = await import("../site/intel/status.js"), home = await import("../site/intel/home.js"), plan = await import("../site/intel/blueprint.js"), an = await import("../site/intel/analysis.js"), R = await import("../site/intel/regional.js"), A = await import("../site/core/areas.js"), rules = await import("../site/intel/rules.js");
 await geo.loadGeo(); const now = Date.now(), M = 6e4, H = 36e5;
 let id = 0; const post = (outlet, mins, text) => src.report({ text, outlet, time: now - mins * M, url: "https://x.example/" + ++id, live: true });
 
@@ -27,7 +27,7 @@ const lone = find(l, /Kharkiv/); assert.equal(N.standing(lone).text, "Only Kyiv 
 for (const re of [/Chris Mullin/, /COMMENTARY/, /Cornell/, /space launches/]) assert.ok(!find(l, re), re + " isn't breaking news");
 
 /* Headlines from 29 December 2026: what belongs in Breaking and what doesn't */
-const pair = (a, b, m = 60) => [post("Reuters", m, a), post("CNN", m + 30, b || a)], real = [
+const rooms6 = t => ["Reuters", "AP", "CNN", "NPR", "Politico", "NBC News"].map((o, i) => post(o, 20 + i * 9, t)), pair = (a, b, m = 60) => [post("Reuters", m, a), post("CNN", m + 30, b || a)], real = [
   ...["India's high FX hedging costs weigh on overseas borrowing, foreign inflows", "Lions safety Brian Branch exits game with back injury, concussion", "Bill Gates founds new global nonprofit, donates $10B", "Wrestling, fake facts and an egg-laying Santa. The Onion Holiday Bowl makes sports fun again", "Killers guitarist will undergo heart surgery, according to his wife", "DNA evidence from the 1970 killing of a 15-year-old girl in Colorado led to a man's arrest in the case that had gone cold for 56 years.", "Explore the Reuters graphics team's 2026 in maps, charts and visual stories, from finance and football to fires and floods.", "Trump signs law to boost retirement benefits for combat-injured veterans", "Wife of Mexican soccer star Julián Quiñones, Ana Gabriela Amato, dies", "Nurses at three hospitals vote to strike over pay"].flatMap(t => pair(t)),
   ...pair("Six people were shot in what is believed to be a targeted attack at a Sikh temple in California's San Joaquin Valley, authorities say."), ...pair("Trump says U.S. has 'total control' of Hormuz as Iran questions Washington's commitment to talks"),
   ...pair("Several dead as powerful storm hits East Coast with rain and snow", "More than 2,000 flights today have been delayed or canceled as a ferocious nor'easter batters the East Coast. Follow live updates."), post("NPR", 20, "Powerful nor'easter hits East Coast, at least five dead"),
@@ -35,6 +35,14 @@ const pair = (a, b, m = 60) => [post("Reuters", m, a), post("CNN", m + 30, b || 
 assert.deepEqual(l.map(s => s.items[0].text.match(/Sikh|Hormuz|East Coast/)?.[0]).sort(), ["East Coast", "Hormuz", "Sikh"], l.map(s => s.title).join(" / ")); assert.equal(find(l, /East Coast/).outlets.length, 3); assert.match(find(l, /Sikh/).place.name, /California/);
 { const m = N.stories([...real, post("AP", 30, "Powerful storm hits California, rain and snow batter the coast east of Fresno")], { now }); const { place } = find(m, /East Coast/); assert.equal(place.cc, "US"); assert.ok(!place.name.includes(","), place.name); }
 assert.equal(N.tidy("BYD’s ability to sell an EV for less than $10,000 rests on a strategy that brings production of almost everything in-house. Its expansion into manufacturing in Europe will test it. 📷: A Person/Agency").endsWith("in-house."), true); assert.ok(N.grave("Strikes hit Havana") && !N.grave("Company strikes a deal"));
+
+/* Mistakes seen live on 29 December 2026 */
+assert.equal(home.sign("Wyoming Gov. Mark Gordon (R) on Monday declared a state of emergency and deployed the National Guard following a string of cyberattacks affecting state agencies"), null, "an emergency over hacking isn't a power grab");
+assert.equal(home.sign("The Iraqi Counter Terrorism Service seizes 181 drones at a warehouse in Baghdad, amid a crackdown on Kata'ib Hezbollah and other militias"), null);
+for (const t of ["President Vladimir Putin expressed Russia's “firm solidarity” with Cuban leader Miguel Diaz-Canel in talks a day after US military strikes", "Misinformation quickly circulates online in hours after US attack on Cuba", "A Russian court has fined a satirical blogger for two posts about Ukrainian drone attacks on Moscow"]) assert.ok(src.report({ text: t, outlet: "X", time: now, live: true }).talk, "reaction, not fighting: " + t);
+assert.ok(!src.report({ text: "Ukrainian drones attack a helicopter plant in Rostov-on-Don, Russia", outlet: "X", time: now, live: true }).talk);
+assert.ok(src.foreign("Les prix de certains paquets de cigarettes, notamment les marques premium, vont augmenter dans les prochains mois")); assert.ok(!src.foreign("Protesters in Le Mans and La Paz call for elections as des Moines votes"));
+{ const m = N.stories([...rooms6("There is a new four-legged member of Pope Leo XIV's household."), ...rooms6("Google says attacker stole code of two Gemini AI models in data breach"), post("Reuters", 30, "Finance, football, fires and floods kept our graphics desk busy this year.")], { now }); assert.deepEqual(m.map(s => /Google/.test(s.title)), [true], m.map(s => s.title).join(" / ")); }
 
 /* A place many newsrooms cover at once becomes one rolling story, and one busy newsroom can't cause that */
 const rooms = ["Reuters", "AP", "CNN", "NPR", "Politico", "NBC News", "Al Jazeera", "New York Times"], cuba = ["US launches strikes on Cuba", "Cuba cuts diplomatic ties with the US", "Airlines halt flights to Cuba after strikes", "World leaders condemn strikes on Cuba", "Protests in Havana after the attack"];
@@ -67,8 +75,8 @@ assert.deepEqual(c.map(x => x.id), ["node:aws:eu-west-1", "country:VE", "node:aw
 /* Project 2025 goals that fit the warning signs */
 const goal = (k, status, date = "2025-03-01") => [k + "0000000000", "Agency", "Goal " + k, status, date, [], 0], bp = { goals: [goal("2d460b19", 2), goal("9e7cc183", 2), goal("c14c64d6", 1, ""), goal("3ee75d7d", 0, ""), goal("24fbafc4", 2)], subjects: [], updated: "2026-11-30" };
 const last = plan.lasting(bp); assert.deepEqual(last.map(x => [x.k, x.weight]), [["silence", 1], ["grip", 1], ["grip", .5]], "goals not started and ordinary policy don't count");
-assert.ok(Object.values(plan.MATCH).every(k => k in home.SIGNS)); assert.equal(home.worth(0), 0); assert.equal(home.worth(.5), 4); assert.equal(home.worth(1), 4); assert.equal(home.worth(20), 7);
-const base = { events: [], quiet: [], wars: {}, markets: [], reports: { wiki: [], news: [] } }, us = an.rate({ ...base, blueprint: bp }, now).find(r => r.cc === "US"), part = us.parts.find(p => p.key === "home"); assert.equal(part.pts, 9); assert.ok(part.why[0].includes("3 Project 2025 goals")); assert.equal(us.change, 0, "a lasting policy isn't a rise"); assert.equal(an.rate(base, now).length, 0);
+assert.ok(Object.values(plan.MATCH).every(k => k in home.SIGNS)); assert.equal(rules.signPoints(0), 0); assert.equal(rules.signPoints(.5), 4); assert.equal(rules.signPoints(1), 4); assert.equal(rules.signPoints(20), 7);
+const base = { events: [], quiet: [], wars: {}, markets: [], reports: { wiki: [], news: [] } }, us = an.rate({ ...base, blueprint: bp }, now).find(r => r.cc === "US"), part = us.parts.find(p => p.key === "home"); assert.equal(part.pts, 9); assert.deepEqual(part.why, ["Tightening grip on power, from 2 Project 2025 goals", "Silencing, from 1 Project 2025 goal"]); assert.equal(us.change, 0, "a lasting policy isn't a rise"); assert.equal(an.rate(base, now).length, 0);
 const p = home.pressure([], [], now, 14, false, last)[0]; assert.equal(p.last, 0); assert.equal(p.n, 0); assert.equal(p.lasting, 3);
 
 /* Warning signs in one state */

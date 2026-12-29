@@ -1,6 +1,7 @@
 // What governments are reported to be doing to their own people. The same rules apply to every country, and nobody starts with a score.
 import { findPlace, ctry } from "../core/geo.js";
 import { link } from "./relations.js";
+import { MAX, signPoints } from "./rules.js";
 
 const DAY = 864e5, STATE = "(?:police|security forces|troops|the army|army|soldiers|military|national guard|paramilitar\\w+|riot police|federal agents|authorities|government forces|junta)", CRITIC = "(?:opposition|activists?|protest(?:er|or)s?|demonstrators?|dissidents?|critics?|union leaders?|student leaders?|human rights (?:lawyers?|defenders?|groups?)|political prisoners?)";
 /** Five kinds of warning sign, roughly in the order they tend to appear. */
@@ -12,7 +13,7 @@ export const SIGNS = {
   grip: { name: "Tightening grip on power", what: "Coups, purges, banned parties, or term limits removed", re: /\b((?:military )?coup(?! d'état anniversary)|junta (?:seizes|extends|takes)|purges?|(?:scrap|remov|abolish|extend)\w* (?:presidential )?term limits?|ban(?:s|ned)? (?:the )?(?:\w+ ){0,3}(?:opposition|party|parties)|(?:opposition|party)\b.{0,20}\bbanned|(?:invalidat|disqualif|exclud|barr(?:s|ed)|block)\w*\b.{0,90}\b(?:candidate|candidacy|nomination|from (?:running|the (?:ballot|race|election)))|suspend\w* \d+ (?:senators|lawmakers|mps|opposition))\b/i },
 };
 // A storm emergency isn't a power grab, and an army fighting armed groups isn't a crackdown.
-const NATURE = /\b(storms?|floods?|flooding|wildfires?|bushfires?|fires?|earthquake|hurricane|typhoon|cyclone|blizzard|snow|drought|heat ?wave|landslide|outbreak|ebola|cholera|cybersecurity|cyber ?attack|power outage)\b/i, ARMED = /\b(militants?|insurgents?|jihadists?|gunmen|terrorists?|rebels?|cartel|gang|hostages?|islamic state|boko haram|al[- ]shabaab)\b/i, PAST = /\b(anniversary|decades? ago|in (19|200|201)\d|years after|commemorat\w+|film|documentary|book)\b/i, MINORS = /\b(under[- ]?1\d|younger than|aged? 1\d|children|minors|teenagers|age verification)\b/i, ENDS = /\b(lifts?|lifted|ends?|ended|reverses?|revok(?:es|ed)|releas(?:es|ed)|pardons?|acquit\w*)\b/i;
+const NATURE = /\b(storms?|floods?|flooding|wildfires?|bushfires?|fires?|earthquakes?|hurricanes?|typhoons?|cyclones?|blizzards?|snow|droughts?|heat ?waves?|landslides?|outbreaks?|ebola|cholera|cyber ?security|cyber[- ]?attacks?|hack(?:ed|ers?|ing)|ransomware|power (?:outage|cut)s?)\b/i, ARMED = /\b(militants?|insurgents?|jihadists?|gunmen|terrorists?|rebels?|cartel|gang|hostages?|militias?|hezbollah|hamas|islamic state|boko haram|al[- ]shabaab)\b/i, PAST = /\b(anniversary|decades? ago|in (19|200|201)\d|years after|commemorat\w+|film|documentary|book)\b/i, MINORS = /\b(under[- ]?1\d|younger than|aged? 1\d|children|minors|teenagers|age verification)\b/i, ENDS = /\b(lifts?|lifted|ends?|ended|reverses?|revok(?:es|ed)|releas(?:es|ed)|pardons?|acquit\w*)\b/i;
 
 /** Which warning sign a report describes, if any. */
 export function sign(text) {
@@ -33,14 +34,11 @@ export function warnings(reports, now = Date.now(), days = 14, trend = false) {
   }
   return out;
 }
-/** Points for one sign: 4 for the first report, up to 7 for several. */
-export const worth = n => n > 0 ? Math.min(7, 3 + Math.max(1, n)) : 0;
-
 /** Warning signs per country over the past two weeks. lasting holds policies already in force, as {cc, k, item, weight}, which stay until reversed. */
 export function pressure(reports, quiet = [], now = Date.now(), days = 14, trend = false, lasting = []) {
   const by = new Map(), get = cc => by.get(cc) || by.set(cc, { cc, name: ctry.get(cc).name, signs: {}, n: 0, last: 0, lasting: 0, weight: {} }).get(cc), put = (c, k, item, w = 1) => { (c.signs[k] ??= []).push(item); c.weight[k] = (c.weight[k] || 0) + w; };
   for (const { k, r, p } of warnings(reports, now, days, trend)) { const c = get(p.cc); put(c, k, r); c.n++; c.last = Math.max(c.last, r.time); }
   for (const { cc, k, item, weight } of lasting) if (item.time <= now) { const c = get(cc); put(c, k, item, weight); c.lasting++; }
   for (const q of quiet) for (const s of q.signals || []) if (s.whole && !s.weak && !q.known && q.since <= now && ctry.has(q.cc)) { const c = get(q.cc); put(c, "silence", { text: `Nationwide internet drop: ${s.says}`, url: s.url, outlet: "IODA", time: s.since, unsure: true }); c.last = Math.max(c.last, s.since); }
-  return [...by.values()].map(c => { const kinds = Object.keys(SIGNS).filter(k => c.signs[k]); return { ...c, kinds, level: Math.min(3, kinds.length), points: Math.min(20, Math.round(kinds.reduce((t, k) => t + worth(c.weight[k]), 0))) }; }).sort((a, b) => b.kinds.length - a.kinds.length || b.n - a.n || b.last - a.last);
+  return [...by.values()].map(c => { const kinds = Object.keys(SIGNS).filter(k => c.signs[k]); return { ...c, kinds, level: Math.min(3, kinds.length), points: Math.min(MAX.home, Math.round(kinds.reduce((t, k) => t + signPoints(c.weight[k]), 0))) }; }).sort((a, b) => b.kinds.length - a.kinds.length || b.n - a.n || b.last - a.last);
 }
