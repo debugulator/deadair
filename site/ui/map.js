@@ -8,6 +8,7 @@ import { actor } from "../intel/relations.js";
 import { breakdown, darkCountries } from "../intel/regional.js";
 import { shown } from "./filters.js";
 import { sourced } from "./parts.js";
+import { warningsFor, average, allWarned, shade } from "../intel/travel.js";
 
 const $ = s => document.querySelector(s), none = { type: "FeatureCollection", features: [] }, INK = "#141d30", DAY = 864e5;
 export let map, ready = false;
@@ -125,7 +126,7 @@ export function paintMap() {
     arcs.push({ type: "Feature", geometry: { type: "LineString", coordinates: c.pts }, properties: p }); if (l.type !== "clash" && l.type !== "incident") tips.push({ type: "Feature", geometry: { type: "Point", coordinates: c.pts.at(-1) }, properties: p });
   }
   setData("arcs", arcs); setData("tips", tips);
-  const cut = divide(), lv = { risk: () => D.ratings.map(r => [r.cc, r.level.sev]), advice: () => Object.values(D.advice).map(a => [a.cc, [0, 1, 1, 2, 3][a.level || 0]]), activity: () => D.activity.map(a => [a.cc, a.out >= 6 ? 3 : a.out >= 2 ? 2 : a.out ? 1 : 0]), home: () => D.home.map(h => [h.cc, h.level]), net: () => [...darkCountries(D.quiet, now())], wars: () => Object.entries(D.wars).map(([cc, w]) => [cc, w.tier === 1 ? 3 : 2]), none: () => [] }[S.shade]().filter(x => x[1] && !cut.split.has(x[0]));
+  const cut = divide(), lv = { risk: () => D.ratings.map(r => [r.cc, r.level.sev]), advice: () => allWarned(D).map(cc => [cc, shade(average(warningsFor(cc, D)))]), activity: () => D.activity.map(a => [a.cc, a.out >= 6 ? 3 : a.out >= 2 ? 2 : a.out ? 1 : 0]), home: () => D.home.map(h => [h.cc, h.level]), net: () => [...darkCountries(D.quiet, now())], wars: () => Object.entries(D.wars).map(([cc, w]) => [cc, w.tier === 1 ? 3 : 2]), none: () => [] }[S.shade]().filter(x => x[1] && !cut.split.has(x[0]));
   paintAreas(cut);
   map.setPaintProperty("shade", "fill-color", lv.length ? ["match", ["get", "cc"], ...lv.flatMap(([cc, l]) => [cc, TINT[l]]), "rgba(0,0,0,0)"] : "rgba(0,0,0,0)");
   for (const l of ["names", "towns", "area-names"]) map.setLayoutProperty(l, "visibility", on("places") ? "visible" : "none");
@@ -179,8 +180,8 @@ function paintAreas(cut) {
 }
 
 function legend() {
-  const split = divide().split.size, sw = (c, t) => html`<span><i style="background:${c}"></i>${t}</span>`, L = { risk: ["Watch", "Serious", "Severe"], advice: ["Parts of country", "All but essential", "All travel"], activity: ["1 event", "2 to 5", "6 or more"], home: ["1 sign", "2 signs", "3 or more"], net: ["Small drop", "Quarter or more", "Half or more"], wars: split ? ["25+ deaths", "100+", "1,000+"] : [null, "1,000+ deaths", "10,000+ deaths"] }[S.shade];
-  const names = { risk: "Risk", advice: "UK warns against", activity: "Actions abroad", home: "Warning signs at home", net: "Internet drop", wars: split ? "Deaths in a year" : "Deadliest conflicts" }, arcs = S.layers.includes("links") || S.section === "links";
+  const split = divide().split.size, sw = (c, t) => html`<span><i style="background:${c}"></i>${t}</span>`, L = { risk: ["Watch", "Serious", "Severe"], advice: ["Avoid parts", "Avoid non-essential", "Avoid all travel"], activity: ["1 event", "2 to 5", "6 or more"], home: ["1 sign", "2 signs", "3 or more"], net: ["Small drop", "Quarter or more", "Half or more"], wars: split ? ["25+ deaths", "100+", "1,000+"] : [null, "1,000+ deaths", "10,000+ deaths"] }[S.shade];
+  const names = { risk: "Risk", advice: "Travel warnings", activity: "Actions abroad", home: "Warning signs at home", net: "Internet drop", wars: split ? "Deaths in a year" : "Deadliest conflicts" }, arcs = S.layers.includes("links") || S.section === "links";
   render($("#legend"), html`${L ? html`<b>${names[S.shade]}</b>${L.map((t, i) => t && sw(TINT[i + 1], t))}` : ""}${split ? html`<span><i class="hatch"></i>Nothing recorded</span>` : ""}${arcs && D.links.length ? Object.entries({ attack: "Attack", clash: "Clash", diplomatic: "Diplomatic", incident: "Incident" }).filter(([k]) => D.links.some(l => l.type === k)).map(([k, t]) => html`<span><i class="ln" style="background:${LINKS[k][0]}"></i>${t}</span>`) : ""}`);
 }
 const HOME = [["OpenStreetMap", "https://www.openstreetmap.org/copyright"], ["OpenFreeMap", "https://openfreemap.org"], ["MapLibre", "https://maplibre.org"]];

@@ -22,7 +22,7 @@ tests/             checks logic, security and the whole site in a real browser
 
 Data flows one way: feeds, then intel, then ui. Feeds never touch the page, and ui never fetches events.
 
-Each push to `main` runs the tests, prepares the data and publishes `site/` to GitHub Pages. It also runs every Monday to pick up new data. If a source is down, the last good copy is kept. GitHub pauses the weekly run after 60 days without any commits, and any push starts it again.
+Each push to `main` runs the tests, prepares the data and publishes `site/` to GitHub Pages. It also runs every six hours to pick up new data. If a source is down, the last good copy is kept. GitHub pauses the weekly run after 60 days without any commits, and any push starts it again.
 
 ## Run it locally
 

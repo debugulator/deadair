@@ -4,6 +4,7 @@ import { pressure, SIGNS } from "./home.js";
 import { describe, severity, trust, naming, backing } from "./incidents.js";
 import { MAX, LABEL, RULES, fade, signPoints } from "./rules.js";
 import { lasting } from "./blueprint.js";
+import { warningsFor, average, allWarned } from "./travel.js";
 import { SEV, CHOKES } from "../config.js";
 
 const H = 36e5, DAY = 24 * H;
@@ -67,7 +68,7 @@ export function total(c) {
   c.score = cap(c.parts.reduce((n, p) => n + p.pts, 0), 100); return c;
 }
 /** Points per country at a moment in time. */
-function tally({ events, quiet, wars, markets, advice = {}, reports, blueprint }, now, trend) {
+function tally({ events, quiet, wars, markets, advice = {}, travel, reports, blueprint }, now, trend) {
   const out = new Map(), add = (cc, part, pts, why, repeats) => {
     if (!cc || !ctry.has(cc) || pts <= 0) return;
     const c = out.get(cc) || out.set(cc, { cc, raw: {}, why: {} }).get(cc);
@@ -84,7 +85,9 @@ function tally({ events, quiet, wars, markets, advice = {}, reports, blueprint }
   if (reports) for (const c of pressure([...reports.wiki, ...reports.news], quiet, now, RULES.sign.days, trend, lasting(blueprint))) for (const k of c.kinds) {
     const goals = c.signs[k].filter(i => i.plan).length; add(c.cc, "home", signPoints(c.weight[k]) * trust({ support: c.support[k] }), SIGNS[k].name + (goals ? `, from ${goals === c.signs[k].length ? "" : "reports and "}${goals} Project 2025 goal${goals === 1 ? "" : "s"}` : ""));
   }
-  if (!trend) for (const a of Object.values(advice)) if (a.level) add(a.cc, "advice", RULES.advice[a.level], "UK Foreign Office: " + a.words[0].toLowerCase());
+  if (!trend) for (const cc of allWarned({ advice, travel })) {
+    const l = warningsFor(cc, { advice, travel }, now).filter(w => !w.old), n = l.length; for (const w of l) if (average(l) >= .5) add(cc, "advice", w.pts / n, `${w.by}: ${w.words[0].toLowerCase()}${w.words.slice(1)}`);
+  }
   out.forEach(total);
   return out;
 }

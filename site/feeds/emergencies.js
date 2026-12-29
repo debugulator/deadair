@@ -13,7 +13,7 @@ const ENDS = /\b(?:lifts?|lifted|ends?|ended|ending|terminat\w+|rescind\w*|cance
 const ASKS = /\?|\b(what (?:happens|to know|is|you|new|the president|it means)|if (?:he|she|trump)|could|would|should|calls? (?:on|for)|urg(?:e|es|ed|ing)|demand\w*|asks?|asking|consider\w*|push(?:es|ing)?|wants?|requests?|seeks?|plead\w*|how|why|opinion|explain\w*|status|rally|(?:\d+|ten|five|two) years?|president|trump|biden|national emergency|anniversary)\b/i;
 const CAUSES = [["cyber", /\b(cyber\w*|cyber[- ]attacks?|hack\w*|ransomware|data breach|ai[- ](?:driven|powered) (?:cyber|attack)\w*)\b/i, "cyberattacks", "incident"], ["tornado", /\btornado(?:es)?\b/i, "tornadoes", "storm"], ["hurricane", /\b(hurricane|tropical storm|typhoon)\b/i, "a hurricane or tropical storm", "storm"], ["fire", /\b(wild ?fires?|bush ?fires?|fires?)\b/i, "wildfires", "fire"],
   ["storm", /\b(storms?|nor[’'‘]?easter|snow\w*|ice|blizzard|winter weather|wind\w*|tides?|heavy rain\w*|atmospheric river)\b/i, "storms", "storm"], ["flood", /\b(flood\w*|landslides?|mudslides?)\b/i, "flooding", "flood"], ["quake", /\bearthquakes?\b/i, "an earthquake", "quake"], ["blast", /\b(explosions?|detonat\w+|munitions|chemical|spill|derail\w*)\b/i, "an explosion or spill", "incident"],
-  ["outage", /\b(power (?:outages?|failure|cuts?)|blackouts?|without power|outages?)\b/i, "power outages", "incident"], ["water", /\b(water|drought)\b/i, "water supply", "incident"], ["health", /\b(outbreak|measles|virus|opioid\w*|overdose\w*|drugs?|health)\b/i, "public health", "incident"], ["unrest", /\b(protests?|riots?|unrest|violence|crime|shooting|immigration|ice raids?)\b/i, "unrest or crime", "incident"]];
+  ["outage", /\b(power (?:outages?|failure|cuts?)|blackouts?|generators?|without power|outages?)\b/i, "power outages", "incident"], ["water", /\b(water|drought)\b/i, "water supply", "incident"], ["health", /\b(outbreak|measles|virus|opioid\w*|overdose\w*|drugs?|health)\b/i, "public health", "incident"], ["unrest", /\b(protests?|riots?|unrest|violence|crime|shooting|immigration|ice raids?)\b/i, "unrest or crime", "incident"]];
 const WEATHER = new Set(["tornado", "hurricane", "storm", "flood"]), LAPSE = c => WEATHER.has(c) ? 14 : 30;   // days to assume one lasts when nobody says it ended
 const LOCAL = /\b(county|counties|city|town|village|borough|parish|hamlet|first nations?|cree nation|tribe|tribal|band|municipal\w*|district|local (?:state of )?emergency|state of local emergency|mayor|council)\b/i, STATEWIDE = /\b(governor|gov\.?|premier|statewide|province[- ]?wide|provincial|territorial|lieutenant governor|state of disaster emergency)\b/i;
 const SHORT = /^(bit\.ly|dlvr\.it|youtu\.be|(?:m\.)?youtube\.com|share\.google|reddit\.com|t\.co|buff\.ly|ow\.ly|trib\.al|x\.com|twitter\.com|facebook\.com|instagram\.com|(?:share\.)?newsbreak\.com|news\.google\.com|msn\.com|(?:news\.)?yahoo\.com|lnkd\.in|flip\.it|tiktok\.com)$/;
@@ -39,6 +39,9 @@ export function readDeclaration({ title, text = "", about = "" }) {
   const st = stateOf(title) || stateOf(text) || stateOf(about); if (!st) return null;
   const subject = title.split(/\b(?:declares?|declared|issues?|issued|proclaims?|extends?|lifts?|under|ends?)\b/i)[0].trim(), named = stateOf(subject), own = /\b([A-Z][\w'’.-]+(?: [A-Z][\w'’.-]+){0,3} (?:First Nation|Cree Nation|County|Parish|Tribe))\b/.exec(title)?.[1];
   const local = STATEWIDE.test(title) ? false : LOCAL.test(title) || !!subject && !named && !/^(state of|[a-z])/i.test(subject.replace(/^(The|A|An) /, "").slice(0, 8)) || !!subject && !named && /^[A-Z]/.test(subject) && !/\b(state|emergency|storm)\b/i.test(subject);
+  // "Sherrill declares a state of emergency" names a governor, not a town.
+  const person = local && !own && !named && !LOCAL.test(title) && (st.cc === "US" && /^[\w'’-]+$/.test(subject.replace(/^(?:BREAKING|UPDATE|JUST IN)\W+/i, "")) || new RegExp(`\\b(?:Gov\\.?|Governor|Premier)\\s+(?:[\\w.-]+\\s+){0,2}${(subject.match(/[\w-]+$/)?.[0] || "-")}\\b`, "i").test(text + " " + about));
+  if (person) return { st, local: false, cause: causeOf(title, text, about), ends, who: "" };
   return { st, local, cause: causeOf(title, text, about), ends, who: local ? own || (!named && subject.length < 40 ? subject.replace(/^(?:BREAKING|UPDATE|Watch)\W+/i, "") : "") : "" };
 }
 
@@ -49,6 +52,8 @@ export function declarations(articles, now = Date.now()) {
     const [cause] = d.cause, fam = WEATHER.has(cause) ? "weather" : cause, key = [d.st.cc, d.st.code, d.local, fam].join();
     if (d.ends) { const hit = open.get(key) || cause === "other" && [...open.values()].filter(o => o.st.code === d.st.code && o.st.cc === d.st.cc && o.local === d.local).at(-1); if (hit && a.time > hit.since) { hit.ended ??= a.time; hit.items.push(a); } continue; }
     let o = open.get(key);
+    // A headline that gives no reason is about the emergency already known there, and the reverse.
+    if (!o) { const same = [...open.values()].filter(x => x.st.code === d.st.code && x.st.cc === d.st.cc && x.local === d.local && !x.ended && a.time - x.last < 30 * DAY); o = cause === "other" ? same.at(-1) : same.find(x => x.cause[0] === "other"); if (o && cause !== "other") open.set(key, o); }
     // A second storm weeks later is a new declaration. A long-running cyberattack is the same one.
     if (!o || o.ended && a.time - o.ended > 12 * H && !/extend/i.test(a.title) || fam === "weather" && a.time - o.last > 6 * DAY) { o = { st: d.st, local: d.local, cause: d.cause, who: "", since: a.time, items: [], sources: new Set(), until: null }; open.set(key, o); out.push(o); }
     o.items.push(a); o.last = a.time; if (a.source) o.sources.add(a.source); o.who ||= d.who; o.until = Math.max(o.until || 0, untilOf([a.title, a.text, a.about].join(". "), o.since) || 0) || null; if (o.cause[0] === "other") o.cause = d.cause;
@@ -68,7 +73,7 @@ export function toEvent(o, now = Date.now()) {
     news: [...o.items].sort((a, b) => b.time - a.time).map(i => ({ text: i.title, url: i.url, outlet: i.source || "a shared link", time: i.time })) };
 }
 
-const ASK = ['"state of emergency" governor', '"declares a state of emergency"', '"declares state of emergency"', '"state of emergency" cyberattack', '"state of emergency" storm governor', '"disaster emergency" governor', '"state of emergency" Canada', '"state of emergency" "First Nation"', '"state of emergency" province', '"lifts state of emergency"', '"ends state of emergency"'];
+const ASK = ['"state of emergency" governor', '"declares a state of emergency"', '"declares state of emergency"', '"state of emergency" cyberattack', '"state of emergency" storm governor', '"state of emergency" flooding governor', '"state of emergency" winter', '"declared a state of emergency"', '"disaster emergency" governor', '"state of emergency" Canada', '"state of emergency" "First Nation"', '"state of emergency" province', '"lifts state of emergency"', '"ends state of emergency"'];
 /** An article linked in a post, with the site it's on. Link shorteners hide that, so then the poster's own domain is used, if they have one. */
 export function article(p) {
   const x = p.embed?.external; if (typeof x?.title !== "string" || !/^https?:/.test(x.uri || "") || !SAYS.test(x.title)) return null;

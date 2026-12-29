@@ -7,4 +7,4 @@ node_modules/
 # Prepared by each deploy, see scripts/
 site/data/deaths.json
 site/data/blueprint.json
-site/data/health.json
+site/data/travel.json

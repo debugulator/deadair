@@ -6,7 +6,7 @@ import { ago } from "./core/time.js";
 import * as geo from "./core/geo.js";
 import * as src from "./feeds/sources.js";
 import * as net from "./feeds/network.js";
-import { loadRegional, blueprint } from "./feeds/local.js";
+import { loadRegional, blueprint, travel } from "./feeds/local.js";
 import * as an from "./intel/analysis.js";
 import * as rel from "./intel/relations.js";
 import { pressure, SIGNS } from "./intel/home.js";
@@ -192,6 +192,7 @@ function start() {
     await Promise.all(Array.from({ length: 4 }, async () => { for (let a; (a = todo.shift());) { try { Object.assign(a, await src.adviceFor(a.slug)); } catch { continue; } if (todo.length % 12 === 0) later(); } }));
     store.set("advice", Object.fromEntries(Object.values(list).filter(a => a.level !== undefined).map(a => [a.cc, { changed: a.changed, level: a.level, words: a.words }])));
   }, false);
+  feed("travel", "US and Canadian travel warnings", 3600, async () => { D.travel = await travel(); }, false);
   feed("declared", "States of emergency (US and Canada)", 1800, async () => { D.feeds.declared = await emergencies(); }, false);
   feed("eccc", "Environment Canada warnings", 300, async () => { D.feeds.eccc = await canadaWeather(); });
   feed("bc", "BC evacuation orders", 900, async () => { D.feeds.bc = await bcEvacuations(); }, false);

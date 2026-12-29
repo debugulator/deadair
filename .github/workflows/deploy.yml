@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: "23 9 * * 1"   # weekly, to pick up new conflict deaths and tracker updates
+    - cron: "23 3,9,15,21 * * *"   # every six hours, mostly for travel warnings, which can change in a crisis
 
 # Nothing is allowed by default. Each job asks for only what it needs.
 permissions: {}

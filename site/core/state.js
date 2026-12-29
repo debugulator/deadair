@@ -21,7 +21,7 @@ export function clean(v) {
 }
 export const S = clean(store.get("deadair", {}));
 export const save = () => store.set("deadair", S);
-export const D = { feeds: {}, reports: { wiki: [], news: [] }, events: [], drops: [], pops: [], regions: [], quiet: [], wars: {}, services: [], space: null, markets: [], pizza: null, chat: {}, advice: {}, official: {}, stories: [], shared: [], trends: [], rising: [], plants: [], ratings: [], regional: [], deaths: null, blueprint: null, links: [], activity: [], home: [], near: [], chokes: [], brief: [], check: null, offline: false };
+export const D = { feeds: {}, reports: { wiki: [], news: [] }, events: [], drops: [], pops: [], regions: [], quiet: [], wars: {}, services: [], space: null, markets: [], pizza: null, chat: {}, advice: {}, travel: null, official: {}, stories: [], shared: [], trends: [], rising: [], plants: [], ratings: [], regional: [], deaths: null, blueprint: null, links: [], activity: [], home: [], near: [], chokes: [], brief: [], check: null, offline: false };
 /** When set, the map shows the world as it was at this moment instead of live. */
 export const T = { at: null };
 export const now = () => T.at ?? Date.now();

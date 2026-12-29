@@ -1,0 +1,17 @@
+// Official travel warnings from three governments, put on one scale. Each one is written for its own citizens, so none of them rates its own country.
+import { RULES } from "./rules.js";
+
+const DAY = 864e5, US = ["", "Exercise normal precautions", "Exercise increased caution", "Reconsider travel", "Do not travel"], CA = ["Take normal security precautions", "Exercise a high degree of caution", "Avoid non-essential travel", "Avoid all travel"];
+/** Every warning for one country: {by, words, pts, changed, url, old}. old means the list it came from has gone stale, so it's shown but not counted. */
+export function warningsFor(cc, { advice = {}, travel }, now = Date.now()) {
+  const out = [], uk = advice[cc], us = travel?.us?.list[cc], ca = travel?.ca?.list[cc], stale = p => now - Date.parse(p.made) > RULES.stale * DAY;
+  if (us) out.push({ by: "US State Department", words: `Level ${us[0]}: ${US[us[0]].toLowerCase()}`, pts: us[0] === 4 ? RULES.advice[4] : us[0] === 3 ? RULES.advice[3] : 0, changed: Date.parse(us[1]), url: us[2], old: stale(travel.us) && travel.us.made });
+  if (uk?.level !== undefined) out.push({ by: "UK Foreign Office", words: uk.words.join(". "), pts: RULES.advice[uk.level], changed: uk.changed, note: uk.note, url: uk.url, old: false });
+  if (ca) out.push({ by: "Global Affairs Canada", words: CA[ca[0]] + (ca[1] ? ". Parts of the country are worse" : ""), pts: ca[0] >= 2 ? RULES.advice[ca[0] + 1] : ca[1] ? RULES.advice[2] : 0, changed: Date.parse(ca[2]), url: ca[3], old: stale(travel.ca) && travel.ca.made });
+  return out;
+}
+/** Points for one country: the average of the governments whose lists are up to date. */
+export function average(list) { const l = list.filter(w => !w.old); return l.length ? l.reduce((n, w) => n + w.pts, 0) / l.length : 0; }
+export const allWarned = d => [...new Set([...Object.keys(d.advice || {}), ...Object.keys(d.travel?.us?.list || {}), ...Object.keys(d.travel?.ca?.list || {})])];
+/** How strongly a country is warned about, from 0 to 3, for shading. */
+export const shade = pts => pts >= 8.5 ? 3 : pts >= 5 ? 2 : pts >= 1.3 ? 1 : 0;

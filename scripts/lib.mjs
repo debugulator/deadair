@@ -37,6 +37,9 @@ export function* rows(text) {
   let head; for (const l of cells(text)) if (!head) head = l.map(h => h.trim()); else if (l.length === head.length) yield Object.fromEntries(l.map((v, i) => [head[i], v]));
 }
 
+/** The copy of a data file that the live site has now. */
+export const live = async name => JSON.parse(await get(LIVE + name));
+
 /** Build a data file. If that fails, reuse the copy the live site has, and if there is none, publish without it. Never stops a deploy. */
 export async function publish(name, build, check) {
   let data;

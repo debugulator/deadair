@@ -6,7 +6,6 @@ import { ctry } from "../core/geo.js";
 import { end, LEVELS } from "../intel/analysis.js";
 import { MAX, RULES, LABEL, deathPoints, tollPoints, fade } from "../intel/rules.js";
 import { SIGNS } from "../intel/home.js";
-import { ADVICE } from "../feeds/sources.js";
 import { MATCH } from "../intel/blueprint.js";
 
 const ONE = { country: cc => D.ratings.find(r => r.cc === cc), region: id => D.regional.find(r => r.id === id) };
@@ -50,7 +49,7 @@ ${part("disaster", html`<p><b>Listed by an agency</b></p>${table([["Severe event
 ${part("internet", html`${table([["More than half of a place's networks or routes gone", 2 * R.internet], ["A smaller but clear drop", R.internet], ["A cloud region not answering", R.internet], ["A Cloudflare site offline", pts(.6 * R.internet)], ["A weak signal", pts(.5 * R.internet)]])}<p>Separate signals from the same place add up. Outages known to be long-running don't count.</p>`)}
 ${part("home", html`${table([["First event showing a warning sign", R.sign.first], ["Each further event showing the same sign", R.sign.more], ["Most that one sign can add", R.sign.most]])}<p>The five signs are ${Object.values(SIGNS).map(s => s.name.toLowerCase()).join(", ").replace(/, ([^,]+)$/, " and $1")}. Events count for ${R.sign.days} days, several reports of one event count once, and a nationwide internet drop counts as silencing. Every country starts from nothing and is judged by the same rules.</p><p>The US has one extra source: ${Object.keys(MATCH).length} Project 2025 goals that fit these signs. Each counts like an event once it's carried out, or half if it's under way, and stays until reversed. No other country has a tracker like it, so the US can score higher for the same behaviour.</p>`)}
 ${part("markets", html`${table([["90% chance of an invasion, strike or broken ceasefire", pts(.9 * R.market)], ["50% chance", pts(.5 * R.market)], ["10% chance", pts(.1 * R.market)]])}<p>Each chance is first restated as a chance over 30 days, so short and long bets compare fairly.</p>`)}
-${part("advice", html`${table(Object.values(ADVICE).map(([l, t]) => [t, R.advice[l]]))}<p>From the UK Foreign Office. Only the strongest warning for a country counts.</p>`)}
+${part("advice", html`${table([["Avoid all travel, or US Level 4", R.advice[4]], ["Avoid non-essential travel, or US Level 3", R.advice[3]], ["Avoid parts of the country", `${R.advice[1]} to ${R.advice[2]}`], ["Take care, or US Level 1 or 2", 0]])}<p>The average of the US State Department, the UK Foreign Office and Global Affairs Canada. A government's list isn't counted once it's more than ${R.stale} days old, and none of them rates its own country.</p>`)}
 ${part("health", html`${table([["Serious outbreak listed by the WHO", R.disease[2]], ["Other outbreak listed by the WHO", R.disease[1]]])}`)}`;
 
 const yes = html`<td>Yes</td>`, COMPARE = html`<table class="tbl vs"><tr><th></th><th scope="col">Country</th><th scope="col">State or province</th></tr>

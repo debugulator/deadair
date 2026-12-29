@@ -18,8 +18,12 @@ export function cleanBlueprint(d) {
 }
 export const blueprint = async () => { const d = cleanBlueprint(await read("blueprint")); if (!d) throw new Error("the data doesn't look right"); return d; };
 
-/** Federal public health emergencies that haven't run out. */
-export const phe = async () => { const d = await read("health"); return (Array.isArray(d?.list) ? d.list : []).filter(x => typeof x?.title === "string" && Array.isArray(x.states) && Date.now() - Date.parse(x.signed) < 90 * 864e5).map(x => ({ title: x.title, states: x.states.map(String), signed: Date.parse(x.signed), url: String(x.url) })); };
+/** Travel warning levels from the US and Canada, with anything malformed left out. */
+export function cleanTravel(d) {
+  const fit = (p, ok) => p && /^\d{4}-\d\d-\d\d$/.test(p.made) ? { made: p.made, list: Object.fromEntries(Object.entries(p.list || {}).filter(([k, v]) => /^[A-Z]{2}$/.test(k) && Array.isArray(v) && ok(v))) } : null;
+  return { us: fit(d?.us, v => [1, 2, 3, 4].includes(v[0]) && typeof v[2] === "string"), ca: fit(d?.ca, v => [0, 1, 2, 3].includes(v[0]) && typeof v[3] === "string") };
+}
+export const travel = async () => { const d = cleanTravel(await read("travel")); if (!d.us && !d.ca) throw new Error("the data doesn't look right"); return d; };
 
 let busy = null;
 /** Borders and deaths, fetched the first time somebody wants regions. */
