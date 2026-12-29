@@ -24,7 +24,7 @@ site/ui/               draws it
   sections/            the lists on the left
   pages/               the details panel, one file per kind of page
   map.js  map-style.js  the map, and how it looks
-site/data/             countries, regions and their borders, cities, airports, nuclear plants
+site/data/             countries, regions and their borders, seas, cities, airports, nuclear plants
 scripts/               prepares data before each deploy
 tests/                 checks logic, security, accessibility and the whole site in a real browser
 ```

@@ -108,6 +108,10 @@ const at = z => ["interpolate", ["linear"], ["zoom"], ...z];
 const state = (...v) => ["match", ["get", "state"], ...v];
 export function style() {
   const text = extra => ({ "text-font": ["Overpass"], "text-max-width": 8, ...extra });
+  const local = ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]];
+  // Water is named in blue with wide letters, as on a printed map, so it isn't mistaken for a country.
+  const wet = extra => text({ "text-letter-spacing": 0.09, "text-max-width": 7, ...extra });
+  const wetInk = { "text-color": "#7fa3cf", "text-halo-color": INK, "text-halo-width": 1.2 };
   const halo = { "text-halo-color": INK, "text-halo-width": 1.4 };
   const src = {};
   for (const k of [
@@ -142,6 +146,7 @@ export function style() {
             .map(f => pt(f.properties, { name: f.properties.short, pop: f.properties.pop })),
         },
       },
+      seas: { type: "geojson", data: new URL("data/seas.json", document.baseURI).href },
       tiles: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
     },
     layers: [
@@ -222,6 +227,48 @@ export function style() {
         source: "land",
         paint: { "line-color": "#55688c", "line-width": at([1, 0.5, 6, 1.4]) },
       },
+      // The tiles leave out the Red Sea, the Persian Gulf and the Black Sea, so seas come from our own list and only smaller waters from the tiles.
+      {
+        id: "seas",
+        type: "symbol",
+        source: "seas",
+        maxzoom: 8,
+        filter: ["<=", ["get", "rank"], ["step", ["zoom"], 0, 0.9, 1, 2.2, 2, 3, 3, 3.6, 4, 4.4, 5, 5.2, 7]],
+        layout: wet({
+          "text-field": ["get", "name"],
+          "text-size": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            1,
+            ["case", ["==", ["get", "rank"], 0], 11.5, 10.5],
+            5,
+            14,
+          ],
+          "symbol-sort-key": ["get", "rank"],
+        }),
+        paint: wetInk,
+      },
+      {
+        id: "lakes",
+        type: "symbol",
+        source: "tiles",
+        "source-layer": "water_name",
+        minzoom: 4,
+        filter: ["==", ["geometry-type"], "LineString"],
+        layout: wet({ "symbol-placement": "line-center", "text-field": local, "text-size": 12 }),
+        paint: wetInk,
+      },
+      {
+        id: "bays",
+        type: "symbol",
+        source: "tiles",
+        "source-layer": "water_name",
+        minzoom: 8,
+        filter: ["==", ["geometry-type"], "Point"],
+        layout: wet({ "text-field": local, "text-size": 12 }),
+        paint: wetInk,
+      },
       {
         id: "names",
         type: "symbol",
@@ -249,7 +296,7 @@ export function style() {
         minzoom: 4,
         filter: ["in", "class", "city", "town", "village"],
         layout: text({
-          "text-field": ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]],
+          "text-field": local,
           "text-size": ["match", ["get", "class"], "city", 13, 11.5],
           "symbol-sort-key": ["coalesce", ["get", "rank"], 99],
         }),

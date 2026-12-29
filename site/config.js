@@ -306,6 +306,7 @@ export const LAYERS = {
   pops: { name: "Cloudflare locations" },
   regions: { name: "Cloud regions" },
   places: { name: "Place names", on: 1 },
+  waters: { name: "Seas and lakes", on: 1 },
   radar: { name: "Rain radar" },
   heat: { name: "Heat seen from space" },
   lights: { name: "City lights at night" },
@@ -323,16 +324,20 @@ export const SHADES = {
 /** Shadings that can also be worked out for states and provinces. */
 export const REGIONAL = ["risk", "net", "wars"];
 export const PRESETS = {
-  Security: { cats: ["conflict", "incident"], layers: ["events", "quiet", "links", "chokes", "places"], shade: "risk" },
+  Security: {
+    cats: ["conflict", "incident"],
+    layers: ["events", "quiet", "links", "chokes", "places", "waters"],
+    shade: "risk",
+  },
   Disasters: {
     cats: ["incident", "quake", "storm", "weather", "flood", "fire", "volcano", "drought", "health"],
-    layers: ["events", "radar", "plants", "places"],
+    layers: ["events", "radar", "plants", "places", "waters"],
     shade: "none",
   },
-  Network: { cats: [], layers: ["quiet", "pops", "regions", "places"], shade: "net" },
+  Network: { cats: [], layers: ["quiet", "pops", "regions", "places", "waters"], shade: "net" },
   Everything: {
     cats: Object.keys(CATS),
-    layers: ["events", "quiet", "links", "chokes", "plants", "pops", "regions", "places"],
+    layers: ["events", "quiet", "links", "chokes", "plants", "pops", "regions", "places", "waters"],
     shade: "risk",
   },
 };

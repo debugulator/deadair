@@ -287,6 +287,7 @@ export function paintMap() {
   );
   for (const l of ["names", "towns", "area-names"])
     map.setLayoutProperty(l, "visibility", on("places") ? "visible" : "none");
+  for (const l of ["seas", "lakes", "bays"]) map.setLayoutProperty(l, "visibility", on("waters") ? "visible" : "none");
   setData(
     "area-open",
     focus?.area

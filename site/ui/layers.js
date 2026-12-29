@@ -26,6 +26,7 @@ export function drawLayers() {
     pops: "background:var(--ok);width:7px;height:7px",
     regions: "background:#a9d3ee",
     places: "border-radius:2px;border:1.5px solid var(--soft)",
+    waters: "border-radius:2px;border:1.5px solid #7fa3cf",
     radar: "border-radius:2px;background:linear-gradient(90deg,#3b82c4,#5fd0a0)",
     heat: "border-radius:2px;background:#ff5252",
     lights: "border-radius:2px;background:linear-gradient(90deg,#10131c,#fff2c4)",
@@ -49,7 +50,7 @@ export function drawLayers() {
         <h3>Shade countries by</h3>
         ${Object.entries(SHADES).map(([k, n]) => html`<label><input type="radio" name="shade" data-set="shade" value="${k}" ${S.shade === k ? "checked" : ""} /><span class="key ring"></span><span>${n}</span></label>`)}
         <h3>On the map</h3>
-        ${["events", "quiet", "links", "chokes", "plants", "places"].map(L)}
+        ${["events", "quiet", "links", "chokes", "plants", "places", "waters"].map(L)}
         <h3>
           Event types
           <button class="link" data-do="cats-all">

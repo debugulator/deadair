@@ -463,6 +463,13 @@ for (const junk of [
   assert.ok(c.watch.every(x => x === "RU"));
   assert.ok(c.cases.every(x => x.note.length <= 4000));
 }
+{
+  // A new layer appears for people with saved settings, and stays off once they've switched it off
+  const old = st.clean({ layers: ["events"] });
+  assert.deepEqual(old.layers, ["events", "waters"]);
+  assert.deepEqual(st.clean({ ...old, layers: ["events"] }).layers, ["events"]);
+  assert.ok(st.clean({}).layers.includes("waters") && !st.clean({}).layers.includes("radar"));
+}
 await assert.rejects(() => net.checkSite("127.0.0.1", () => {}));
 await assert.rejects(() => net.checkSite("a b.com/<script>", () => {}));
 

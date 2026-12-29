@@ -37,6 +37,14 @@ export const cleanCase = v =>
       saved: Number.isFinite(x.saved) ? x.saved : Date.now(),
     }))
     .filter(x => x.id && x.title);
+/** The layers someone chose, plus any that have been added since and are on by default. */
+function layersOf(v) {
+  const all = Object.keys(LAYERS);
+  const standard = all.filter(k => LAYERS[k].on);
+  if (!Array.isArray(v.layers)) return standard;
+  const known = Array.isArray(v.known) ? v.known : all.filter(k => k !== "waters"); // settings saved before this was tracked
+  return [...some(v.layers, all, standard), ...standard.filter(k => !known.includes(k) && !v.layers.includes(k))];
+}
 /** Settings from storage, with anything unexpected replaced by its default. */
 export function clean(v) {
   v = v && typeof v === "object" ? v : {};
@@ -50,11 +58,8 @@ export function clean(v) {
     win: one(v.win, WINDOWS, 72),
     sev: one(v.sev, [1, 2, 3], 1),
     cats: some(v.cats, Object.keys(CATS), Object.keys(CATS)),
-    layers: some(
-      v.layers,
-      Object.keys(LAYERS),
-      Object.keys(LAYERS).filter(k => LAYERS[k].on),
-    ),
+    layers: layersOf(v),
+    known: Object.keys(LAYERS), // so a layer added later can be told from one somebody switched off
     shade: one(v.shade, Object.keys(SHADES), "risk"),
     only: yes(v.only, true),
     alerts: yes(v.alerts, false),

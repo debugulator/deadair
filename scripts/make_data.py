@@ -4,8 +4,9 @@
 Usage: python3 scripts/make_data.py RAW_DIR
 RAW_DIR holds, from Natural Earth (public domain) and OurAirports (public domain):
   ne_50m_admin_0_countries.json, ne_10m_admin_1_states_provinces.json,
-  ne_10m_populated_places_simple.json, airports.csv
+  ne_10m_populated_places_simple.json, ne_10m_geography_marine_polys.json, airports.csv
 and from the WRI Global Power Plant Database (CC BY 4.0): gppd.csv
+Needs shapely, to find the middle of each sea: pip install shapely
 """
 import csv, json, sys, pathlib, unicodedata, re
 
@@ -95,6 +96,35 @@ for f in src["features"]:
     if p["iso_a2"] == "US" and p["postal"]:
         d["#" + p["postal"]] = [r(p["longitude"], 1), r(p["latitude"], 1)]
 dump("regions.json", regions)
+
+# Seas, gulfs and straits: a point well inside each, and a rank from 0 (oceans) to 7 that says how far to zoom in before naming it.
+from shapely.geometry import shape
+from shapely.ops import polylabel
+
+SPOT = {"North Pacific Ocean": (-150, 30), "South Pacific Ocean": (-125, -30), "North Atlantic Ocean": (-42, 32),
+        "South Atlantic Ocean": (-14, -25), "Indian Ocean": (78, -22), "Southern Ocean": (20, -60), "Arctic Ocean": (-160, 78),
+        "Mediterranean Sea": (18, 34.4)}
+CALL = {"Cook Inlet": "Cook Inlet", "Bab el Mandeb": "Bab el-Mandeb", "Bahía de Campeche": "Bay of Campeche"}
+seas = [("Strait of Hormuz", 56.4, 26.5, 4)]  # the source leaves this one out
+for f in json.load(open(raw / "ne_10m_geography_marine_polys.json"))["features"]:
+    p = f["properties"]
+    if not p["name"] or p["scalerank"] > 7 or p["featurecla"] in ("river", "reef", "generic"):
+        continue
+    name = p["name"].title() if p["featurecla"] == "ocean" else CALL.get(p["name"]) or p["name_en"] or p["name"]
+    if p["name"] == "Bab el Mandeb":
+        p["scalerank"] = 4  # small, but ships through it make the news
+    if name in SPOT:
+        x, y = SPOT[name]
+    else:
+        g = shape(f["geometry"]).buffer(0)
+        part = max(getattr(g, "geoms", [g]), key=lambda q: q.area)
+        at = polylabel(part, tolerance=0.05 if part.area < 50 else 0.5)
+        x, y = at.x, at.y
+    seas.append((name, r(x), r(y), p["scalerank"]))
+seas.sort(key=lambda s: (s[3], s[0]))
+dump("seas.json", {"type": "FeatureCollection", "features": [
+    {"type": "Feature", "properties": {"name": n, "rank": k}, "geometry": {"type": "Point", "coordinates": [x, y]}}
+    for n, x, y, k in seas]})
 
 # Airports, because network locations are named by airport code: {IATA: [lon, lat]}
 air = {}

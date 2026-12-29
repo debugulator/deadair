@@ -37,6 +37,23 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     assert.ok(await p.locator(".maplibregl-canvas").count());
     await shot(p, "overview");
   });
+  await step("seas are named on the map, and can be switched off", async () => {
+    const named = () =>
+      p.evaluate(async () => {
+        const { map } = await import("/ui/map.js");
+        return [...new Set(map.queryRenderedFeatures({ layers: ["seas"] }).map(f => f.properties.name))];
+      });
+    has((await named()).join(), "Indian Ocean", "Arabian Sea");
+    await shot(p, "seas");
+    await p.click("#layersbtn");
+    await p.locator("#layers label", { hasText: "Seas and lakes" }).click();
+    await p.waitForTimeout(600);
+    assert.deepEqual(await named(), []);
+    await p.locator("#layers label", { hasText: "Seas and lakes" }).click();
+    await p.click("#layers [data-do=layers]");
+    await p.waitForTimeout(600);
+    assert.ok((await named()).length > 3);
+  });
   await step("breaking stories are grouped, with one-source ones marked", async () => {
     has(await text(p, "#body"), "Breaking");
     await p.click("#nav [data-section=feed]");
