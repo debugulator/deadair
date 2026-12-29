@@ -3,4 +3,6 @@ try {
   const deep = location.hash && !location.hash.startsWith("#s:");
   if (deep || sessionStorage.getItem("seen")) document.documentElement.classList.add("no-splash");
   sessionStorage.setItem("seen", "1");
-} catch { /* storage is blocked, so it shows every time */ }
+} catch {
+  /* storage is blocked, so it shows every time */
+}

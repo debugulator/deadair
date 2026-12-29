@@ -7,15 +7,17 @@
     "node": ">=22"
   },
   "scripts": {
-    "lint": "eslint .",
+    "lint": "eslint . && prettier --check .",
     "test": "node tests/unit.mjs && node tests/regions.mjs && node tests/news.mjs",
     "test:browser": "node tests/browser.mjs",
-    "data": "node scripts/deaths.mjs && node scripts/blueprint.mjs && node scripts/travel.mjs"
+    "data": "node scripts/deaths.mjs && node scripts/blueprint.mjs && node scripts/travel.mjs",
+    "format": "prettier --write ."
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "eslint": "10.17.0",
     "globals": "17.15.1",
-    "playwright-core": "1.66.1"
+    "playwright-core": "1.66.1",
+    "prettier": "3.10.3"
   }
 }

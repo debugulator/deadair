@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: "23 3,9,15,21 * * *"   # every six hours, mostly for travel warnings, which can change in a crisis
+    - cron: "23 3,9,15,21 * * *" # every six hours, mostly for travel warnings, which can change in a crisis
 
 # Nothing is allowed by default. Each job asks for only what it needs.
 permissions: {}
@@ -30,10 +30,10 @@ jobs:
         with:
           node-version: "22"
       - name: Install test tools
-        run: npm ci --ignore-scripts --no-fund   # exact versions from package-lock.json, and no install scripts
+        run: npm ci --ignore-scripts --no-fund # exact versions from package-lock.json, and no install scripts
       - name: Check for known vulnerabilities
         run: npm audit --audit-level=high
-        continue-on-error: true   # these tools never reach the site, so a report shouldn't hold back a fix
+        continue-on-error: true # these tools never reach the site, so a report shouldn't hold back a fix
       - name: Lint
         run: npm run lint
       - name: Test logic and security rules
@@ -58,7 +58,7 @@ jobs:
         with:
           node-version: "22"
       - name: Prepare regional deaths and tracker data
-        run: npm run data   # falls back to what the live site has if a source is down
+        run: npm run data # falls back to what the live site has if a source is down
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:

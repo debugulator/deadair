@@ -2,26 +2,106 @@
 import { CATS, SECTIONS, LAYERS, SHADES } from "../config.js";
 
 export const store = {
-  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window or full */ } },
+  get(k, d) {
+    try {
+      const v = JSON.parse(localStorage.getItem(k));
+      return v ?? d;
+    } catch {
+      return d;
+    }
+  },
+  set(k, v) {
+    try {
+      localStorage.setItem(k, JSON.stringify(v));
+    } catch {
+      /* private window or full */
+    }
+  },
 };
 export const WINDOWS = [24, 72, 168, 720];
-const some = (v, allowed, d) => Array.isArray(v) ? [...new Set(v)].filter(x => allowed.includes(x)) : d, one = (v, allowed, d) => allowed.includes(v) ? v : d, yes = (v, d) => typeof v === "boolean" ? v : d;
-const str = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
-export const cleanCase = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === "object").slice(0, 200).map(x => ({ id: str(x.id, 300), title: str(x.title, 300), place: str(x.place, 200), url: str(x.url, 600), note: str(x.note, 4000), time: Number.isFinite(x.time) ? x.time : null, saved: Number.isFinite(x.saved) ? x.saved : Date.now() })).filter(x => x.id && x.title);
+const some = (v, allowed, d) => (Array.isArray(v) ? [...new Set(v)].filter(x => allowed.includes(x)) : d);
+const one = (v, allowed, d) => (allowed.includes(v) ? v : d);
+const yes = (v, d) => (typeof v === "boolean" ? v : d);
+const str = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+export const cleanCase = v =>
+  (Array.isArray(v) ? v : [])
+    .filter(x => x && typeof x === "object")
+    .slice(0, 200)
+    .map(x => ({
+      id: str(x.id, 300),
+      title: str(x.title, 300),
+      place: str(x.place, 200),
+      url: str(x.url, 600),
+      note: str(x.note, 4000),
+      time: Number.isFinite(x.time) ? x.time : null,
+      saved: Number.isFinite(x.saved) ? x.saved : Date.now(),
+    }))
+    .filter(x => x.id && x.title);
 /** Settings from storage, with anything unexpected replaced by its default. */
 export function clean(v) {
   v = v && typeof v === "object" ? v : {};
   return {
-    section: one(v.section, Object.keys(SECTIONS), "overview"), tabs: { countries: one(v.tabs?.countries, ["risk", "activity", "home"], "risk"), feed: one(v.tabs?.feed, ["breaking", "news", "events", "odds"], "breaking"), network: one(v.tabs?.network, ["quiet", "services"], "quiet") },
-    win: one(v.win, WINDOWS, 72), sev: one(v.sev, [1, 2, 3], 1), cats: some(v.cats, Object.keys(CATS), Object.keys(CATS)), layers: some(v.layers, Object.keys(LAYERS), Object.keys(LAYERS).filter(k => LAYERS[k].on)),
-    shade: one(v.shade, Object.keys(SHADES), "risk"), only: yes(v.only, true), alerts: yes(v.alerts, false), panel: yes(v.panel, true), split: yes(v.split, false), strip: yes(v.strip, true),
-    watch: (Array.isArray(v.watch) ? v.watch : []).filter(c => /^[A-Z]{2}$/.test(c)).slice(0, 60), cases: cleanCase(v.cases),
+    section: one(v.section, Object.keys(SECTIONS), "overview"),
+    tabs: {
+      countries: one(v.tabs?.countries, ["risk", "activity", "home"], "risk"),
+      feed: one(v.tabs?.feed, ["breaking", "news", "events", "odds"], "breaking"),
+      network: one(v.tabs?.network, ["quiet", "services"], "quiet"),
+    },
+    win: one(v.win, WINDOWS, 72),
+    sev: one(v.sev, [1, 2, 3], 1),
+    cats: some(v.cats, Object.keys(CATS), Object.keys(CATS)),
+    layers: some(
+      v.layers,
+      Object.keys(LAYERS),
+      Object.keys(LAYERS).filter(k => LAYERS[k].on),
+    ),
+    shade: one(v.shade, Object.keys(SHADES), "risk"),
+    only: yes(v.only, true),
+    alerts: yes(v.alerts, false),
+    panel: yes(v.panel, true),
+    split: yes(v.split, false),
+    strip: yes(v.strip, true),
+    watch: (Array.isArray(v.watch) ? v.watch : []).filter(c => /^[A-Z]{2}$/.test(c)).slice(0, 60),
+    cases: cleanCase(v.cases),
   };
 }
 export const S = clean(store.get("deadair", {}));
 export const save = () => store.set("deadair", S);
-export const D = { feeds: {}, reports: { wiki: [], news: [] }, events: [], drops: [], pops: [], regions: [], quiet: [], wars: {}, services: [], space: null, markets: [], pizza: null, chat: {}, advice: {}, travel: null, official: {}, stories: [], shared: [], trends: [], rising: [], plants: [], ratings: [], regional: [], deaths: null, blueprint: null, links: [], activity: [], home: [], near: [], chokes: [], brief: [], check: null, offline: false };
+export const D = {
+  feeds: {},
+  reports: { wiki: [], news: [] },
+  events: [],
+  drops: [],
+  pops: [],
+  regions: [],
+  quiet: [],
+  wars: {},
+  services: [],
+  space: null,
+  markets: [],
+  pizza: null,
+  chat: {},
+  advice: {},
+  travel: null,
+  official: {},
+  stories: [],
+  shared: [],
+  trends: [],
+  rising: [],
+  plants: [],
+  ratings: [],
+  regional: [],
+  deaths: null,
+  blueprint: null,
+  links: [],
+  activity: [],
+  home: [],
+  near: [],
+  chokes: [],
+  brief: [],
+  check: null,
+  offline: false,
+};
 /** When set, the map shows the world as it was at this moment instead of live. */
 export const T = { at: null };
 export const now = () => T.at ?? Date.now();
@@ -32,13 +112,24 @@ export const emit = (name, x) => (subs[name] || []).forEach(fn => fn(x));
 
 export const HEALTH = {};
 export function feed(id, name, every, run, whenHidden = true) {
-  HEALTH[id] = { name, state: "wait", every, rests: !whenHidden }; let fails = 0;
+  HEALTH[id] = { name, state: "wait", every, rests: !whenHidden };
+  let fails = 0;
   const go = async () => {
     if (!whenHidden && document.hidden) return setTimeout(go, 15000);
-    try { await run(); fails = 0; Object.assign(HEALTH[id], { state: "good", at: Date.now(), why: "" }); }
-    catch (e) { fails++; console.debug(id, e); Object.assign(HEALTH[id], { state: "bad", why: e.message }); }
-    emit("health"); emit("data"); setTimeout(go, (fails ? Math.min(every, 20 * 2 ** fails) : every) * (950 + Math.random() * 100));
+    try {
+      await run();
+      fails = 0;
+      Object.assign(HEALTH[id], { state: "good", at: Date.now(), why: "" });
+    } catch (e) {
+      fails++;
+      console.debug(id, e);
+      Object.assign(HEALTH[id], { state: "bad", why: e.message });
+    }
+    emit("health");
+    emit("data");
+    setTimeout(go, (fails ? Math.min(every, 20 * 2 ** fails) : every) * (950 + Math.random() * 100));
   };
   go();
 }
-export const waiting = (...ids) => ids.some(i => !HEALTH[i] || HEALTH[i].state === "wait"), dead = (...ids) => ids.every(i => HEALTH[i]?.state === "bad");
+export const waiting = (...ids) => ids.some(i => !HEALTH[i] || HEALTH[i].state === "wait");
+export const dead = (...ids) => ids.every(i => HEALTH[i]?.state === "bad");
