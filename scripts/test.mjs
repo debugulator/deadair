@@ -2,9 +2,9 @@
 // Run: node scripts/test.mjs
 import assert from "node:assert"; import fs from "node:fs";
 const site = new URL("../site/", import.meta.url);
-globalThis.fetch = async u => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(new URL(u, site))) });
+globalThis.fetch = async u => ({ ok: true, headers: { get: () => null }, json: async () => JSON.parse(fs.readFileSync(new URL(u, site))) });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
-const geo = await import(new URL("geo.js", site)), src = await import(new URL("sources.js", site)), net = await import(new URL("network.js", site));
+const geo = await import(new URL("core/geo.js", site)), src = await import(new URL("feeds/sources.js", site)), net = await import(new URL("feeds/network.js", site));
 await geo.loadGeo();
 
 for (const [text, kind, place, dead] of [
@@ -46,7 +46,7 @@ const near = title => net.quietSpots({ pops: [pop] }, [{ cat: "incident", sev: 1
 assert.equal(near("Four killed as jet crashes near airport"), 0); assert.equal(near("Explosion at power substation"), 1);
 
 // Prediction markets: only ones about danger, one per question, tied to the country at risk.
-const an = await import(new URL("analysis.js", site)), end = new Date(now + 40 * 24 * h).toISOString();
+const an = await import(new URL("intel/analysis.js", site)), end = new Date(now + 40 * 24 * h).toISOString();
 const mk = (question, p, volume24hr, x = {}) => ({ question, outcomes: '["Yes","No"]', outcomePrices: JSON.stringify([String(p), String(1 - p)]), volume24hr, active: true, closed: false, endDate: end, oneDayPriceChange: .05, ...x });
 const ev = (title, vol, ...markets) => ({ id: title, slug: "s", title, volume24hr: vol, endDate: end, markets });
 const ms = src.pickMarkets([
@@ -77,6 +77,72 @@ const pp = (d, text = "Pentagon pizza tracker") => ({ indexedAt: new Date(now - 
 const pz = src.pizzaCount([pp(.1), pp(.2), pp(.3), pp(.4), pp(2.5), pp(.5, "nice pizza")], Array.from({ length: 40 }, (_, i) => pp(15 + i)), now);
 assert.equal(pz.today, 4); assert.equal(pz.perDay[11], 1); assert.equal(pz.level, 1); assert.ok(pz.usual > .9 && pz.usual < 1.1);
 
+// Who is acting against whom.
+const rel = await import(new URL("intel/relations.js", site));
+for (const [text, want] of [
+  ["The United States launches an attack on Havana Harbor in Havana, Cuba, triggering widespread concern", "US>CU attack"],
+  ["Saudi Arabia intercepts three drones over its airspace fired by the Houthis from the Houthi-controlled territory of Yemen.", "Houthis>SA attack"],
+  ["At least three civilians are killed during fighting in Taiz, Yemen, between the Houthis and Yemen's government", "Houthis>YE clash"],
+  ["Eight people are killed in Russian drone strikes in Kyiv and Barvinkove, Kharkiv Oblast, Ukraine.", "RU>UA attack"],
+  ["Ukraine strikes Russian oil refinery in Ryazan", "UA>RU attack"],
+  ["Israeli airstrike kills 14 in southern Lebanon", "IL>LB attack"],
+  ["Cuba severs diplomatic relations with the United States in response", "CU>US diplomatic"],
+  ["Major airlines halt flights to Cuba after US air strikes", "US>CU attack"],
+  ["Drone attack kills Indian seafarer on Antigua and Barbuda-flagged vessel", null],
+  ["Gunmen kill at least 21 in Nigeria's northwest ahead of election rally", null],
+  ["At least 23 civilians are killed and 33 others are injured in clashes between the Sudanese Armed Forces and Rapid Support Forces in and around Metemma, Amhara Region, Ethiopia.", "SD>Rapid Support Forces clash"],
+]) { const r = src.report({ text }), l = rel.link(text, r.place); assert.equal(l ? `${l.from.slice(2)}>${l.to.slice(2)} ${l.type}` : null, want, text); }
+const reps = ["Russian drone strikes kill 4 in Kharkiv, Ukraine", "Russian missiles hit Kyiv", "Ukraine strikes Russian oil refinery in Ryazan"].map(text => src.report({ text, time: now - h }));
+const ls = rel.links(reps, now), act = rel.activity(ls, ms); assert.equal(ls[0].id, "c:RU>c:UA:attack"); assert.equal(ls[0].n, 2);
+assert.equal(act.find(a => a.cc === "RU").out, 2); assert.equal(act.find(a => a.cc === "RU").in, 1); assert.ok(act.find(a => a.cc === "CN").odds.length, "China is the one that would act on Taiwan");
+
+// What governments do to their own people. Same rules for every country.
+const hm = await import(new URL("intel/home.js", site));
+for (const [text, want, cc] of [
+  ["Security forces open fire on protesters in Dhaka, Bangladesh, killing nine", "force", "BD"],
+  ["Trump deploys National Guard troops to Chicago", "force", "US"],
+  ["French police fire tear gas at demonstrators in Paris", "force", "FR"],
+  ["Opposition leader detained in Kampala, Uganda, ahead of vote", "jail", "UG"],
+  ["A court in Russia sentences an activist to 12 years in prison", "jail", "RU"],
+  ["Iran imposes internet blackout as protests spread", "silence", "IR"],
+  ["President declares martial law in South Korea", "powers", "KR"],
+  ["Junta in Mali extends transition, bans opposition parties", "grip", "ML"],
+  ["Governor declares state of emergency in Wyoming after winter storm", null], ["Soldiers kill 12 militants in raid near Maiduguri, Nigeria", null], ["Coup anniversary marked in Chile", null], ["Major airlines halt flights to Cuba after US air strikes", null],
+]) { assert.equal(hm.sign(text), want, text); if (want) assert.equal(hm.pressure([{ ...src.report({ text, kind: "civic" }), time: now - h }], [], now)[0]?.cc, cc, text); }
+assert.equal(hm.pressure([{ ...src.report({ text: "Israeli troops open fire on demonstrators in southern Lebanon", kind: "civic" }), time: now - h }], [], now).filter(x => x.cc === "LB").length, 0, "another country's army isn't Lebanon's government");
+
+// Close calls, chokepoints, warnings and hostile input.
+const zap = [{ id: "p", name: "Zaporozhye", lon: 34.586, lat: 47.512 }], shell = { id: "x", cat: "conflict", title: "Shelling", lon: 34.4, lat: 47.6, time: now - h, sev: 1 };
+assert.equal(an.plantsAtRisk(zap, [shell], [], now).length, 1); assert.equal(an.plantsAtRisk(zap, [{ ...shell, rough: true }], [], now).length, 0, "a country-centre pin isn't close to anything");
+assert.equal(an.chokepoints([{ ...shell, lon: 43.25, lat: 13.32, count: 6 }], [], now)[0].name, "Bab el-Mandeb");
+assert.deepEqual(src.adviceLevel(["avoid_all_but_essential_travel_to_parts", "avoid_all_travel_to_parts"]).level, 2); assert.equal(src.adviceLevel([]).level, 0); assert.equal(src.adviceLevel(["__proto__", "constructor"]).level, 0);
+assert.deepEqual(src.risingTopics([{ article: "Cuba", views: 288592 }, { article: "King_(2026_film)", views: 372736 }, { article: "2026_United_States_attack_on_Cuba", views: 239004 }, { article: "Main_Page", views: 9e6 }], [{ article: "Cuba", views: 8631 }]).map(x => x.title), ["Cuba", "2026 United States attack on Cuba"]);
+assert.equal(src.mergeEvents([[{ id: "bad", cat: "quake", lon: "x", lat: 5, time: now, src: "a" }, { id: "bad2", cat: "quake", lon: 500, lat: 5, time: now, src: "a" }, { id: "ok", cat: "quake", lon: 5, lat: 5, time: now, src: "a", title: "y".repeat(9999), sev: 1 }]])[0].title.length, 300);
+const st = await import(new URL("core/state.js", site));
+for (const junk of [null, 5, "x", [], { cats: "all", layers: [1, "__proto__"], watch: ["<img>", "RU", 5], cases: [{ id: "a", title: "<b>", note: "z".repeat(1e5) }, null], win: -1, section: "constructor" }]) { const c = st.clean(junk); assert.ok(Array.isArray(c.cats) && Array.isArray(c.layers) && c.win === 72 && c.section === "overview"); assert.ok(c.watch.every(x => x === "RU")); assert.ok(c.cases.every(x => x.note.length <= 4000)); }
+await assert.rejects(() => net.checkSite("127.0.0.1", () => {})); await assert.rejects(() => net.checkSite("a b.com/<script>", () => {}));
+
+// Markup safety: feed text can't become markup, and links can't run code.
+const H = await import(new URL("core/html.js", site)); const evil = `"><img src=x onerror=alert(1)>'\``;
+assert.ok(!/[<>"'\`]/.test(H.esc(evil))); assert.equal(H.html`<b title="${evil}">${[evil, H.html`<i>${evil}</i>`]}</b>`.s.match(/<[a-z/]/g).length, 4);
+for (const bad of ["javascript:alert(1)", " JaVaScRiPt:alert(1)", "data:text/html,x", "vbscript:x", "//evil", "", null]) assert.equal(H.url(bad), "#", String(bad)); assert.equal(H.url("https://a.com/x?y=1"), "https://a.com/x?y=1");
+assert.throws(() => H.render({}, "<b>plain string</b>"));
+const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(f => f.name === "vendor" ? [] : f.isDirectory() ? walk(new URL(f.name + "/", d)) : f.name.endsWith(".js") ? [new URL(f.name, d)] : []);
+for (const f of walk(site)) {
+  const code = fs.readFileSync(f, "utf8"), name = f.pathname.split("/site/")[1];
+  if (name !== "core/html.js") assert.ok(!/innerHTML|DOMParser|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|setHTML\(/.test(code), name + " writes markup without going through render()");
+  for (const m of code.matchAll(/(?:href|src)="\$\{([^}]{0,40})/g)) assert.ok(/^(url\(|HOME)/.test(m[1]), `${name}: link target isn't checked: ${m[1]}`);
+}
+
+// Bundled code must be exactly what was reviewed, and every feed's host must be on the page's allow list.
+const { createHash } = await import("node:crypto");
+for (const l of fs.readFileSync(new URL("vendor/SHA256SUMS", site), "utf8").trim().split("\n")) { const [sum, name] = l.split("  "); assert.equal(createHash("sha256").update(fs.readFileSync(new URL("vendor/" + name, site))).digest("hex"), sum, name + " has changed"); }
+const page = fs.readFileSync(new URL("index.html", site), "utf8"), csp = page.match(/Content-Security-Policy" content="([^"]+)"/)[1], cfg = await import(new URL("config.js", site));
+assert.ok(/default-src 'none'/.test(csp) && /script-src 'self';/.test(csp) && /require-trusted-types-for 'script'/.test(csp)); assert.ok(!/<script(?![^>]*src=)/.test(page) && !/\son\w+=/.test(page), "no inline script");
+const allowed = csp.match(/connect-src ([^;]+)/)[1].split(" "), ok = u => { const { protocol, hostname } = new URL(u); return allowed.some(a => { const m = a.match(/^(\w+:)\/\/(\*\.)?(.+)$/); return m && m[1] === protocol && (m[2] ? hostname.endsWith("." + m[3]) : hostname === m[3]); }); };
+for (const c of cfg.CLOUDS) for (const r of c.regions) assert.ok(ok(c.url(r.id)), r.id); for (const u of Object.values(cfg.SERVICES)) assert.ok(ok(u), u);
+for (const f of ["feeds/sources.js", "feeds/network.js", "ui/map.js"]) for (const m of fs.readFileSync(new URL(f, site), "utf8").matchAll(/(?:getJSON|fetch|WebSocket|IODA =|GIBS =|GOV =|BSKY =|url:)\(?\s*["'`]((?:https|wss):\/\/[a-z0-9.$ {}+%()-]+)/gi)) { const u = m[1].replace(/\$\{[^}]*\}/g, "1"); if (!/www\.weather\.gov|gov\.uk\/foreign|polymarket\.com|status\.cloud|ioda\.inet|cloudflarestatus|gdacs|who\.int|bsky\.app$/.test(u) || /api/.test(u)) assert.ok(ok(u), `${f}: ${u} isn't on the allow list`); }
+
 // The outage server drops requests at random. A failed lookup must never lose the whole feed.
 const files = globalThis.fetch, s = Math.floor(now / 1000), calls = {};
 const alert = (type, code, name, value) => ({ entity: { type, code, name }, datasource: "ping-slash24", time: s - 7200, level: "critical", value, historyValue: 165 });
@@ -84,7 +150,7 @@ globalThis.fetch = async u => {
   calls[u] = (calls[u] || 0) + 1;
   if (!u.includes("ioda")) return files(u);
   if (u.includes("entities/query") || calls[u] === 1) throw new TypeError("Failed to fetch");
-  return { ok: true, json: async () => ({ data: u.includes("entityType=region") ? [alert("region", "4486", "Táchira", 125), alert("region", "9", "Nowhere at all", 100)] : [alert("country", "VE", "Venezuela", 100)] }) };
+  return { ok: true, headers: { get: () => null }, json: async () => ({ data: u.includes("entityType=region") ? [alert("region", "4486", "Táchira", 125), alert("region", "9", "Nowhere at all", 100)] : [alert("country", "VE", "Venezuela", 100)] }) };
 };
 const found = (await net.ioda()).map(d => d.name).sort();
 assert.deepEqual(found, ["Táchira, Venezuela", "Venezuela"]);

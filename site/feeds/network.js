@@ -1,9 +1,9 @@
 // Is the internet still up, and where isn't it?
-import { CLOUDS, KNOWN_DOWN, SERVICES, CHECK_FROM } from "./config.js";
+import { CLOUDS, KNOWN_DOWN, SERVICES, CHECK_FROM } from "../config.js";
 import { getJSON } from "./sources.js";
-import { airports, findPlace, ctry, regionPoint, regionCountry, km, ccAt } from "./geo.js";
+import { airports, findPlace, ctry, regionPoint, regionCountry, km, ccAt } from "../core/geo.js";
 
-const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } } };
+import { store } from "../core/state.js";
 
 /* ---------- Cloudflare's own status for each of its locations ---------- */
 const CF = { operational: ["ok", "Working normally"], degraded_performance: ["slow", "Running slowly"], partial_outage: ["down", "Offline, traffic sent elsewhere"], major_outage: ["down", "Offline"], under_maintenance: ["work", "Planned maintenance"] };
@@ -24,7 +24,7 @@ async function knock(url, opaque) {
   try { const r = await fetch(url, { signal: c.signal, cache: "no-store", mode: opaque ? "no-cors" : "cors", credentials: "omit", referrerPolicy: "no-referrer" }); return opaque || r.ok ? performance.now() - s : null; }
   catch { return null; } finally { clearTimeout(t); }
 }
-const memory = store.get("regions", {});   // region -> {ms: usual delay, down: when it stopped answering}
+const memory = Object.assign(Object.create(null), store.get("regions", {}));   // region -> {ms: usual delay, down: when it stopped answering}
 export async function clouds(onEach) {
   const jobs = CLOUDS.flatMap(c => c.regions.map(r => ({ c, r }))).sort((a, b) => a.r.lon % 7 - b.r.lon % 7), out = [];
   await Promise.all(Array.from({ length: 6 }, async () => {
@@ -47,7 +47,7 @@ export async function clouds(onEach) {
 
 /* ---------- Internet outage detection by Georgia Tech (IODA) ---------- */
 const IODA = "https://api.ioda.inetintel.cc.gatech.edu/v2/", SAYS = { bgp: "of its internet routes disappeared", "ping-slash24": "of its networks stopped answering pings", "merit-nt": "less background traffic than usual" };
-const entity = store.get("ioda-places", {});
+const entity = Object.assign(Object.create(null), store.get("ioda-places", {}));
 // This server drops the odd request, so ask up to three times.
 async function askIoda(path) {
   for (let i = 1; ; i++) try { return (await getJSON(IODA + path)).data || []; } catch (e) { if (i === 3) throw e; await new Promise(f => setTimeout(f, 700 * i)); }
@@ -85,6 +85,8 @@ export async function gcp() {
   const d = await getJSON("https://status.cloud.google.com/incidents.json");
   return d.filter(i => !i.end).map(i => ({ text: i.external_desc, url: "https://status.cloud.google.com/" + i.uri, where: (i.currently_affected_locations || []).map(l => l.title), since: Date.parse(i.begin) }));
 }
+/** Overall internet threat level from the SANS Internet Storm Center: green, yellow, orange or red. */
+export const infocon = async () => { const s = (await getJSON("https://isc.sans.edu/api/infocon?json")).status; return ["green", "yellow", "orange", "red"].includes(s) ? s : null; };
 export async function services() {
   const rows = await Promise.all(Object.entries(SERVICES).map(async ([name, u]) => { try { const s = (await getJSON(u + "/api/v2/status.json", 12000)).status; return { name, url: u, level: s.indicator, words: s.description }; } catch { return { name, url: u, level: "unknown", words: "Status page not answering" }; } }));
   try { const g = await gcp(); rows.push({ name: "Google Cloud", url: "https://status.cloud.google.com/", level: g.length ? "major" : "none", words: g.length ? `${g.length} open incident${g.length > 1 ? "s" : ""}` : "No open incidents" }); } catch { rows.push({ name: "Google Cloud", url: "https://status.cloud.google.com/", level: "unknown", words: "Status page not answering" }); }
@@ -122,7 +124,8 @@ export function quietSpots({ drops = [], pops = [], regions = [] }, events, outa
 
 /* ---------- Check any site from around the world (Globalping) ---------- */
 export async function checkSite(host, onUpdate) {
-  const r = await fetch("https://api.globalping.io/v1/measurements", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "http", target: host, locations: CHECK_FROM.map(country => ({ country, limit: 1 })), measurementOptions: { protocol: "HTTPS", request: { method: "HEAD" } } }) });
+  if (!/^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/i.test(host)) throw new Error("That doesn't look like a public web address. Try something like example.com.");
+  const r = await fetch("https://api.globalping.io/v1/measurements", { method: "POST", credentials: "omit", referrerPolicy: "no-referrer", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "http", target: host, locations: CHECK_FROM.map(country => ({ country, limit: 1 })), measurementOptions: { protocol: "HTTPS", request: { method: "HEAD" } } }) });
   if (r.status === 429) throw new Error("You've used up this hour's free checks. Try again later.");
   const j = await r.json(); if (!r.ok) throw new Error(j.error?.type === "validation_error" ? "That doesn't look like a public web address. Try something like example.com." : j.error?.message || "The check couldn't start. Try again.");
   for (let i = 0; i < 40; i++) {
@@ -132,4 +135,3 @@ export async function checkSite(host, onUpdate) {
     onUpdate(rows, d.status !== "in-progress"); if (d.status !== "in-progress") return rows;
   }
 }
-export { store };

@@ -151,3 +151,34 @@ export const KNOWN_DOWN = {
 
 // "Check any site" asks one volunteer machine in each of these countries.
 export const CHECK_FROM = "US CA MX BR AR CL GB FR DE ES IT SE PL UA TR IL AE ZA KE NG IN SG ID JP KR HK TW AU NZ RU".split(" ");
+
+/* ---------- Layout ---------- */
+export const SECTIONS = {
+  overview: { name: "Overview", icon: "M3 12h4l2.5-7 4 14 2.5-7h5" },
+  countries: { name: "Countries", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 2.5 3.5 6 3.5 9s-.5 6.5-3.5 9c-3-2.5-3.5-6-3.5-9S9 5.5 12 3" },
+  feed: { name: "Feed", icon: "M4 6h16M4 12h16M4 18h10" },
+  network: { name: "Network", icon: "M12 19.5h.01M8.5 15.5a5 5 0 0 1 7 0M5 12a10 10 0 0 1 14 0M2 8.5a15 15 0 0 1 20 0" },
+  links: { name: "Links", icon: "M6 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M18 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M9 20.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M8.4 6.7l7.2 1.6M6.7 8.5 8.4 15.6M16.3 10.9l-5.6 5.3" },
+  cases: { name: "Case file", icon: "M3.5 7.5V19h17V7.5zM8.5 7.5V5h7v2.5M3.5 12.5h17" },
+};
+// Map layers. on: shown the first time someone visits.
+export const LAYERS = {
+  events: { name: "Events", on: 1 }, quiet: { name: "Quiet spots", on: 1 }, links: { name: "Who's acting against whom", on: 1 },
+  chokes: { name: "Shipping chokepoints" }, plants: { name: "Nuclear power plants" },
+  pops: { name: "Cloudflare locations" }, regions: { name: "Cloud regions" }, places: { name: "Place names", on: 1 },
+  radar: { name: "Rain radar" }, heat: { name: "Heat seen from space" }, lights: { name: "City lights at night" }, photo: { name: "Satellite photo" },
+};
+export const SHADES = { risk: "Risk rating", advice: "Official travel warnings", activity: "Government actions abroad", home: "Government pressure at home", wars: "Active wars", none: "No shading" };
+export const PRESETS = {
+  Security: { cats: ["conflict", "incident"], layers: ["events", "quiet", "links", "chokes", "places"], shade: "risk" },
+  Disasters: { cats: ["incident", "quake", "storm", "weather", "flood", "fire", "volcano", "drought", "health"], layers: ["events", "radar", "plants", "places"], shade: "none" },
+  Network: { cats: [], layers: ["quiet", "pops", "regions", "places"], shade: "none" },
+  Everything: { cats: Object.keys(CATS), layers: ["events", "quiet", "links", "chokes", "plants", "pops", "regions", "places"], shade: "risk" },
+};
+// Starting points for a watchlist. The lists belong to the bodies named, not to this site.
+export const WATCHSETS = [
+  { name: "Named as main state threats by US intelligence", cc: ["CN", "RU", "IR", "KP"], source: "2026 Annual Threat Assessment, US Office of the Director of National Intelligence", url: "https://www.dni.gov/index.php/newsroom/press-releases/press-releases-2026/4142-pr-03-26" },
+  { name: "US list of state sponsors of terrorism", cc: ["CU", "IR", "KP"], source: "US State Department, as of November 2026", url: "https://en.wikipedia.org/wiki/US-designated_state_sponsors_of_terrorism" },
+];
+// Narrow waterways that much of the world's trade and oil passes through: name, longitude, latitude, words markets use.
+export const CHOKES = [["Strait of Hormuz", 56.4, 26.6, "hormuz"], ["Bab el-Mandeb", 43.3, 12.6, "bab el-mandeb"], ["Suez Canal", 32.35, 30.5, "suez"], ["Turkish Straits", 29.05, 41.1, "bosphorus|turkish straits"], ["Taiwan Strait", 119.5, 24.5, "blockade taiwan|taiwan strait"], ["Strait of Malacca", 101.3, 2.7, "malacca"], ["Panama Canal", -79.7, 9.1, "panama canal"], ["Danish Straits", 11, 55.6, "danish straits"], ["Strait of Gibraltar", -5.6, 35.95, "gibraltar"]].map(([name, lon, lat, words]) => ({ id: "choke:" + name, name, lon, lat, re: new RegExp(words, "i") }));

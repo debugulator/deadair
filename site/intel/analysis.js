@@ -1,6 +1,7 @@
 // Turns the raw feeds into ratings and a short briefing. Plain rules, no AI, so every point can be explained.
-import { ctry } from "./geo.js";
-import { SEV } from "./config.js";
+import { ctry, km } from "../core/geo.js";
+import { pressure, SIGNS } from "./home.js";
+import { SEV, CHOKES } from "../config.js";
 
 const H = 36e5, DAY = 24 * H;
 export const LEVELS = [{ min: 60, sev: 3 }, { min: 35, sev: 2 }, { min: 15, sev: 1 }].map(l => ({ ...l, ...SEV[l.sev] }));
@@ -10,11 +11,11 @@ const cap = (n, max) => Math.min(max, n), days = t => Math.max(.25, (t - Date.no
 /** A chance over any period, restated as the chance over the next 30 days, so short and long bets compare fairly. */
 export const monthly = m => 1 - (1 - Math.min(.995, m.p)) ** (30 / Math.min(365, Math.max(10, days(m.end))));
 
-const MAX = { conflict: 60, disaster: 30, internet: 20, markets: 15, health: 8 };
-const LABEL = { conflict: "Conflict", disaster: "Disasters and accidents", internet: "Internet disruption", markets: "Prediction markets", health: "Disease" };
+const MAX = { conflict: 60, disaster: 30, internet: 20, markets: 15, health: 8, advice: 10, home: 20 };
+const LABEL = { conflict: "Conflict", disaster: "Disasters and accidents", internet: "Internet disruption", markets: "Prediction markets", health: "Disease", advice: "Official travel warnings", home: "Government pressure at home" };
 
 /** Points per country at a moment in time. Set trend to leave out feeds whose history is incomplete. */
-function tally({ events, quiet, wars, markets }, now, trend) {
+function tally({ events, quiet, wars, markets, advice = {}, reports }, now, trend) {
   const out = new Map(), add = (cc, part, pts, why) => {
     if (!cc || !ctry.has(cc) || pts <= 0) return;
     const c = out.get(cc) || out.set(cc, { cc, raw: {}, why: {} }).get(cc);
@@ -41,6 +42,8 @@ function tally({ events, quiet, wars, markets }, now, trend) {
     if (m.dir < 0 && !m.holds) continue;   // "will there be a ceasefire" says little about danger; "will it hold" does
     for (const cc of m.ccs) add(cc, "markets", monthly(at) * 14, m.title);
   }
+  if (reports) for (const c of pressure([...reports.wiki, ...reports.news], quiet, now, 14, trend)) add(c.cc, "home", c.points, c.kinds.map(k => SIGNS[k].name).join(", "));
+  if (!trend) for (const a of Object.values(advice)) if (a.level) add(a.cc, "advice", [0, 2, 4, 7, 10][a.level], "UK Foreign Office: " + a.words[0].toLowerCase());
   for (const c of out.values()) {
     c.parts = Object.keys(MAX).filter(k => c.raw[k]).map(k => ({ key: k, name: LABEL[k], pts: Math.round(cap(c.raw[k], MAX[k])), max: MAX[k], why: c.why[k].sort((a, b) => b.pts - a.pts).slice(0, 3).map(w => w.why) })).filter(p => p.pts > 0);
     c.score = cap(c.parts.reduce((n, p) => n + p.pts, 0), 100);
@@ -61,11 +64,12 @@ const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and 
 const pct = p => p < .01 ? "under 1%" : p > .99 ? "over 99%" : Math.round(p * 100) + "%";
 export { pct };
 /** The points a person would want first, each with something to open. */
-export function brief({ ratings, events, quiet, markets }, now = Date.now()) {
+export function brief({ ratings, events, quiet, markets, near: atRisk = [], advice = {}, home = [] }, now = Date.now()) {
   const out = [], say = (text, go) => out.push({ text, go });
   const severe = ratings.filter(r => r.level.sev === 3), up = ratings.filter(r => r.change >= 8 && r.level.sev > 0).sort((a, b) => b.change - a.change);
   if (up[0]) say(`${up[0].name} is rising fastest, up ${up[0].change} points in a day to ${up[0].score}. ${end(up[0].parts.flatMap(p => p.why).find(w => !/^(At war|Armed conflict):/.test(w)) || up[0].parts[0].why[0])}`, { cc: up[0].cc });
   if (severe.length) say(`${severe.length === 1 ? "One country is" : severe.length + " countries are"} rated severe: ${list(severe.slice(0, 5).map(r => r.name).concat(severe.length > 5 ? [`${severe.length - 5} more`] : []))}.`, { cc: severe[0].cc });
+  const h = home.find(c => c.kinds.length >= 2 && now - c.last < 3 * DAY); if (h) say(`${h.name}'s government is showing ${h.kinds.length} of 5 warning signs at home: ${list(h.kinds.map(k => SIGNS[k].name.toLowerCase()))}.`, { cc: h.cc });
   const worst = events.filter(e => e.items).flatMap(e => e.items.map(i => ({ i, e }))).filter(({ i }) => now - i.time < 2 * DAY && i.deaths >= 5).sort((a, b) => b.i.deaths - a.i.deaths)[0];
   if (worst) say(`Deadliest report in two days: ${worst.i.text.length > 150 ? worst.i.text.slice(0, 149).replace(/\s+\S*$/, "") + "…" : worst.i.text}`, { id: worst.e.id });
   const quake = events.filter(e => e.cat === "quake" && e.mag && now - e.time < DAY).sort((a, b) => b.mag - a.mag)[0], storms = events.filter(e => e.cat === "storm" && e.ongoing);
@@ -73,6 +77,9 @@ export function brief({ ratings, events, quiet, markets }, now = Date.now()) {
   if (storms.length) say(`${storms.length === 1 ? "One tropical storm is" : storms.length + " tropical storms are"} active: ${list(storms.slice(0, 3).map(s => s.title.replace(/^Tropical Cyclone /i, "")))}.`, { id: storms[0].id });
   const q = quiet.filter(x => !x.known), odd = q.find(x => !x.causes.length);
   if (q.length) say(`${q.length === 1 ? "One place has" : q.length + " places have"} gone quiet online.${odd ? ` ${odd.name} has no reported cause.` : ""}`, { id: (odd || q[0]).id });
+  if (atRisk.length) say(`${atRisk[0].plant.name} nuclear plant: ${atRisk[0].hits[0] ? `${atRisk[0].hits[0].e.cat === "conflict" ? "conflict" : "a " + { quake: "strong earthquake", storm: "storm", flood: "flood" }[atRisk[0].hits[0].e.cat]} reported ${atRisk[0].hits[0].d} km away` : "the internet nearby has gone quiet"}.${atRisk.length > 1 ? ` ${atRisk.length - 1} more ${atRisk.length === 2 ? "plant has" : "plants have"} danger nearby.` : ""}`, { plant: atRisk[0].plant.id });
+  const warned = Object.values(advice).filter(a => a.level >= 3 && now - a.changed < 2 * DAY).sort((a, b) => b.changed - a.changed)[0];
+  if (warned) say(`The UK changed its travel warning for ${ctry.get(warned.cc)?.name}: ${end(warned.note || warned.words[0])}`, { cc: warned.cc });
   const move = markets.filter(m => Math.abs(m.day) >= .03).sort((a, b) => Math.abs(b.day) * Math.log(b.vol) - Math.abs(a.day) * Math.log(a.vol))[0];
   if (move) say(`Biggest market move: “${move.title}” is ${move.day > 0 ? "up" : "down"} ${Math.round(Math.abs(move.day) * 100)} points in a day to ${pct(move.p)}.`, { tab: "markets" });
   return out;
@@ -82,5 +89,33 @@ export function brief({ ratings, events, quiet, markets }, now = Date.now()) {
 export function perDay(reports, now = Date.now()) {
   const today = Math.floor(now / DAY), seen = new Set(), out = Array.from({ length: 7 }, (_, i) => ({ day: (today - 6 + i) * DAY, conflict: 0, incident: 0 }));
   for (const r of reports) { const i = Math.floor(r.time / DAY) - today + 6; if (i < 0 || i > 6 || seen.has(r.text)) continue; seen.add(r.text); if (r.kind in out[i]) out[i][r.kind]++; }
+  return out;
+}
+
+const near = (o, list, d) => list.map(x => ({ x, d: km(o, x) })).filter(y => y.d <= d).sort((a, b) => a.d - b.d);
+const recent = (e, now, days) => e.ongoing || e.time <= now && now - e.time < days * DAY;
+/** Nuclear plants with something dangerous close by. Only events with a known spot count, not ones placed at a country's centre. */
+export function plantsAtRisk(plants, events, quiet, now = Date.now()) {
+  const danger = events.filter(e => !e.rough && recent(e, now, 3) && (e.cat === "conflict" || e.cat === "quake" && e.mag >= 5.5 || (e.cat === "storm" || e.cat === "flood") && e.sev >= 2));
+  return plants.flatMap(p => {
+    const hits = near(p, danger, 150).filter(({ x, d }) => d <= (x.cat === "conflict" ? 80 : x.cat === "quake" ? (x.mag >= 7 ? 150 : 75) : 100)), dark = near(p, quiet.filter(q => !q.known), 60);
+    return hits.length || dark.length ? [{ plant: p, hits: hits.slice(0, 3).map(h => ({ e: h.x, d: Math.round(h.d) })), dark: dark.slice(0, 1).map(h => ({ q: h.x, d: Math.round(h.d) })) }] : [];
+  }).sort((a, b) => (a.hits[0]?.d ?? 999) - (b.hits[0]?.d ?? 999));
+}
+/** How things stand around each shipping chokepoint. */
+export function chokepoints(events, markets, now = Date.now()) {
+  return CHOKES.map(c => {
+    const hits = near(c, events.filter(e => e.cat === "conflict" && !e.rough && recent(e, now, 7)), 450), reports = hits.reduce((n, h) => n + (h.x.count || 1), 0), odds = markets.filter(m => m.dir > 0 && c.re.test(m.title));
+    return { ...c, reports, hits: hits.slice(0, 4).map(h => ({ e: h.x, d: Math.round(h.d) })), odds, sev: reports >= 5 ? 3 : reports >= 2 ? 2 : reports || odds.some(o => o.p >= .25) ? 1 : 0 };
+  }).sort((a, b) => b.sev - a.sev || b.reports - a.reports);
+}
+/** Counts per slice of time, for the scrubber. */
+export function histogram(events, from, to, slices) {
+  const out = Array.from({ length: slices }, (_, i) => ({ t: from + (to - from) * i / slices, conflict: 0, other: 0 })), step = (to - from) / slices;
+  const put = (x, k) => {
+    if (x.dayOnly) { const d = Math.floor(x.time / DAY) * DAY, a = Math.max(0, Math.floor((d - from) / step)), b = Math.min(slices - 1, Math.floor((Math.min(d + DAY, to) - 1 - from) / step)); for (let i = a; i <= b; i++) out[i][k] += 1 / (b - a + 1); return; }   // only the day is known, so spread it over that day
+    const i = Math.floor((x.time - from) / step); if (i >= 0 && i < slices) out[i][k]++;
+  };
+  for (const e of events) if (e.items) e.items.forEach(x => put(x, e.cat === "conflict" ? "conflict" : "other")); else if (!e.ongoing) put(e, "other");
   return out;
 }

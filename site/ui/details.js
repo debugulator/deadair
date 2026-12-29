@@ -1,0 +1,102 @@
+// The details panel: everything known about one country, event, place or link.
+import { CATS, SEV } from "../config.js";
+import { S, D, emit } from "../core/state.js";
+import { html, render } from "../core/html.js";
+import { ago, when, plural } from "../core/time.js";
+import { ctry, km } from "../core/geo.js";
+import * as an from "../intel/analysis.js";
+import { SIGNS } from "../intel/home.js";
+import * as rel from "../intel/relations.js";
+import * as src from "../feeds/sources.js";
+import { setFocus, fly, frame, paintMap } from "./map.js";
+import { ext, eventRow, market, linkRow, linkText, report, spark, quietRow, change, rated } from "./parts.js";
+
+const $ = s => document.querySelector(s), extra = new Map(), openParts = new Set(["why", "warn", "home", "events"]);
+export let ref = null;
+/** Fetch something once per item, then redraw. */
+function lazy(key, run) {
+  const x = extra.get(key); if (x && (x.data !== undefined || x.busy || Date.now() - x.at < 60000)) return x;
+  const y = { busy: true, at: Date.now() }; extra.set(key, y); if (extra.size > 80) extra.delete(extra.keys().next().value);
+  run().then(d => { y.data = d ?? null; }, () => { y.failed = true; }).finally(() => { y.busy = false; draw(); }); return y;
+}
+const part = (key, name, body, note = "") => body ? html`<details data-part="${key}" ${openParts.has(key) ? "open" : ""}><summary>${name}${note ? html`<small>${note}</small>` : ""}</summary><div>${body}</div></details>` : "";
+const posts = q => part("posts", "What people are posting", openParts.has("posts") ? (() => { const x = lazy("posts:" + q, async () => { const by = new Set(); return (await src.searchPosts(q, 30)).filter(p => Date.now() - p.time < 7 * 864e5 && !by.has(p.who) && by.add(p.who)).slice(0, 8); }); return html`<p class="meta">Public Bluesky posts matching “${q}”. Nobody has verified these.</p>${x.busy ? html`<p class="meta">Loading posts.</p>` : x.data?.length ? html`<ul class="reports">${x.data.map(p => html`<li>${ext(p.url, p.text || "Post without text")}<small>${p.who}, ${ago(p.time)}</small></li>`)}</ul>` : html`<p class="meta">${x.failed ? "Posts can't be loaded right now." : "No recent posts found."}</p>`}`; })() : " ");
+const nearNet = o => {
+  const drop = D.quiet.filter(q => !q.known && (q.cc === o.cc || km(q, o) < 400)), n = [...D.regions, ...D.pops].filter(r => km(o, r) < 500), down = n.filter(r => r.state === "down").length;
+  return part("net", "Internet nearby", html`${drop.length ? drop.map(quietRow) : html`<p class="meta">No unusual drop detected.</p>`}${n.length ? html`<p class="meta">${n.length - down} of ${plural(n.length, "network location")} within 500 km ${n.length - down === 1 ? "is" : "are"} up.</p>` : ""}`);
+};
+
+const KINDS = {
+  country(cc) {
+    const c = ctry.get(cc); if (!c) return null; const r = rated(cc), id = "c:" + cc, a = D.advice[cc], act = D.activity.find(x => x.cc === cc), H = D.home.find(x => x.cc === cc), mine = D.links.filter(l => l.from === id || l.to === id), ev = D.events.filter(e => e.cc === cc && (e.ongoing || Date.now() - e.time < 7 * 864e5)).sort((x, y) => y.sev - x.sev || y.time - x.time), mk = D.markets.filter(m => m.ccs.includes(cc) || m.actor === cc), q = D.quiet.filter(x => x.cc === cc);
+    const f = lazy("facts:" + cc, () => src.facts(cc)), rt = lazy("routes:" + cc, () => src.routes(cc)), F = f.data, R = rt.data || [], fell = R.length > 3 ? 1 - R.at(-1).n / Math.max(...R.slice(0, -1).map(x => x.n)) : 0;
+    return { title: c.name, at: null, actors: [id], fly: [c, 3.2], color: r?.level.sev ? r.level.color : "var(--line)", save: { place: r ? `Risk ${r.score} of 100` : "" }, watch: cc,
+      sub: r ? `Risk ${r.score} of 100, ${r.level.name.toLowerCase()}, ${change(r.change)}` : "Nothing in the feeds suggests a raised risk",
+      body: html`${r ? part("why", "Why this rating", html`<div class="parts">${r.parts.map(p => html`<div><span>${p.name}</span><b>${p.pts} of ${p.max}</b><span class="meter"><i style="width:${p.pts / p.max * 100}%"></i></span><small>${p.why.map(an.end).join(" ")}</small></div>`)}</div>`) : ""}
+      ${part("warn", "Official travel warning", a ? html`<p>${a.level === undefined ? "Checking the current level." : html`<strong>${a.words.map(an.end).join(" ")}</strong>`}</p>${a.note ? html`<p class="meta">Latest change, ${ago(a.changed)}: ${an.end(a.note)}</p>` : ""}${ext(a.url, "UK Foreign Office advice", "go")}` : "")}
+      ${part("home", "What the government is doing at home", H ? html`${Object.entries(SIGNS).map(([k, s]) => html`<div class="sign${H.signs[k] ? " on" : ""}"><strong>${s.name}</strong><small>${H.signs[k] ? "" : "None reported"}</small></div>${H.signs[k] ? html`<ul class="reports">${H.signs[k].slice(0, 5).map(report)}</ul>` : ""}`)}<p class="meta">Past 14 days. Software picks these out from reports, so check the wording.${Object.values(H.signs).flat().some(x => x.unsure) ? " An internet drop can also be a fault, not a decision." : ""}</p>` : html`<p class="meta">None of the five warning signs reported in the past 14 days. That can also mean nobody is able to report them.</p>`, H ? `${H.kinds.length} of 5 signs` : "")}
+      ${part("links", "Who it's in conflict with", mine.length || act ? html`${mine.map(linkRow)}${!mine.length ? html`<p class="meta">No reported actions in the past 7 days.</p>` : ""}` : "", mine.length ? plural(mine.reduce((n, l) => n + l.n, 0), "report") : "")}
+      ${part("events", "Events, past 7 days", ev.length ? html`${ev.slice(0, 12).map(eventRow)}${ev.length > 12 ? html`<p class="meta">and ${ev.length - 12} more</p>` : ""}` : "", ev.length || "")}
+      ${part("odds", "Betting odds", mk.length ? mk.slice(0, 8).map(market) : "", mk.length || "")}
+      ${part("inet", "Internet", html`${q.map(quietRow)}${R.length > 2 ? html`<p class="meta">Internet routes visible to the world, past ${R.length} days: ${R.at(-1).n.toLocaleString()} now. ${fell > .1 ? html`<strong class="bad">Down ${Math.round(fell * 100)}% from the peak.</strong>` : "Normal."}</p>${spark(R, `Internet routes per day, from ${R[0].n} to ${R.at(-1).n}`)}<p class="meta">A sudden fall can mean a shutdown ordered by the government.</p>` : html`<p class="meta">${rt.busy ? "Loading." : "No route history available."}</p>`}`, q.some(x => !x.known) ? "quiet spot" : "")}
+      ${part("facts", "Government and background", F ? html`<dl>${F.state.length ? html`<dt>Head of state</dt><dd>${F.state.join(", ")}</dd>` : ""}${F.gov.length ? html`<dt>Head of government</dt><dd>${F.gov.join(", ")}</dd>` : ""}${F.form.length ? html`<dt>System</dt><dd>${F.form.join(", ")}</dd>` : ""}${F.pop ? html`<dt>Population</dt><dd>${(F.pop / 1e6).toFixed(F.pop < 1e7 ? 1 : 0)} million</dd>` : ""}</dl><p class="meta">As listed on ${ext("https://www.wikidata.org", "Wikidata")}, which can lag behind events.</p>` : html`<p class="meta">${f.busy ? "Loading." : "Background can't be loaded right now."}</p>`)}
+      ${posts(c.name)}` };
+  },
+  event(id) {
+    const e = D.events.find(x => x.id === id); if (!e) return null;
+    const town = (e.cat === "quake" ? e.place.split(/ of /).pop() : e.place).split(/[,;]/)[0].trim() || ctry.get(e.cc)?.name || "", word = { quake: "earthquake", storm: "storm", weather: "warning", flood: "flood", fire: "fire", volcano: "volcano", drought: "drought", health: "outbreak" }[e.cat] || "", plants = D.near.filter(n => n.hits.some(h => h.e.id === id));
+    return { title: e.count > 1 ? `${CATS[e.cat].name}: ${e.place}` : e.title, at: e, track: e.track, fly: [e, e.rough ? 3.2 : 5], color: SEV[e.sev].color, save: { place: e.place, url: e.url || e.items?.[0]?.url, time: e.time }, country: e.cc,
+      sub: `${e.count > 1 ? `${e.count} reports, latest ${when(e)}` : `${e.place}${e.place ? ", " : ""}${when(e)}`}. ${SEV[e.sev].name}`,
+      body: html`${e.note ? html`<p>${e.note}</p>` : ""}${plants.map(n => html`<p class="alarm">${n.hits.find(h => h.e.id === id).d} km from <button class="pin" data-open="plant:${n.plant.id}">${n.plant.name} nuclear plant</button></p>`)}${e.facts.length ? html`<dl>${e.facts.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>` : ""}
+      ${e.items ? html`${e.rough ? html`<p class="meta">The exact spot isn't known, so this is placed at the centre of the country.</p>` : ""}<ul class="reports">${e.items.slice(0, 25).map(report)}</ul>` : html`<p>${ext(e.url, "Full report from " + e.src, "go")}${(e.also || []).map(([n, u]) => html`<br>${ext(u, "Also reported by " + n, "go")}`)}</p>`}
+      ${part("newsfor", "In the news", e.news?.length ? html`<ul class="reports">${e.news.slice(0, 8).map(report)}</ul>` : "")}${nearNet(e)}${posts(`${town} ${word}`.trim())}` };
+  },
+  quiet(id) {
+    const q = D.quiet.find(x => x.id === id); if (!q) return null;
+    return { title: q.name + " has gone quiet", at: q, fly: [q, 4], color: "var(--quiet)", save: { place: q.name, time: q.since }, country: q.cc, sub: q.known ? "Long-running" : "Started " + ago(q.since),
+      body: html`${q.known ? html`<p>${q.known}</p>` : ""}<h3>What dropped</h3><ul class="reports">${q.signals.map(s => html`<li>${s.url ? ext(s.url, s.says) : s.says}<small>${s.known ? "" : ago(s.since)}${s.weak ? ". Weak signal on its own" : ""}</small></li>`)}</ul>
+      ${q.known ? "" : html`<h3>Possible reasons nearby</h3>${q.causes.length ? html`<ul class="reports">${q.causes.map(({ e }) => html`<li>${e.cat === "outage" ? ext(e.url, e.title) : html`<button class="pin" data-open="event:${e.id}">${e.title}</button>`}<small>${e.outlet || e.place}, ${when(e)}</small></li>`)}</ul><p class="meta">Close in place and time. That doesn't prove a link.</p>` : html`<p class="meta">Nothing on this map explains it yet. It could be a power cut, a cable fault, a government shutdown or a glitch in the data.</p>`}`}${posts(q.name.split(",")[0] + " internet")}` };
+  },
+  node(id) {
+    const r = [...D.regions, ...D.pops].find(x => x.id === id); if (!r) return null;
+    return { title: `${r.net}, ${r.name}`, at: r, fly: [r, 3], color: r.state === "down" ? "var(--quiet)" : "var(--ok)", sub: r.words + (r.ms ? ` in ${Math.round(r.ms)} ms from your connection` : ""),
+      body: html`<dl><dt>Code</dt><dd>${r.code}</dd>${r.since && r.state !== "ok" ? html`<dt>Since</dt><dd>${ago(r.since)}</dd>` : ""}</dl>${r.known ? html`<p>${r.known}</p>` : ""}<p class="meta">${r.net === "Cloudflare" ? "Reported by Cloudflare's status page." : "Tested directly from your browser every five minutes."}</p>` };
+  },
+  plant(id) {
+    const p = D.plants.find(x => x.id === id); if (!p) return null; const n = D.near.find(x => x.plant.id === id);
+    return { title: p.name + " nuclear plant", at: p, fly: [p, 6], color: n ? SEV[3].color : "var(--ok)", save: { place: ctry.get(p.cc)?.name || "" }, country: p.cc, sub: `${ctry.get(p.cc)?.name || ""}, ${p.mw.toLocaleString()} megawatts`,
+      body: html`${n ? html`${n.hits.length ? html`<h3>Danger nearby</h3>${n.hits.map(h => html`<p class="alarm">${h.d} km away</p>${eventRow(h.e)}`)}` : ""}${n.dark.map(d => quietRow(d.q))}` : html`<p>No conflict, strong earthquake, storm or flood reported nearby in the past 3 days.</p>`}<p class="meta">This only measures distance to reported events. It says nothing about the state of the plant. Locations come from the World Resources Institute's 2021 database, so some plants may have closed since.</p>` };
+  },
+  choke(name) {
+    const c = D.chokes.find(x => x.name === name); if (!c) return null;
+    return { title: c.name, at: c, fly: [c, 4.5], color: c.sev ? SEV[c.sev].color : "var(--ok)", save: { place: "Shipping chokepoint" }, sub: c.reports ? `${plural(c.reports, "conflict report")} within 450 km in 7 days` : "No conflict reported within 450 km in 7 days",
+      body: html`${c.hits.map(h => html`${eventRow(h.e)}`)}${part("odds", "Betting odds", c.odds.length ? c.odds.map(market) : "", c.odds.length || "")}<p class="meta">One of the narrow waterways that much of the world's trade and oil passes through. This looks at nearby conflict, not at actual ship traffic.</p>` };
+  },
+  link(id) {
+    const l = D.links.find(x => x.id === id); if (!l) return null; const a = rel.actor(l.from), b = rel.actor(l.to), back = D.links.filter(x => x.from === l.to && x.to === l.from);
+    return { title: linkText(l), link: id, frame: [a, b], color: { attack: "#ff6b6b", clash: "#ff9d3d", diplomatic: "#8fc3e8" }[l.type], save: { place: plural(l.n, "report") }, sub: `${plural(l.n, "report")} in 7 days, latest ${when(l.items.reduce((x, y) => y.time > x.time ? y : x))}`,
+      body: html`<p class="pair">${[a, b].map(x => x.group ? html`<button class="btn" data-open="${x.id}">${x.name}</button>` : html`<button class="btn" data-open="country:${x.cc}">${x.name}</button>`)}</p>${back.length ? html`<h3>The other way</h3>${back.map(linkRow)}` : ""}<h3>Reports behind this</h3><ul class="reports">${l.items.sort((x, y) => y.time - x.time).slice(0, 25).map(report)}</ul><p class="meta">Software read these to work out who acted against whom. Check the wording before relying on it.</p>` };
+  },
+  g(name) {
+    const id = "g:" + name, g = rel.actor(id); if (!g) return null; const mine = D.links.filter(l => l.from === id || l.to === id);
+    return { title: g.name, actors: [id], fly: [g, 3.6], color: "var(--line)", country: g.cc, sub: `Armed group, based mainly in ${ctry.get(g.cc)?.name}`, body: html`${mine.length ? mine.map(linkRow) : html`<p class="meta">No reported actions in the past 7 days.</p>`}${posts(g.name)}` };
+  },
+};
+const parse = r => { const i = r.indexOf(":"); return [r.slice(0, i), r.slice(i + 1)]; };
+export const find = r => { const [k, id] = parse(r || ""); return Object.hasOwn(KINDS, k) ? KINDS[k](id) : null; };
+
+let last = null;
+export function draw() {
+  const el = $("#insp"); if (!ref) return; const v = find(ref); if (!v) { if (!last) return; return; } last = v;
+  const saved = S.cases.some(c => c.id === ref), watching = v.watch && S.watch.includes(v.watch);
+  el.style.setProperty("--c", v.color);
+  render(el, html`<div class="ihead"><h2 id="ititle">${v.title}</h2><button class="icon" data-do="close" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><p>${v.sub}</p>
+    <div class="acts">${v.watch ? html`<button class="btn${watching ? " solid" : ""}" data-do="watch" data-val="${v.watch}" aria-pressed="${!!watching}">${watching ? "Watching" : "Watch"}</button>` : ""}${v.save ? html`<button class="btn${saved ? " solid" : ""}" data-do="save" aria-pressed="${saved}">${saved ? "Saved" : "Save"}</button>` : ""}<button class="btn" data-do="share">Copy link</button>${v.country && ctry.has(v.country) ? html`<button class="btn" data-open="country:${v.country}">${ctry.get(v.country).name}</button>` : ""}</div></div><div class="ibody">${v.body}</div>`);
+  setFocus({ at: v.at, track: v.track, actors: v.actors, link: v.link });
+}
+export function openRef(r, { move = true } = {}) {
+  ref = r; last = null; const el = $("#insp"); if (!r) { el.hidden = true; el._last = null; setFocus(null); document.body.classList.remove("has-insp"); paintMap(); emit("route"); return true; }
+  const v = find(r); if (!v) { ref = null; return false; }
+  el.hidden = false; document.body.classList.add("has-insp"); draw(); el.scrollTop = 0; if (move && v.frame) frame(...v.frame); else if (move && v.fly) fly(...v.fly); paintMap(); emit("route"); return true;
+}
+document.addEventListener("toggle", e => { const k = e.target.dataset?.part; if (!k) return; const was = openParts.has(k); e.target.open ? openParts.add(k) : openParts.delete(k); if (k === "posts" && e.target.open && !was) draw(); }, true);

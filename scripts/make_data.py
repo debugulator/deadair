@@ -5,6 +5,7 @@ Usage: python3 scripts/make_data.py RAW_DIR
 RAW_DIR holds, from Natural Earth (public domain) and OurAirports (public domain):
   ne_50m_admin_0_countries.json, ne_10m_admin_1_states_provinces.json,
   ne_10m_populated_places_simple.json, airports.csv
+and from the WRI Global Power Plant Database (CC BY 4.0): gppd.csv
 """
 import csv, json, sys, pathlib, unicodedata, re
 
@@ -97,3 +98,11 @@ for x in rows:
     if x["type"] != "small_airport":
         air.setdefault(x["iata_code"], [r(x["longitude_deg"], 1), r(x["latitude_deg"], 1)])
 dump("airports.json", air)
+
+# Nuclear power plants: [name, country code, lon, lat, megawatts]
+iso = {}
+for f in json.load(open(raw / "ne_50m_admin_0_countries.json"))["features"]:
+    p = f["properties"]
+    iso[p["ADM0_A3"]] = iso[p["ISO_A3_EH"]] = p["ISO_A2_EH"]
+plants = [x for x in csv.DictReader(open(raw / "gppd.csv", encoding="utf-8")) if x["primary_fuel"] == "Nuclear"]
+dump("nuclear.json", [[x["name"].title() if x["name"].isupper() else x["name"], iso.get(x["country"], ""), r(x["longitude"], 3), r(x["latitude"], 3), round(float(x["capacity_mw"]))] for x in plants])

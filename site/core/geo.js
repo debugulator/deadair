@@ -92,32 +92,37 @@ const BEFORE = [[/\b(in|at|near|across|outside|over|inside|throughout|toward|tow
 const SPEAKS = /^['’s]*\s+(says?|said|warns?|claims?|vows?|den(y|ies)|urges?|calls?|condemns?|accuses?|threatens?|seeks?|wants?|hints?|rejects?|agrees?|announces?|expects?|exports?)\b/i;
 const ACTS = /^\s+(invades?|blockades?|captures?|strikes?|attacks?|launch(es)?|bombs?|fires?|intercepts?|hits?|kills?|military|army|forces?|troops|navy|drones?|missiles?|airstrikes?|air strikes?)\b/i;
 
-/** Best guess at where a piece of text is about, or null. Set avoid to skip a country, and strict to ignore nationalities ("Israeli"). */
-export function findPlace(text, { avoid, strict } = {}) {
-  const words = [...text.matchAll(/\p{L}[\p{L}\p{M}.]*(?:['’]\p{L}+)?/gu)].map(m => ({ w: m[0], i: m.index, e: m.index + m[0].length }));
-  const hits = [];
+/** Every place named in a text, as candidates with their positions. */
+function hitsIn(text) {
+  const words = [...text.matchAll(/\p{L}[\p{L}\p{M}.]*(?:['’]\p{L}+)?/gu)].map(m => ({ w: m[0], i: m.index, e: m.index + m[0].length })), hits = [];
   for (let i = 0; i < words.length; i++) {
     if (!/^\p{Lu}/u.test(words[i].w)) continue;
     for (let n = Math.min(4, words.length - i); n > 0; n--) {
-      const last = words[i + n - 1];
-      const raw = text.slice(words[i].i, last.e).replace(/['’]s$/, "");
+      const last = words[i + n - 1], raw = text.slice(words[i].i, last.e).replace(/['’]s$/, "");
       if (n > 1 && /[,;:!?()"“”]/.test(raw)) continue;
-      const list = byKey.get(norm(raw));
-      if (list && /^[-–](flagged|born|based|backed|led|registered|run|owned|made|funded|linked|controlled)\b/i.test(text.slice(last.e))) { i += n - 1; break; }
-      if (list) { hits.push({ list, i: words[i].i, e: words[i].i + raw.length, order: i }); i += n - 1; break; }
+      const list = byKey.get(norm(raw)); if (!list) continue;
+      if (!/^[-–](flagged|born|based|registered|owned|made|funded)\b/i.test(text.slice(last.e))) hits.push({ list, i: words[i].i, e: words[i].i + raw.length, order: i });
+      i += n - 1; break;
     }
   }
-  if (!hits.length) return null;
   const ccs = new Set(hits.flatMap(h => h.list.filter(p => p.kind === "country" || p.state).map(p => p.cc)));
+  return hits.flatMap(h => {
+    const local = h.list.filter(p => ccs.has(p.cc)), p = h.list.find(p => p.kind === "country") || local.sort((a, b) => b.pop - a.pop)[0] || h.list[0];
+    if (p.kind === "city" && !local.length && !p.cap && p.pop < 400000) return [];
+    if (p.kind === "city" && !p.cap && p.pop < 120000 && !BEFORE.slice(0, 2).some(([re]) => re.test(text.slice(0, h.i)))) return [];
+    return [{ ...h, p }];
+  });
+}
+/** Countries named in a text, in order, with positions. */
+export const mentions = text => hitsIn(text).filter(h => h.p.cc && ctry.has(h.p.cc)).map(({ p, i, e }) => ({ cc: p.cc, i, e, demonym: !!p.demonym }));
+
+/** Best guess at where a piece of text is about, or null. Set avoid to skip a country, and strict to ignore nationalities ("Israeli"). */
+export function findPlace(text, { avoid, strict } = {}) {
   let best = null;
-  for (const h of hits) {
-    const local = h.list.filter(p => ccs.has(p.cc));
-    let p = h.list.find(p => p.kind === "country") || local.sort((a, b) => b.pop - a.pop)[0] || h.list[0];
-    if (p.kind === "city" && !local.length && !p.cap && p.pop < 400000) continue;
-    if (p.cc === avoid || strict && p.demonym) continue;
-    const pre = text.slice(0, h.i), post = text.slice(h.e);
-    if (p.kind === "city" && !p.cap && p.pop < 120000 && !BEFORE.slice(0, 2).some(([re]) => re.test(pre))) continue;
-    let s = (p.kind === "country" ? 0 : 3) + (p.demonym ? -2.5 : 0) - h.order * .01;
+  for (const { p, i, e, order } of hitsIn(text)) {
+    if (p.cc === avoid || strict && p.demonym || /^[-–](backed|led|run|linked|controlled)\b/i.test(text.slice(e))) continue;
+    const pre = text.slice(0, i), post = text.slice(e);
+    let s = (p.kind === "country" ? 0 : 3) + (p.demonym ? -2.5 : 0) - order * .01;
     for (const [re, v] of BEFORE) if (re.test(pre)) { s += v; break; }
     if (SPEAKS.test(post)) s -= 5; if (ACTS.test(post)) s -= 3;
     if (!best || s > best.s) best = { s, p };
@@ -125,6 +130,14 @@ export function findPlace(text, { avoid, strict } = {}) {
   if (!best) return null;
   const { kind, name, cc, lon, lat } = best.p;
   return { name: kind === "country" || !ctry.get(cc) ? name : `${name}, ${ctry.get(cc).name}`, cc, lon, lat, rough: kind === "country" };
+}
+/** Countries and larger cities whose names start with (or contain) the query, for search. */
+export function searchPlaces(q, max = 6) {
+  const k = norm(q); if (k.length < 2) return [];
+  const hit = (n, start) => start ? norm(n).startsWith(k) : norm(n).includes(k), C = [...ctry.values()].sort((a, b) => b.pop - a.pop);
+  const lands = [...C.filter(c => hit(c.name, 1)), ...C.filter(c => !hit(c.name, 1) && hit(c.name))].slice(0, max), towns = [];
+  for (const [name, cc, lon, lat] of cities) { if (towns.length >= max) break; if (hit(name, 1) && ctry.has(cc)) towns.push({ name, cc, lon, lat }); }
+  return { lands, towns };
 }
 
 function inside(x, y, ring) {
