@@ -16,7 +16,7 @@ export async function cloudflare() {
     let at = airports[m[2]] && { lon: airports[m[2]][0], lat: airports[m[2]][1] }; const p = findPlace(m[1]);
     if (p && !p.rough && (!at || km(at, p) > 400)) at = p; at ||= p; if (!at) return [];
     let [state, words] = CF[c.status] || CF.operational; const posted = notes.get(m[2]); if (posted?.planned) { state = "work"; words = "Planned maintenance"; }
-    return [{ cc: ccAt(at.lon, at.lat) || p?.cc, posted, id: "cf:" + m[2], net: "Cloudflare", name: m[1], code: m[2], lon: at.lon, lat: at.lat, state, words, since: Date.parse(c.updated_at) }];
+    return [{ cc: ccAt(at.lon, at.lat) || p?.cc, posted, id: "cf:" + m[2], net: "Cloudflare", name: m[1].replace(/, Macedonia$/, ", North Macedonia"), code: m[2], lon: at.lon, lat: at.lat, state, words, since: Date.parse(c.updated_at) }];
   });
 }
 

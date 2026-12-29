@@ -55,6 +55,8 @@ Rakhine|MM|93.6|20
 Balochistan|PK|66|28.5
 Khyber Pakhtunkhwa|PK|71.5|34
 Tenerife|ES|-16.5|28.3`;
+// Parts of the US that news names without a state. They place a story in the country, not at a spot.
+const WIDE = "East Coast|West Coast|Gulf Coast|Midwest|Northeast|Pacific Northwest|New England|Great Plains|Great Lakes|Deep South".split("|");
 // Real cities whose names are ordinary words, surnames or first names.
 const SKIP = new Set(("of nice reading mobile police march most bath cork split same man best orange independence victoria union david hamilton jackson lincoln marshall sun university along bar van male tours san los new south north east west general central christian george lawrence warren columbia kent young date anna enterprise liberal normal hope surprise commerce media mission columbus kelly florence nancy georgetown salem vladimir sale rugby delta wilson johnson clinton cleveland arlington springfield richmond bay santa maria carolina guardian post times news force navy army guard bank gulf coast lake island mount port fort st "
   + "white black green brown gold silver eagle star king queen prince bishop major sergeant roman august may june aurora trinity imperial cambridge oxford durham newcastle lancaster york bristol kingston melbourne beyond is as us it at on in to by an a the and for who bo ho wa un ba li bern-ard barking alexander simon martin wayne euclid elizabeth concord grace chester").split(" "));
@@ -76,6 +78,7 @@ export async function loadGeo() {
   for (const [cc, s] of Object.entries(ALIAS)) s.split("|").forEach(k => ctry.has(cc) && !byKey.has(k) && add(k, ctry.get(cc)));
   for (const [cc, s] of Object.entries(DEMONYM)) s.split("|").forEach(k => ctry.has(cc) && add(k, { ...ctry.get(cc), demonym: 1 }));
   for (const l of AREAS.split("\n")) { const [name, cc, lon, lat] = l.split("|"); byKey.set(norm(name), [{ kind: "area", name, cc, lon: +lon, lat: +lat, pop: 1e6 }]); }
+  for (const w of WIDE) byKey.set(norm(w), [{ ...ctry.get("US"), kind: "wide" }]);
   for (const [name, cc, lon, lat, pop, cap, ascii] of cities) {
     const k = norm(name); if (SKIP.has(k) || k.length < 3) continue;
     const p = { kind: "city", name, cc, lon, lat, pop, cap };
@@ -90,7 +93,7 @@ export async function loadGeo() {
 }
 const titled = s => s.replace(/\b[a-z]/g, c => c.toUpperCase()), GENERIC = /^(((north|south|east|west)(ern)?|central|centre|upper|lower|capital|coast|highlands?|islands?|region|province|state|district|federal) ?)+$/;
 
-const BEFORE = [[/\b(in|at|near|across|outside|over|inside|throughout|toward|towards)\s+((the|central|northern|southern|eastern|western|northeastern|northwestern|southeastern|southwestern|north|south|east|west)\s+)*$/i, 4],
+const BEFORE = [[/\b(in|at|near|across|outside|over|inside|through|throughout|toward|towards)\s+((the|central|northern|southern|eastern|western|northeastern|northwestern|southeastern|southwestern|north|south|east|west)\s+)*$/i, 4],
   [/\b(on|off|hits?|hitting|strikes?|striking|attacks?|attacking|against|rocks?|batters?|pounds?|bombs?|bombing|invades?|invading|blockades?|captures?|slams?|shakes?|targets?|targeting|kills? \w+ in)\s+((the|central|northern|southern|eastern|western)\s+)*$/i, 3],
   [/\b(by|from|with|to|between)\s+(the\s+)?$/i, -2]];
 const SPEAKS = /^['’s]*\s+(says?|said|warns?|claims?|vows?|den(y|ies)|urges?|calls?|condemns?|accuses?|threatens?|seeks?|wants?|hints?|rejects?|agrees?|announces?|expects?|exports?)\b/i;
@@ -111,6 +114,7 @@ function hitsIn(text) {
   }
   const ccs = new Set(hits.flatMap(h => h.list.filter(p => p.kind === "country" || p.state).map(p => p.cc)));
   return hits.flatMap(h => {
+    if (h.list[0].kind === "wide" && (/^\s+of\b/.test(text.slice(h.e)) || !/^(\p{Lu}\S+ ?)+$/u.test(text.slice(h.i, h.e)) || [...ccs].some(c => c !== "US"))) return [];
     const local = h.list.filter(p => ccs.has(p.cc)), p = h.list.find(p => p.kind === "country") || local.sort((a, b) => b.pop - a.pop)[0] || h.list[0];
     if (p.kind === "region" && !(local.length && (BEFORE.slice(0, 2).some(([re]) => re.test(text.slice(0, h.i))) || /,\s*$/.test(text.slice(0, h.i)) || /^\s*(,|state\b|province\b|region\b|oblast\b|governorate\b|department\b|district\b)/i.test(text.slice(h.e))))) return [];
     if (p.kind === "city" && !local.length && !p.cap && p.pop < 400000) return [];
@@ -134,7 +138,7 @@ export function findPlace(text, { avoid, strict } = {}) {
   }
   if (!best) return null;
   const { kind, name, cc, lon, lat } = best.p;
-  return { name: kind === "country" || !ctry.get(cc) ? name : `${name}, ${ctry.get(cc).name}`, cc, lon, lat, rough: kind === "country" };
+  return { name: kind === "country" || kind === "wide" || !ctry.get(cc) ? name : `${name}, ${ctry.get(cc).name}`, cc, lon, lat, rough: kind === "country" || kind === "wide" };
 }
 /** Countries and larger cities whose names start with (or contain) the query, for search. */
 export function searchPlaces(q, max = 6) {

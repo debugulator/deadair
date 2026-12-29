@@ -63,6 +63,10 @@ const ms = src.pickMarkets([
 assert.deepEqual(ms.map(m => [m.ccs.join("+"), m.dir]), [["CU", 1], ["LB", 1], ["TW", 1], ["IL+IR", -1], ["", 1], ["CU", 1], ["RU+UA", -1]]);
 assert.equal(ms[5].title, "Cuban airspace closed by March 31?", "prefer a date with time left");
 assert.equal(an.rate({ events: [{ id: "w", cat: "weather", sev: 3, src: "US National Weather Service", cc: "US", title: "Blizzard Warning", time: now - h }], quiet: [], wars: {}, markets: [] }, now)[0].change, 0, "a new warning isn't a trend");
+{ const zone = i => ({ id: "w" + i, cat: "weather", sev: 2, src: "US National Weather Service", cc: "US", title: "Blizzard Warning", time: now - h }), pts = n => an.rate({ events: Array.from({ length: n }, (_, i) => zone(i)), quiet: [], wars: {}, markets: [] }, now)[0];
+  assert.equal(pts(1).score, 2); assert.equal(pts(12).score, 4, "one storm in many zones counts at most double"); assert.equal(pts(12).parts[0].why[0], "Blizzard Warning in 12 areas"); }
+assert.deepEqual([geo.findPlace("At least three people were killed in a powerful storm that barreled through the East Coast, as another is set to hit California")].map(p => [p.cc, p.rough]), [["US", true]]);
+assert.equal(geo.findPlace("Cyclone nears the east coast of Australia").cc, "AU"); assert.equal(geo.findPlace("Fire near Portland, Oregon, on the West Coast").rough, false);
 assert.equal(ms[1].title, "Israel military action against Lebanon on December 29?");
 
 // Ratings: explainable, capped, and a new attack shows up as a rise.

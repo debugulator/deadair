@@ -31,7 +31,13 @@ export function weigh(e, now, trend) {
   if (trend && official) return null;   // expired warnings leave the feed, so any warning would look like a rise
   if (e.cat === "health") return ["health", e.sev === 2 ? 6 : 2, e.title];
   if (e.sev < 2 && e.cat === "quake" && e.mag < 5) return null;
-  return ["disaster", official ? (e.sev === 3 ? 8 : 2) : { 1: e.cat === "fire" ? .3 : 1, 2: e.cat === "drought" ? 4 : 9, 3: 22 }[e.sev], e.title];
+  return ["disaster", official ? (e.sev === 3 ? 8 : 2) : { 1: e.cat === "fire" ? .3 : 1, 2: e.cat === "drought" ? 4 : 9, 3: 22 }[e.sev], e.title, official];
+}
+/** Add points and a reason. One storm brings a separate warning for every zone it crosses, so repeats of a warning add a quarter each, up to double. */
+export function tot(c, part, pts, why, repeats) {
+  const list = c.why[part] ??= [], same = repeats && list.find(w => w.title === why);
+  if (same) { same.n++; if (same.n > 5) pts = 0; else pts /= 4; same.pts += pts; same.why = `${why} in ${same.n} areas`; } else list.push({ pts, why, title: why, n: 1 });
+  c.raw[part] = (c.raw[part] || 0) + pts;
 }
 /** Raw points as capped, labelled parts and a total out of 100. */
 export function total(c) {
@@ -40,10 +46,10 @@ export function total(c) {
 }
 /** Points per country at a moment in time. */
 function tally({ events, quiet, wars, markets, advice = {}, reports, blueprint }, now, trend) {
-  const out = new Map(), add = (cc, part, pts, why) => {
+  const out = new Map(), add = (cc, part, pts, why, repeats) => {
     if (!cc || !ctry.has(cc) || pts <= 0) return;
     const c = out.get(cc) || out.set(cc, { cc, raw: {}, why: {} }).get(cc);
-    c.raw[part] = (c.raw[part] || 0) + pts; (c.why[part] ??= []).push({ pts, why });
+    tot(c, part, pts, why, repeats);
   };
   for (const [cc, w] of Object.entries(wars)) add(cc, "conflict", w.tier === 1 ? 36 : 20, standing(w));
   for (const e of events) { const p = weigh(e, now, trend); if (p) add(e.cc, ...p); }

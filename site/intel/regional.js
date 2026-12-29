@@ -1,6 +1,6 @@
 // The same ratings as for countries, worked out for states and provinces. Only things with a known spot count here.
 import { areas, area, areaAt, areaByNumber, areasIn } from "../core/areas.js";
-import { weigh, total, level } from "./analysis.js";
+import { weigh, tot, total, level } from "./analysis.js";
 import { warnings, worth, SIGNS } from "./home.js";
 
 const DAY = 864e5;
@@ -17,7 +17,7 @@ export const toll = n => Math.min(36, Math.max(0, 18 * (Math.log10(Math.max(1, n
 
 function tally({ events, quiet, deaths, reports }, now, trend) {
   const out = new Map(), at = a => out.get(a.id) || out.set(a.id, { area: a, raw: {}, why: {} }).get(a.id);
-  const add = (a, part, pts, why) => { if (!a || !(pts > 0)) return; const c = at(a); c.raw[part] = (c.raw[part] || 0) + pts; (c.why[part] ??= []).push({ pts, why }); };
+  const add = (a, part, pts, why, repeats) => { if (a && pts > 0) tot(at(a), part, pts, why, repeats); };
   for (const [id, [n]] of Object.entries(deaths?.regions || {})) add(area(id), "conflict", toll(n), `${n.toLocaleString("en")} deaths from organised violence, ${span(deaths)}`);
   for (const e of events) { const p = e.cat !== "health" && weigh(e, now, trend); if (p) add(placed(e), ...p); }
   for (const q of quiet) if (!q.known) for (const s of q.signals) if (s.since <= now) add(wired(s), "internet", s.weight * 6, s.says);
