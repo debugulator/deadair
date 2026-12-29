@@ -242,7 +242,7 @@ function start() {
   feed("wars", "Active wars (Wikipedia)", 43200, async () => { D.wars = await src.wars(); });
   feed("ioda", "Internet outage detection (IODA)", 300, async () => { D.drops = await net.ioda(); });
   feed("cloudflare", "Cloudflare locations", 120, async () => { D.pops = await net.cloudflare(); });
-  feed("clouds", "Cloud region checks", 300, async () => { const r = await net.clouds(); D.regions = r.rows; D.offline = r.offline; if (r.offline) throw new Error("your own connection looks unreliable"); }, false);
+  feed("clouds", "Cloud region checks", 300, async () => { const first = !D.regions.length, r = await net.clouds(x => { if (first && x.state !== "down") { D.regions = [...D.regions, x]; refresh(); } }); D.regions = r.rows; D.offline = r.offline; if (r.offline) throw new Error("your own connection looks unreliable"); }, false);
   feed("services", "Service status pages", 300, async () => { D.services = await net.services(); });
   feed("space", "Space weather (NOAA)", 900, async () => { D.space = await src.spaceWeather(); });
   feed("radar", "Rain radar (RainViewer)", 600, async () => { D.radar = await src.radar(); if (S.overs.includes("radar")) radar(); });
