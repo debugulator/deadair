@@ -237,7 +237,7 @@ export async function headlines(onItems, onState) {
 /** News links shared most on Mastodon, with how many accounts shared each since yesterday. */
 export function parseShared(list, now = Date.now()) {
   return (Array.isArray(list) ? list : []).filter(x => typeof x?.title === "string" && /^https:\/\//.test(x.url) && (!x.language || x.language.startsWith("en")) && !(now - Date.parse(x.published_at) > 4 * 864e5))
-    .map(x => ({ title: cut(x.title.replace(/\s+/g, " ").trim(), 200), url: x.url, outlet: String(x.provider_name || new URL(x.url).hostname.replace(/^www\./, "")).slice(0, 60), accounts: (x.history || []).slice(0, 2).reduce((n, h) => n + (+h.accounts || 0), 0) })).filter(x => x.title).sort((a, b) => b.accounts - a.accounts);
+    .map(x => ({ title: cut(x.title.replace(/\s+/g, " ").trim(), 200), url: x.url, outlet: String(x.provider_name || new URL(x.url).hostname.replace(/^www\./, "")).slice(0, 60), accounts: (x.history || []).slice(0, 2).reduce((n, h) => n + (+h.accounts || 0), 0) })).filter(x => x.title).sort((a, b) => b.accounts - a.accounts).filter((x, i, l) => l.findIndex(y => new URL(y.url).pathname === new URL(x.url).pathname) === i || new URL(x.url).pathname.length < 9);
 }
 export const shared = async () => parseShared(await getJSON("https://mastodon.social/api/v1/trends/links?limit=20"));
 /** Topics taking off on Bluesky, leaving out entertainment, sport and memes. */
