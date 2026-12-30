@@ -147,7 +147,7 @@ export const WORLDLY = [
   "www.timesca.com",
 ];
 // The address of the relay in relay/, such as "https://deadair-relay.NAME.workers.dev", or "" to do without one. Also goes in connect-src in index.html.
-export const RELAY = "https://deadair-relay.andkyle.workers.dev";
+export const RELAY = "https://deadair-relay.radiozaza.workers.dev";
 // Newsrooms that only the relay can read: country, name, host, and whether a headline naming no place is about that country.
 export const WIRES = {
   tamazuj: ["SS", "Radio Tamazuj", "www.radiotamazuj.org", true],
