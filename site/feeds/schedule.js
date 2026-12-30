@@ -98,7 +98,7 @@ export function startFeeds(changed) {
         const c = cache[cc];
         if (!c || c.changed !== list[cc].changed || !Number.isInteger(c.level) || !Array.isArray(c.words)) continue;
         const partly = c.level > 0 && c.level < 4;
-        if (partly && !Array.isArray(c.parts)) continue; // kept before the wording was
+        if (partly && !(Array.isArray(c.parts) && c.parts.some(b => b?.tag !== "h2"))) continue; // kept before the wording was
         Object.assign(list[cc], {
           level: c.level,
           words: c.words.map(String).slice(0, 4),

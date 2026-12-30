@@ -60,11 +60,19 @@ export function statements(blocks) {
   let lead = null; // the sentence that a list belongs to
   let head = "";
   for (const { tag, text } of blocks) {
-    if (tag === "h2") [section, lead, head] = [level(text), null, ""];
+    if (tag === "h2") [section, lead, head] = [level(text), null, text];
     else if (tag === "h3" || tag === "h4") [lead, head] = [null, text];
     else {
       const l = level(text);
-      const [said, but] = text.replace(/\([^)]*\)/g, " ").split(EXCEPT);
+      // Only the sentence that gives the advice. The next one is often background, such as "unrest continues in parts of Manipur".
+      const words =
+        tag === "p" && l
+          ? text
+              .split(/(?<=[.!?])\s+(?=[A-Z])/)
+              .filter(level)
+              .join(" ")
+          : text;
+      const [said, but] = words.replace(/\([^)]*\)/g, " ").split(EXCEPT);
       if (tag === "p") {
         lead = l ? { level: l, text: said, open: but === undefined } : null;
         if (l)

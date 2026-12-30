@@ -220,6 +220,28 @@ assert.deepEqual(told("Oaxaca"), []);
   assert.equal(ua.Kharkiv, 10, "every region that isn't an exception");
   assert.equal(ua.Lviv, 7);
   assert.equal(ua.Volyn, 7);
+  const { against } = await import("../site/feeds/advice.js");
+  const th = points("TH", {
+    level: 1,
+    parts: against(
+      b(`h2: Areas where FCDO advises against travel
+      h2: Southern Thailand near the Thailand-Malaysia border
+      p: FCDO advises against all but essential travel to:
+      li: Pattani
+      li: Yala
+      p: Phuket is a popular island.
+      h2: Before you travel
+      p: Bangkok is busy.`),
+    ),
+  });
+  assert.deepEqual(th, { Pattani: 7, Yala: 7 }, "advice can sit under a heading of its own");
+  const mp = points("IN", {
+    level: 1,
+    parts: b(`h2: Areas where FCDO advises against travel
+      h3: Manipur
+      p: FCDO advises against all but essential travel to the state of Manipur including the capital, Imphal. Curfews continue in parts of Manipur.`),
+  });
+  assert.deepEqual(mp, { Manipur: 7 });
   const today = new Date().toISOString().slice(0, 10);
   const all = points("SY", { level: 4 }, { us: { made: today, list: { SY: [4, today, "u"] } } });
   assert.ok(

@@ -67,11 +67,18 @@ function blocks(d) {
     .slice(0, 400);
 }
 export const adviceText = async slug => blocks(await getJSON(`${GOV}/${slug}`));
-/** Only what sits under a heading that advises against travel, which is where regions are named. */
+const ADVISES = /advises? (?:\w+ )?against (?:all|travel)/i;
+/** Only the parts that advise against travel, which is where regions are named: sections about nothing else, and single paragraphs elsewhere with the list that follows them. */
 export function against(list) {
-  let on = false;
+  let section = false;
+  let para = false;
   return list
-    .filter(b => (b.tag === "h2" ? (on = /advises? against/i.test(b.text)) : on))
+    .filter(({ tag, text }) => {
+      if (tag === "h2") section = ADVISES.test(text);
+      if (tag !== "li") para = tag === "p" && ADVISES.test(text);
+      return tag === "h2" || section || para;
+    })
+    .filter((b, i, l) => b.tag !== "h2" || (l[i + 1] && l[i + 1].tag !== "h2"))
     .slice(0, 160)
     .map(b => ({ tag: b.tag, text: b.text.slice(0, 400) }));
 }
