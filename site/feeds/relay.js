@@ -1,7 +1,7 @@
 // Extra sources through the relay: ones that refuse to talk to a web page. Everything here is optional. With no relay, or one that's down, the rest of the site carries on as it is.
 import { RELAY, WIRES } from "../config.js";
 import { getJSON } from "./http.js";
-import { warning, spot, list, ends } from "./europe.js";
+import { warning, spot, list, ends } from "./official.js";
 import { ctry } from "../core/geo.js";
 import { cut, report, foreign } from "../core/text.js";
 

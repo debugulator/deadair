@@ -2,7 +2,7 @@
 // A check says "none" when nothing can be measured, so silence is never passed off as calm.
 import { LOCAL } from "../config.js";
 import { DAY, ago, plural } from "../core/time.js";
-import { ctry, findPlace, km } from "../core/geo.js";
+import { ctry, findPlace, holds, km, norm } from "../core/geo.js";
 import { areaAt } from "../core/areas.js";
 import { describe } from "./incidents.js";
 import { naming } from "./naming.js";
@@ -237,29 +237,37 @@ export function checks(place, D, blind) {
     .sort((a, b) => ORDER[a.state] - ORDER[b.state]);
 }
 
-/** Warnings from European governments near a place outside the US and Canada. */
+/** Whether a place is inside a warning that comes with an outline or a list of regions, or null when it doesn't say. */
+const inside = (e, place, region) =>
+  e.outline
+    ? holds(e.outline, place.lon, place.lat)
+    : e.regions && region
+      ? e.regions.some(r => norm(r) === norm(region.name))
+      : null;
+/** Official warnings near a place outside the US and Canada. Some come with an outline or a list of regions, and then it's known whether the place is inside. */
 export const listed = (place, D) =>
-  [...Object.values(D.feeds.europe || {}), D.feeds.relay?.events.meteoalarm || []]
+  [...Object.values(D.feeds.national || {}), D.feeds.relay?.events.meteoalarm || []]
     .flat()
-    .filter(e => e.cc === place.cc && (e.rough || km(place, e) < 2 * CLOSE))
-    .map(e => {
-      const until = Date.parse(e.facts?.find(([k]) => k === "Ends")?.[1]);
+    .map(e => ({ e, here: inside(e, place, areaOf(place)) }))
+    .filter(({ e, here }) => e.warning && e.cc === place.cc && (here || e.rough || km(place, e) < 2 * CLOSE))
+    .map(({ e, here }) => {
+      const until = e.until ?? Date.parse(e.facts?.find(([k]) => k === "Ends")?.[1]);
       return {
         id: e.id,
         title: e.title,
         where: [e.place.replace(/, [^,]+$/, "")],
         sev: e.sev,
-        from: e.time,
+        from: e.from ?? e.time,
         until: Number.isFinite(until) ? until : Date.now() + DAY,
         open: !Number.isFinite(until),
-        here: false,
+        here: !!here,
         url: e.url,
       };
     });
-const EUROPE = new Set(["NL", "DE", "GB", "SE", "NO", "IE", "AT", "PT", "PL", "IT"]);
+const READ = new Set(["NL", "DE", "GB", "SE", "NO", "IE", "AT", "PT", "PL", "IT", "BR", "JP", "HK"]);
 /** Whether official warnings can be read for a country: for the exact spot, only nearby, or not at all. */
 export const covered = (cc, D) =>
-  cc === "US" || cc === "CA" ? "exact" : EUROPE.has(cc) || D?.feeds.relay?.warned.includes(cc) ? "nearby" : "";
+  cc === "US" || cc === "CA" ? "exact" : READ.has(cc) || D?.feeds.relay?.warned.includes(cc) ? "nearby" : "";
 
 // Why a story far away could matter here. The first that fits is given as the reason, and a story with none isn't shown.
 const EFFECT = [

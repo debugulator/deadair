@@ -57,7 +57,7 @@ function bar(w, parts, tz) {
     </div>
   </li>`;
 }
-/** Warnings to show: from the exact spot where that's possible, or from the European feeds. Undefined when none can be read there. */
+/** Warnings to show: from the exact spot where that's possible, or from the national feeds. Undefined when none can be read there. */
 function warningsHere(p) {
   const kind = covered(p.cc, D);
   if (kind === "exact") return D.here?.data?.warnings;
@@ -71,7 +71,7 @@ function days(p, data, list) {
       ? "Warnings can’t be read right now. This page keeps trying."
       : list.length
         ? ""
-        : `No official ${kind === "exact" ? "" : "orange or red "}weather warnings here or nearby.`;
+        : `No official ${kind === "exact" ? "" : "high-level "}weather warnings here or nearby.`;
   const l = (list || []).slice(0, 6);
   return html`<section class="days" aria-label="The next two days">
     <div class="ahead">

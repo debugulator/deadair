@@ -108,8 +108,10 @@ async function eonet() {
       ];
     });
 }
-/** Roughly the middle of a shape. */
+/** Roughly the middle of a shape. Of several shapes together, a point is the better guide. */
 export function middle(g) {
+  if (g.type === "Point") return g.coordinates;
+  if (g.type === "GeometryCollection") return middle(g.geometries.find(x => x.type === "Point") || g.geometries[0]);
   const pts = g.type === "Polygon" ? g.coordinates[0] : g.coordinates.flatMap(p => p[0]);
   return pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
 }

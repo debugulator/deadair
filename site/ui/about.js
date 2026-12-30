@@ -109,6 +109,22 @@ export const about = () =>
       ${ext("https://www.protezionecivile.gov.it", "Italy")} (CC BY 4.0). Other countries publish warnings too, but
       don’t let a web page read them, so quiet elsewhere in Europe doesn’t mean that no warning is in force.
     </p>
+    <h3>Asia, Oceania and South America</h3>
+    <p>
+      Warnings at the highest levels from ${ext("https://alertas2.inmet.gov.br", "Brazil")} (INMET), the
+      ${ext("https://www.jma.go.jp/bosai/warning/#lang=en", "Japan Meteorological Agency")} (grouped and shortened here;
+      its own page is the official one) and the ${ext("https://www.hko.gov.hk/en/", "Hong Kong Observatory")}. Bushfire
+      and emergency warnings from ${ext("https://www.rfs.nsw.gov.au", "New South Wales")},
+      ${ext("https://emergency.vic.gov.au", "Victoria")} and
+      ${ext("https://www.emergency.wa.gov.au", "Western Australia")}. Volcano alert levels from New Zealand’s
+      ${ext("https://www.geonet.org.nz", "GeoNet")}, with thanks to its sponsors.
+    </p>
+    <h3>Smaller emergencies</h3>
+    <p>
+      Disasters that ${ext("https://go.ifrc.org", "Red Cross and Red Crescent")} societies reported in the past 30 days,
+      with the deaths and people affected that they give. Plans and appeals for something that hasn’t happened yet are
+      left out.
+    </p>
     ${
       RELAY
         ? html`<p>

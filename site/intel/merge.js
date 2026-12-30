@@ -1,6 +1,15 @@
 // Joins the event feeds into one list without repeats.
 import { ccAt, km } from "../core/geo.js";
 
+const DAY = 864e5;
+/** The Red Cross gives a day and often only a country, so what it reports is matched to an agency's event more loosely. */
+const loosely = (e, o) =>
+  e.dayOnly &&
+  !o.warning &&
+  o.cc === e.cc &&
+  e.time > (o.began ?? o.time) - 2 * DAY &&
+  e.time < o.time + 2 * DAY &&
+  (e.rough || o.rough || km(o, e) < 300);
 /** Merge feeds, dropping the same event reported by a second agency. Earlier feeds win. */
 export function mergeEvents(lists) {
   const out = [];
@@ -26,13 +35,13 @@ export function mergeEvents(lists) {
           !o.items &&
           !o.declared &&
           o.src !== e.src &&
-          Math.abs(o.time - e.time) < t &&
-          km(o, e) < d,
+          (loosely(e, o) || (Math.abs(o.time - e.time) < t && km(o, e) < d)),
       );
     if (twin) {
       twin.sev = Math.max(twin.sev, e.sev);
       twin.track ||= e.track;
       twin.also = [...(twin.also || []), [e.src, e.url]];
+      if (e.dayOnly) twin.facts = [...(twin.facts || []), ...e.facts]; // what the Red Cross knows and agencies don't: deaths and people affected
       continue;
     }
     if (e.cc === undefined) e.cc = ccAt(e.lon, e.lat);

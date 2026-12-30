@@ -1,5 +1,5 @@
 // Opens the site in a real browser with every outside service faked, so tests never touch the network.
-import { european, spot } from "./samples.mjs";
+import { european, national, spot } from "./samples.mjs";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -481,7 +481,7 @@ export function answer(u, m) {
       ],
     });
   }
-  const eu = european(u);
+  const eu = european(u) || national(u);
   if (eu) return js(eu);
   if (u.includes("api.weather.gc.ca"))
     return js({

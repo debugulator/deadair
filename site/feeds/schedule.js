@@ -2,6 +2,8 @@
 import { S, D, HEALTH, feed, store, emit } from "../core/state.js";
 import { EVENT_FEEDS, canadaWeather, bcEvacuations } from "./hazards.js";
 import { EUROPE } from "./europe.js";
+import { NATIONAL } from "./national.js";
+import { redCross } from "./redcross.js";
 import { wars, rising } from "./wikipedia.js";
 import { headlines, shared, trends, pizza, chatter } from "./social.js";
 import { papers } from "./papers.js";
@@ -182,14 +184,23 @@ export function startFeeds(changed) {
   feed("eccc", "Environment Canada warnings", 300, async () => {
     D.feeds.eccc = await canadaWeather();
   });
-  D.feeds.europe = {};
-  for (const f of EUROPE)
+  feed(
+    "ifrc",
+    "Red Cross emergencies",
+    10800,
+    async () => {
+      D.feeds.ifrc = await redCross();
+    },
+    false,
+  );
+  D.feeds.national = {};
+  for (const f of [...EUROPE, ...NATIONAL])
     feed(
-      "eu-" + f.id,
+      "nat-" + f.id,
       f.name,
       f.every,
       async () => {
-        D.feeds.europe[f.id] = await f.run();
+        D.feeds.national[f.id] = await f.run();
       },
       false,
     );
