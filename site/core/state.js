@@ -126,10 +126,12 @@ export const emit = (name, x) =>
 
 export const HEALTH = {};
 export function feed(id, name, every, run, whenHidden = true) {
-  HEALTH[id] = { name, state: "wait", every, rests: !whenHidden };
+  HEALTH[id] = { name, state: "wait", every };
   let fails = 0;
   const go = async () => {
-    if (!whenHidden && document.hidden) return setTimeout(go, 15000);
+    // In a background tab, feeds rest until someone comes back. The ones that alerts need carry on if alerts are switched on.
+    if (document.hidden && !(whenHidden && S.alerts))
+      return document.addEventListener("visibilitychange", go, { once: true });
     try {
       await run();
       fails = 0;

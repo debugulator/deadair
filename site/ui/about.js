@@ -22,7 +22,6 @@ function fresh() {
     const k = often(h.every);
     by.set(k, [...(by.get(k) || []), h.name]);
   }
-  const rests = feeds.filter(h => h.rests).length;
   const plan = D.blueprint?.updated;
   return html`<h3>How it stays up to date</h3>
     <p>
@@ -49,8 +48,8 @@ function fresh() {
     </table>
     <p>
       Ratings, stories and the briefing are worked out in your browser each time new data arrives. Nothing is collected
-      while the page is closed, and ${rests} of these feeds rest while the tab is in the background. A few things are
-      kept on this device to save time, such as older days of news and travel warnings.
+      while the page is closed. Feeds also rest while the tab is in the background, except the ones alerts need, if you
+      have alerts on. A few things are kept on this device to save time, such as older days of news and travel warnings.
     </p>
     <p><b>Prepared by GitHub</b></p>
     <table class="tbl vs">
@@ -76,6 +75,7 @@ export const about = () =>
       <strong>This isn't an official warning service.</strong> Feeds can be late, wrong or missing. In an emergency,
       follow your local authorities.
     </p>
+    <p>From ${ext("https://radiozaza.com", "Radio Za-Za")}.</p>
     ${fresh()}
     <h3>Disasters</h3>
     <p>

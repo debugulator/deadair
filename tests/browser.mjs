@@ -77,13 +77,25 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
       t,
       "The internet, worldwide",
       "Three places have gone quiet online",
-      /Cloudflare locations 11 of 13 online/,
+      /Cloudflare locations 11 of 13 online, 1 lost today/,
       "1 of 10 report problems",
       /Africa .*Truck crash.* 1 of 2 Cloudflare locations online/,
       /Middle East .*10 of 11 cloud regions answering \(1 long-running outage\)/,
       "UK Foreign Office on Cuba: Avoid all travel.",
     );
     assert.ok(!/undefined|NaN|\[object/.test(t), "no missing values");
+    const reach = state =>
+      p.evaluate(async v => {
+        const { HEALTH } = await import("/core/state.js");
+        const { paint } = await import("/ui/paint.js");
+        HEALTH.ioda.state = v;
+        paint();
+      }, state);
+    await reach("bad");
+    const blind = await text(p, "#body");
+    await reach("good");
+    has(blind, "The outage detector can’t be reached right now");
+    assert.ok(!blind.includes("Nowhere has gone quiet"), "silence isn't reported as calm when nothing can be measured");
     await p.locator("[data-do=jump]", { hasText: "Oceania" }).click();
     await p.waitForTimeout(900);
     assert.ok((await p.locator("#body").evaluate(e => e.scrollTop)) > 500);
@@ -253,6 +265,7 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
       /Every minute USGS earthquakes/,
       /Every 10 minutes [^.]*Betting odds/,
       "Prepared by GitHub",
+      "From Radio Za-Za",
       "Every six hours",
       /was published \w+ \d+ \w+/,
     );
@@ -442,6 +455,44 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     await p.waitForTimeout(900);
     has(await text(p, "#dlg"), "How ratings work", "Countries compared with regions");
     await p.click("#dlg [data-do=shut]");
+  });
+  await step("feeds rest in a background tab unless alerts need them", async () => {
+    const runs = await p.evaluate(async () => {
+      const { feed, S, HEALTH } = await import("/core/state.js");
+      const hide = v => {
+        Object.defineProperty(document, "hidden", { value: v, configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      };
+      const tick = () => new Promise(f => setTimeout(f, 60));
+      const n = { needed: 0, other: 0 };
+      const was = S.alerts;
+      S.alerts = false;
+      hide(true);
+      feed("t1", "Test 1", 999, async () => n.needed++);
+      feed("t2", "Test 2", 999, async () => n.other++, false);
+      await tick();
+      const hidden = { ...n };
+      hide(false);
+      await tick();
+      const back = { ...n };
+      S.alerts = true;
+      hide(true);
+      feed("t3", "Test 3", 999, async () => n.needed++);
+      feed("t4", "Test 4", 999, async () => n.other++, false);
+      await tick();
+      const alerting = { ...n };
+      S.alerts = was;
+      hide(false);
+      delete document.hidden;
+      await tick();
+      for (const k of ["t1", "t2", "t3", "t4"]) delete HEALTH[k];
+      return [hidden, back, alerting];
+    });
+    assert.deepEqual(runs, [
+      { needed: 0, other: 0 },
+      { needed: 1, other: 1 },
+      { needed: 2, other: 1 },
+    ]);
   });
   await step("hostile text and scripts are stopped", async () => {
     assert.equal(

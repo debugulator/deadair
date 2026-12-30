@@ -226,22 +226,22 @@ async function askIoda(path) {
       await new Promise(f => setTimeout(f, 700 * i));
     }
 }
-export async function ioda() {
+/** The past day's alerts for one kind of place or network, as the latest one for each and when that spell began. */
+async function alerts(kind) {
   const now = Math.floor(Date.now() / 1000);
-  const out = [];
-  const sets = await Promise.all(
-    ["country", "region"].map(t =>
-      askIoda(`outages/alerts?from=${now - 86400}&until=${now}&entityType=${t}&limit=5000`),
-    ),
-  );
   const last = new Map();
-  for (const a of sets.flat()) {
-    const k = [a.entity.type, a.entity.code, a.datasource].join();
+  for (const a of await askIoda(`outages/alerts?from=${now - 86400}&until=${now}&entityType=${kind}&limit=5000`)) {
+    const k = [a.entity.code, a.datasource].join();
     const o = last.get(k);
     if (!o || a.time >= o.a.time)
       last.set(k, { a, since: o && o.a.level !== "normal" && a.level !== "normal" ? o.since : a.time });
   }
-  for (const { a, since } of last.values()) {
+  return [...last.values()];
+}
+export async function ioda() {
+  const out = [];
+  const sets = await Promise.all(["country", "region"].map(alerts));
+  for (const { a, since } of sets.flat()) {
     if (a.level === "normal" || !a.historyValue || a.entity.code === "0") continue;
     const drop = 1 - a.value / a.historyValue;
     const weak = a.datasource === "merit-nt";

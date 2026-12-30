@@ -200,7 +200,7 @@ export function group(posts) {
 
 const WIRE = new Set(["Reuters", "AP"]);
 const EXPLAINS =
-  /\b(what we know|what to know|what (?:happened|happens) next|how we got here|explained)\b|^(?:here[’']s|why|how|what)\b/i;
+  /^a guide to\b|\b(what we know|what to know|what (?:happened|happens) next|how we got here|explained)\b|^(?:here[’']s|why|how|what)\b/i;
 /** The headline that says it best: close to what everyone is saying, recent, and written as a headline. */
 function lead(g, now) {
   const n = size(g.c);
@@ -229,6 +229,7 @@ const clean = t =>
     .replace(/\s*\b[\w-]+\.\w{2,4}\/\w+\s*$/, "")
     .replace(/\s*[–—-]\s*live( updates)?$/i, "")
     .replace(/\s+/g, " ")
+    .replace(/ ([.,!?])(?= |$)/g, "$1")
     .trim();
 /** Where a story is: the place in its headline, or the one its posts name most. */
 function where(top, items) {
@@ -242,7 +243,9 @@ function where(top, items) {
       x.n++;
     }
   const best = [...n.values()].sort((a, b) => b.n - a.n)[0];
-  return best && best.n * 3 >= named && best.n * 5 >= items.length ? best.p : own || null; // one stray mention in a big story doesn't place it
+  return best && best.n * 3 >= named && best.n * 5 >= items.length && (best.n > 1 || items.length < 3)
+    ? best.p
+    : own || null; // one stray mention in a big story doesn't place it
 }
 const HARD = { conflict: 1.6, disaster: 1.6, outage: 1.6, incident: 1.4 };
 

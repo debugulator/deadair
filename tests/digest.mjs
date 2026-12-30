@@ -104,6 +104,21 @@ assert.match(
 const ng = an.rate({ ...base, events: [event("NG", "Lapai, Nigeria", 41, 40, ["AP", "Reuters", "NPR"])] }, now)[0];
 assert.ok(ng.change < 0);
 assert.equal(an.because(ng), "Counting for less as it gets older: Shooting or clashes in Lapai, 41 deaths.");
+// Two old events share one sentence, and an odd part keeps its own.
+assert.equal(
+  an.because({
+    change: -12,
+    moves: [
+      {
+        part: "conflict",
+        by: -6,
+        items: [{ why: "Shooting or clashes in Zamfara State, 21 deaths, 3 sources", by: -6 }],
+      },
+      { part: "disaster", by: -4, items: [{ why: "Accident in Ogun State, 10 deaths, only AP so far", by: -4 }] },
+    ],
+  }),
+  "Counting for less as they get older: Shooting or clashes in Zamfara State, 21 deaths, and Accident in Ogun State, 10 deaths.",
+);
 // The same event with a new source is more support, not a new event.
 const more = event("NG", "Zamfara, Nigeria", 20, 30, ["AP"]);
 more.items.push({
@@ -198,7 +213,7 @@ assert.deepEqual(
   part.Europe.net.quiet.map(q => q.id),
   ["q"],
 );
-assert.deepEqual(part.Europe.net.cdn, { up: 1, all: 2 });
+assert.deepEqual(part.Europe.net.cdn, { up: 1, all: 2, fresh: 0 }, "offline for months isn't news");
 assert.deepEqual(part.Europe.net.clouds, { up: 1, all: 1 });
 assert.deepEqual(
   [part["Middle East"].net.quiet.length, part["Middle East"].net.old, part["Middle East"].net.clouds.up],

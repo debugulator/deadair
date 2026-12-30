@@ -1,5 +1,5 @@
 // The Digest: the past 24 hours on one page, as top stories, by location, or by what changed. It covers the map, and is redrawn from live data like every other section.
-import { S, D, HEALTH, waiting } from "../../core/state.js";
+import { S, D, HEALTH, waiting, dead } from "../../core/state.js";
 import { html } from "../../core/html.js";
 import { ago, plural, updown } from "../../core/time.js";
 import { ctry } from "../../core/geo.js";
@@ -61,6 +61,8 @@ const riskLines = l =>
     ${l.map(r => html`<li>${link("country:" + r.cc, r.name)}<b style="color:${tint(r)}">${r.score}</b><span>${moved(r.change)}</span></li>`)}
   </ul>`;
 
+/** Whether outage detection is failing, so finding nothing means nothing. */
+const blind = () => dead("ioda");
 /** Is the internet up? One sentence, then the numbers behind it. */
 function network(net) {
   const { cdn, nets, services, quiet } = net;
@@ -70,7 +72,11 @@ function network(net) {
       ${waiting("cloudflare", "clouds") ? "Checking." : "The network feeds can't be reached right now."}
     </p>`;
   const rows = [
-    cdn.all && ["Cloudflare locations", `${cdn.up} of ${cdn.all} online`, cdn.up < cdn.all],
+    cdn.all && [
+      "Cloudflare locations",
+      `${cdn.up} of ${cdn.all} online${cdn.fresh ? `, ${cdn.fresh} lost today` : ""}`,
+      cdn.fresh > 0,
+    ],
     ...nets.map(n => [`${n.name} regions`, `${n.up} of ${n.all} answering you`, n.up < n.all]),
     services.all && [
       "Internet services",
@@ -80,7 +86,8 @@ function network(net) {
   ].filter(Boolean);
   const bad = services.bad.map(s => s.name);
   return html`<p>
-      ${quiet.length ? html`<b>${count(quiet.length, "place has", "places have")} gone quiet online</b>: ${quietNames(quiet, 6)}.` : html`<b>No place has gone quiet online.</b>`}
+      ${quiet.length ? html`<b>${count(quiet.length, "place has", "places have")} gone quiet online</b>: ${quietNames(quiet, 6)}.` : blind() ? "" : html`<b>No place has gone quiet online.</b>`}
+      ${blind() ? "The outage detector can’t be reached right now, so drops may be missing here." : ""}
       ${bad.length ? `${list(bad)} ${bad.length === 1 ? "reports" : "report"} problems.` : ""}
     </p>
     <dl>
@@ -97,7 +104,7 @@ function network(net) {
 /** Names of quiet places, each one a link. */
 function quietNames(l, max) {
   const more = l.length - max;
-  const shown = l.slice(0, max).map(q => link(quietRef(q), q.name));
+  const shown = l.slice(0, max).map(q => link(quietRef(q), q.name.replace(/, (.+)$/, " ($1)")));
   return shown.map(
     (x, i) =>
       html`${i ? (i === shown.length - 1 && more <= 0 ? " and " : ", ") : ""}${x}${i === shown.length - 1 && more > 0 ? ` and ${more} more` : ""}`,
@@ -106,14 +113,14 @@ function quietNames(l, max) {
 /** The same for one part of the world, as a single line. */
 function wiresLine({ quiet, cdn, clouds, old }) {
   const bits = [
-    cdn.all && `${cdn.up} of ${cdn.all} Cloudflare locations online`,
+    cdn.all && `${cdn.up} of ${cdn.all} Cloudflare locations online${cdn.fresh ? ` (${cdn.fresh} lost today)` : ""}`,
     clouds.all &&
       `${clouds.up} of ${clouds.all} cloud regions answering${old ? ` (${plural(old, "long-running outage")})` : ""}`,
   ].filter(Boolean);
   if (!bits.length && !quiet.length) return "";
   return html`<p class="wires">
     <b>Internet:</b>
-    ${quiet.length ? html`${quietNames(quiet, 4)} went quiet. ` : bits.length ? "Nowhere has gone quiet. " : ""}${bits.length ? end(list(bits)) : ""}
+    ${quiet.length ? html`${quietNames(quiet, 4)} went quiet. ` : bits.length && !blind() ? "Nowhere has gone quiet. " : ""}${bits.length ? end(list(bits).replace(/^./, c => c.toUpperCase())) : ""}
   </p>`;
 }
 

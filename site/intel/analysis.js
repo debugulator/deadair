@@ -217,12 +217,19 @@ function moves(a, b) {
 /** Why a rating moved, in one or two sentences. Uses only what the change itself is worked out from, so it can't name something that added nothing. */
 export function because(r) {
   const up = r.change > 0;
-  const main = (r.moves || []).filter(m => m.by > 0 === up);
+  const bare = w => w.replace(/, (?:only .+ so far|\d+ sources\b.*)$/, "");
+  const main = (r.moves || []).filter(m => m.by > 0 === up).filter((m, i) => !i || (i === 1 && Math.abs(m.by) >= 3));
+  // Events that are simply getting older share one sentence.
+  const EVENTS = ["conflict", "disaster", "health"];
+  const older = up ? [] : main.filter(m => EVENTS.includes(m.part)).map(m => bare(m.items[0].why));
+  const fading = older.length
+    ? [`Counting for less as ${older.length > 1 ? "they get" : "it gets"} older: ${older.join(", and ")}.`]
+    : [];
   return main
-    .filter((m, i) => !i || (i === 1 && Math.abs(m.by) >= 3))
+    .filter(m => up || !EVENTS.includes(m.part))
     .map(({ part, items }) => {
       const l = items.slice(0, 2).filter((x, i) => !i || Math.abs(x.by) >= Math.abs(items[0].by) / 3);
-      const what = l.map(i => (up ? i.why : i.why.replace(/, (?:only .+ so far|\d+ sources\b.*)$/, "")));
+      const what = l.map(i => (up ? i.why : bare(i.why)));
       if (part === "internet")
         return `${list(items.slice(0, 3).map(i => i.why.replace(/ went quiet$/, "")))} went quiet online.`;
       if (part === "markets") return `The odds went ${up ? "up" : "down"}: “${what[0]}”`;
@@ -230,9 +237,9 @@ export function because(r) {
         return up
           ? `Reports of a warning sign at home: ${what[0].toLowerCase()}.`
           : `Older reports of ${what[0].toLowerCase()} count for less.`;
-      if (!up) return `Counting for less as it gets older: ${what[0]}.`;
       return l[0].fresh ? `${what.join(". ")}.` : `More support for this: ${what[0]}.`;
     })
+    .concat(fading)
     .join(" ");
 }
 /** Ratings for every country, highest first. change compares like with like: now against 24 hours ago. */

@@ -91,13 +91,14 @@ const strongest = (D, now) =>
 
 const TROUBLE = ["minor", "major", "critical"];
 const count = l => ({ up: l.filter(x => x.state !== "down").length, all: l.length });
+const recent = l => l.filter(x => x.state === "down" && Date.now() - x.since < DAY).length; // some sites are offline for months
 /** The state of the internet in one set of places: what went quiet, and how many of the big networks' sites are working. */
 function wires(quiet, pops, regions) {
   const nets = new Map();
   for (const r of regions) if (r.state !== "unknown") nets.set(r.net, [...(nets.get(r.net) || []), r]);
   return {
     quiet: quiet.filter(q => !q.known),
-    cdn: count(pops),
+    cdn: { ...count(pops), fresh: recent(pops) },
     clouds: count([...nets.values()].flat()),
     nets: [...nets].map(([name, l]) => ({ name, ...count(l) })),
     old: regions.filter(r => r.state === "down" && r.known).length,
