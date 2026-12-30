@@ -145,7 +145,7 @@ function travel(a, land) {
         w =>
           html`<p class="meta">
             ${ext(w.url, w.by)}, for all of ${land}:
-            ${w.words.toLowerCase()}.${w.old ? " Not counted, because the list is out of date." : ""}
+            ${w.words[0].toLowerCase()}${w.words.slice(1)}.${w.old ? " Not counted, because the list is out of date." : ""}
           </p>`,
       )}`,
   );
