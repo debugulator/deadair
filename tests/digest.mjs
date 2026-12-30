@@ -103,7 +103,7 @@ assert.match(
 // Falling: the oldest news is what counts for less.
 const ng = an.rate({ ...base, events: [event("NG", "Lapai, Nigeria", 41, 40, ["AP", "Reuters", "NPR"])] }, now)[0];
 assert.ok(ng.change < 0);
-assert.equal(an.because(ng), "Counting for less as it gets older: Shooting in Lapai, 41 deaths.");
+assert.equal(an.because(ng), "The main events behind this rating are now more than a day old.");
 // Two old events share one sentence, and an odd part keeps its own.
 assert.equal(
   an.because({
@@ -117,7 +117,7 @@ assert.equal(
       { part: "disaster", by: -4, items: [{ why: "Accident in Ogun State, 10 deaths, only AP so far", by: -4 }] },
     ],
   }),
-  "Counting for less as they get older: Shooting in Zamfara State, 21 deaths, and Accident in Ogun State, 10 deaths.",
+  "The main events behind this rating are now more than a day old.",
 );
 // The same event with a new source is more support, not a new event.
 const more = event("NG", "Zamfara, Nigeria", 20, 30, ["AP"]);

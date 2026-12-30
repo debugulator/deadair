@@ -51,6 +51,6 @@ export const deathPoints = n => 2 * Math.log2(1 + n);
 /** Points for one warning sign, from how many reports or policies show it. */
 export const signPoints = n =>
   n > 0 ? Math.min(RULES.sign.most, RULES.sign.first + RULES.sign.more * (Math.max(1, n) - 1)) : 0;
-/** Points for a region's deaths over a year: 10 is nothing much, 100 is half way, 1,000 or more is the most, as for a country at war. */
+/** Points for a region's deaths over a year: none up to 10, half at 100 and all of them from 1,000, as for a country at war. */
 export const tollPoints = n =>
   Math.min(RULES.war[1], Math.max(0, (RULES.war[1] / 2) * (Math.log10(Math.max(1, n)) - 1)));

@@ -43,7 +43,7 @@ export function example(ref) {
       return html`<li>
         <span>${p.name}</span><b>+${p.pts}</b><i class="ft"><i style="left:${from}%;width:${at - from}%"></i></i>
         <ul>
-          ${few.map(i => html`<li><span>${end(i.why)}</span><b>${pts(i.pts)}</b></li>`)}${rest.length ? html`<li><span>${plural(rest.length, "smaller one")}</span><b>${pts(rest.reduce((n, i) => n + i.pts, 0))}</b></li>` : ""}
+          ${few.map(i => html`<li><span>${end(i.why)}</span><b>${pts(i.pts)}</b></li>`)}${rest.length ? html`<li><span>${plural(rest.length, "other")}</span><b>${pts(rest.reduce((n, i) => n + i.pts, 0))}</b></li>` : ""}
         </ul>
         ${over ? html`<small>That's ${pts(p.raw)} in all, but this part stops at ${p.max}.</small>` : ""}
       </li>`;
@@ -113,8 +113,8 @@ const RULEBOOK = html` ${part(
   html`${table([["Deadliest wars, with 10,000 or more deaths this year or last", R.war[1]], ["Other wars, with 1,000 or more", R.war[2]], ...kinds("foreign", "seize", "strike", "armed", "tension"), ...toll])}
     <p>
       The first two lines are for a war as a whole. The rest are for single events. A first attack by another country
-      counts most, because it can mean a new war. Later ones, and ones in a war already counted above, count as ordinary
-      strikes.
+      adds the most, because it can mean a new war. Later ones, and ones in a war already counted above, get the same
+      points as any other strike.
     </p>
     <p>
       For a state or province, the first two lines are replaced by deaths recorded there over the past year:
@@ -128,7 +128,7 @@ ${part(
       ["Severe event, such as a red alert or an earthquake of magnitude 7", R.event[3]],
       ["Serious event, such as an orange alert", R.event[2]],
       ["Serious drought", R.drought],
-      ["Smaller event", R.event[1]],
+      ["Event at a lower alert level", R.event[1]],
       ["Small wildfire", R.fire],
       ["State of emergency in force, for that state or province", R.declared.state],
       ["The same, for the whole country", `${R.declared.nation} each, up to ${R.declared.most}`],
@@ -273,10 +273,11 @@ export const how = () =>
       ["One source, or mostly passing on claims", pc(R.support[0])],
     ])}
     <p>
-      Newer events count for more: all their points for the first day, ${pc(fade(2))} after two days, ${pc(fade(4))}
-      after four, and none after ${R.fade.days}.
+      The rating is about current danger, so an event adds all its points for the first day, ${pc(fade(2))} after two
+      days, ${pc(fade(4))} after four, and none after ${R.fade.days}.
     </p>
-    <h3>What each thing is worth</h3>
+    <h3>How the points are set</h3>
+    <p>Points measure how dangerous a place is right now. They never measure how much a loss matters.</p>
     <p>Open one to see the exact points.</p>
     ${RULEBOOK}
     <h3>Countries compared with regions</h3>

@@ -237,7 +237,7 @@ function part(p) {
             </ul>`
           : p.stories.length
             ? ""
-            : html`<p>A quiet day.</p>`
+            : html`<p>No major events to report.</p>`
       }${wiresLine(p.net)}
     </div>
   </section>`;

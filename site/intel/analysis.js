@@ -220,12 +220,10 @@ export function because(r) {
   const up = r.change > 0;
   const bare = w => w.replace(/, (?:only .+ so far|\d+ sources\b.*)$/, "");
   const main = (r.moves || []).filter(m => m.by > 0 === up).filter((m, i) => !i || (i === 1 && Math.abs(m.by) >= 3));
-  // Events that are simply getting older share one sentence.
+  // A rating falls as time passes since an attack or disaster. Say only that. Naming the event, and its deaths, next to a falling number would read as if they mattered less.
   const EVENTS = ["conflict", "disaster", "health"];
-  const older = up ? [] : main.filter(m => EVENTS.includes(m.part)).map(m => bare(m.items[0].why));
-  const fading = older.length
-    ? [`Counting for less as ${older.length > 1 ? "they get" : "it gets"} older: ${older.join(", and ")}.`]
-    : [];
+  const past = up ? [] : main.filter(m => EVENTS.includes(m.part));
+  const fading = past.length ? ["The main events behind this rating are now more than a day old."] : [];
   return main
     .filter(m => up || !EVENTS.includes(m.part))
     .map(({ part, items }) => {
@@ -237,7 +235,7 @@ export function because(r) {
       if (part === "home")
         return up
           ? `Reports of a warning sign at home: ${what[0].toLowerCase()}.`
-          : `Older reports of ${what[0].toLowerCase()} count for less.`;
+          : `The reports of a warning sign at home are older now: ${what[0].toLowerCase()}.`;
       return l[0].fresh ? `${what.join(". ")}.` : `More support for this: ${what[0]}.`;
     })
     .concat(fading)

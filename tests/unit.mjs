@@ -662,4 +662,12 @@ assert.deepEqual(found, ["Táchira, Venezuela", "Venezuela"]);
   assert.equal(wait(60, 1), 40);
   assert.equal(wait(21600, 50), 21600, "a slow feed never gets faster by failing");
 }
+// Ratings fall as an attack gets older, but the site must never sound as if the people in it matter less (Kyle, 29 December 2026).
+for (const d of ["ui", "ui/pages", "ui/sections", "intel"])
+  for (const f of fs.readdirSync(new URL(d + "/", site)).filter(f => f.endsWith(".js"))) {
+    const cold = /count(?:s|ing)? for less|smaller ones?\b|thing is worth|ordinary strikes?/i.exec(
+      fs.readFileSync(new URL(`${d}/${f}`, site), "utf8").replace(/^\s*(\/\/|\/?\*).*$/gm, ""),
+    );
+    assert.equal(cold, null, `${d}/${f} says "${cold}", which can read as if deaths matter less`);
+  }
 console.log("All checks passed");
