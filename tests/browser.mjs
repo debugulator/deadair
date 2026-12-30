@@ -54,6 +54,59 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     await p.waitForTimeout(600);
     assert.ok((await named()).length > 3);
   });
+  await step("the digest shows the day three ways, over the map", async () => {
+    await p.click("#nav [data-section=digest]");
+    await p.waitForTimeout(400);
+    assert.match(p.url(), /#digest$/);
+    assert.ok(!(await p.locator("#map").isVisible()));
+    has(
+      await text(p, "#body"),
+      "Most covered",
+      "Truck crash kills at least 41 in Nigeria",
+      "3 of 34 newsrooms",
+      "Deadly, but barely covered",
+      /45 At least 45 people are killed when a ferry capsizes/,
+      /Yemen, up \d+ to \d+\. Attack by Saudi Arabia in Mocha/,
+      "Lifted: New Jersey",
+    );
+    await shot(p, "digest");
+    await p.click("#body [data-val=places]");
+    assert.match(p.url(), /#digest:places$/);
+    const t = await text(p, "#body");
+    has(
+      t,
+      "The internet, worldwide",
+      "Three places have gone quiet online",
+      /Cloudflare locations 11 of 13 online/,
+      "1 of 10 report problems",
+      /Africa .*Truck crash.* 1 of 2 Cloudflare locations online/,
+      /Middle East .*10 of 11 cloud regions answering \(1 long-running outage\)/,
+      "UK Foreign Office on Cuba: Avoid all travel.",
+    );
+    assert.ok(!/undefined|NaN|\[object/.test(t), "no missing values");
+    await p.locator("[data-do=jump]", { hasText: "Oceania" }).click();
+    await p.waitForTimeout(900);
+    assert.ok((await p.locator("#body").evaluate(e => e.scrollTop)) > 500);
+    await p.locator(".digest .nums .dl", { hasText: "Ukraine" }).click();
+    await p.waitForTimeout(500);
+    has(await text(p, "#insp"), "Ukraine", "Why this rating");
+    assert.ok(await p.locator(".digest").isVisible(), "details open beside it");
+    await shot(p, "digest-open");
+    await p.click("#insp [data-do=close]");
+    assert.match(p.url(), /#digest:places$/, "closing details brings its address back");
+    await p.click("#body [data-val=changes]");
+    has(
+      await text(p, "#body"),
+      "Why they moved",
+      /Venezuela, up \d+ Venezuela went quiet online/,
+      "State of emergency in New Jersey",
+    );
+    await shot(p, "digest-changes");
+    await p.keyboard.press("l");
+    assert.ok(await p.locator("#layers").isVisible(), "map layers bring the map back");
+    assert.ok(!p.url().includes("#digest"));
+    await p.keyboard.press("l");
+  });
   await step("breaking stories are grouped, with one-source ones marked", async () => {
     has(await text(p, "#body"), "Breaking");
     await p.click("#nav [data-section=feed]");
@@ -457,9 +510,10 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     const dev = await p.context().newCDPSession(p);
     await dev.send("Runtime.evaluate", { expression: axe }); // past the page's own rules, which refuse outside scripts
     await step(`no accessibility faults at ${size.width} wide`, async () => {
-      const views = "s:overview s:countries s:feed s:network s:links s:cases country:CU country:US soe:all how".split(
-        " ",
-      );
+      const views =
+        "s:overview s:countries s:feed s:network s:links s:cases country:CU country:US soe:all how digest digest:places digest:changes".split(
+          " ",
+        );
       for (const view of views) {
         await p.evaluate(v => {
           document.querySelector("#dlg").close();
@@ -586,6 +640,23 @@ for (const [w, h] of [
       "the explainer fits",
     );
     if (w < 400) await shot(p, "how-" + w);
+    for (const tab of ["top", "places", "changes"]) {
+      await p.evaluate(t => {
+        document.querySelector("#dlg").close();
+        document.querySelector("#insp [data-do=close]")?.click();
+        location.hash = "digest:" + t;
+      }, tab);
+      await p.waitForTimeout(400);
+      assert.ok(await p.locator(".digest").isVisible(), tab + " shows");
+      assert.equal(await p.evaluate(() => document.querySelector("#body").scrollTop), 0, tab + " starts at the top");
+      assert.ok(
+        await p.evaluate(
+          () => document.querySelector("#body").scrollWidth <= document.querySelector("#body").clientWidth,
+        ),
+        tab + " fits",
+      );
+      if (w < 400) await shot(p, `digest-${tab}-${w}`);
+    }
   });
   await b.close();
 }

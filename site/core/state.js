@@ -51,6 +51,7 @@ export function clean(v) {
   return {
     section: one(v.section, Object.keys(SECTIONS), "overview"),
     tabs: {
+      digest: one(v.tabs?.digest, ["top", "places", "changes"], "top"),
       countries: one(v.tabs?.countries, ["risk", "activity", "home"], "risk"),
       feed: one(v.tabs?.feed, ["breaking", "news", "events", "odds"], "breaking"),
       network: one(v.tabs?.network, ["quiet", "services"], "quiet"),

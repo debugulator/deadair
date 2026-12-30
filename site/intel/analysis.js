@@ -101,12 +101,14 @@ export function addEvents({ events, wars = {} }, now, trend, at, add, region = f
         e.cat === "conflict" ? "conflict" : "disaster",
         severity(d, type) * share,
         `${naming(d, e.place, e.rough)}, ${backing(d)}`,
+        false,
+        `${e.id}@${d.first}`,
       );
     }
   }
 }
 /** Add points and a reason. One storm brings a separate warning for every zone it crosses, so repeats of a warning add a quarter each, up to double. */
-export function tot(c, part, pts, why, repeats) {
+export function tot(c, part, pts, why, repeats, key = why) {
   const list = (c.why[part] ??= []);
   const same = repeats && list.find(w => w.title === why);
   if (same) {
@@ -115,7 +117,7 @@ export function tot(c, part, pts, why, repeats) {
     else pts *= RULES.warning.share;
     same.pts += pts;
     same.why = `${why} in ${same.n} areas`;
-  } else list.push({ pts, why, title: why, n: 1 });
+  } else list.push({ pts, why, title: why, n: 1, key });
   c.raw[part] = (c.raw[part] || 0) + pts;
 }
 /** Raw points as capped, labelled parts and a total out of 100. */
@@ -141,10 +143,10 @@ export function total(c) {
 /** Points per country at a moment in time. */
 function tally({ events, quiet, wars, markets, advice = {}, travel, reports, blueprint }, now, trend) {
   const out = new Map();
-  const add = (cc, part, pts, why, repeats) => {
+  const add = (cc, part, pts, why, repeats, key) => {
     if (!cc || !ctry.has(cc) || pts <= 0) return;
     const c = out.get(cc) || out.set(cc, { cc, raw: {}, why: {} }).get(cc);
-    tot(c, part, pts, why, repeats);
+    tot(c, part, pts, why, repeats, key);
   };
   for (const [cc, w] of Object.entries(wars)) add(cc, "conflict", RULES.war[w.tier === 1 ? 1 : 2], standing(w));
   addEvents({ events, wars }, now, trend, e => e.cc, add);
@@ -190,6 +192,49 @@ function tally({ events, quiet, wars, markets, advice = {}, travel, reports, blu
   return out;
 }
 
+/** What moved a rating between two moments: [{part, by, items: [{why, by, fresh}]}], biggest part first, listing only what pushed the same way. */
+function moves(a, b) {
+  const pts = (c, k) => c?.parts.find(p => p.key === k)?.pts || 0;
+  return Object.keys(MAX)
+    .map(part => {
+      const by = pts(a, part) - pts(b, part);
+      const was = new Map((b?.why[part] || []).map(i => [i.key, i]));
+      const items = (a?.why[part] || []).map(i => {
+        const old = was.get(i.key);
+        was.delete(i.key);
+        return { why: i.why, by: i.pts - (old?.pts || 0), fresh: !old };
+      });
+      for (const i of was.values()) items.push({ why: i.why, by: -i.pts, fresh: false });
+      return {
+        part,
+        by,
+        items: items.filter(i => i.by * by > 0.05).sort((x, y) => Math.abs(y.by) - Math.abs(x.by)),
+      };
+    })
+    .filter(m => m.by && m.items.length)
+    .sort((x, y) => Math.abs(y.by) - Math.abs(x.by));
+}
+/** Why a rating moved, in one or two sentences. Uses only what the change itself is worked out from, so it can't name something that added nothing. */
+export function because(r) {
+  const up = r.change > 0;
+  const main = (r.moves || []).filter(m => m.by > 0 === up);
+  return main
+    .filter((m, i) => !i || (i === 1 && Math.abs(m.by) >= 3))
+    .map(({ part, items }) => {
+      const l = items.slice(0, 2).filter((x, i) => !i || Math.abs(x.by) >= Math.abs(items[0].by) / 3);
+      const what = l.map(i => (up ? i.why : i.why.replace(/, (?:only .+ so far|\d+ sources\b.*)$/, "")));
+      if (part === "internet")
+        return `${list(items.slice(0, 3).map(i => i.why.replace(/ went quiet$/, "")))} went quiet online.`;
+      if (part === "markets") return `The odds went ${up ? "up" : "down"}: “${what[0]}”`;
+      if (part === "home")
+        return up
+          ? `Reports of a warning sign at home: ${what[0].toLowerCase()}.`
+          : `Older reports of ${what[0].toLowerCase()} count for less.`;
+      if (!up) return `Counting for less as it gets older: ${what[0]}.`;
+      return l[0].fresh ? `${what.join(". ")}.` : `More support for this: ${what[0]}.`;
+    })
+    .join(" ");
+}
 /** Ratings for every country, highest first. change compares like with like: now against 24 hours ago. */
 export function rate(data, now = Date.now()) {
   const today = tally(data, now);
@@ -203,6 +248,7 @@ export function rate(data, now = Date.now()) {
       lat: ctry.get(c.cc).lat,
       level: level(c.score),
       change: (a.get(c.cc)?.score || 0) - (b.get(c.cc)?.score || 0),
+      moves: moves(a.get(c.cc), b.get(c.cc)),
     }))
     .filter(c => c.score > 0)
     .sort((x, y) => y.score - x.score || x.name.localeCompare(y.name));
@@ -224,7 +270,7 @@ export function brief(
   const up = ratings.filter(r => r.change >= 8 && r.level.sev > 0).sort((a, b) => b.change - a.change);
   if (up[0])
     say(
-      `${up[0].name} is rising fastest, up ${up[0].change} points in a day to ${up[0].score}. ${end(up[0].parts.flatMap(p => p.why).find(w => !/deaths this year or last$/.test(w)) || up[0].parts[0].why[0])}`,
+      `${up[0].name} is rising fastest, up ${up[0].change} points in a day to ${up[0].score}. ${because(up[0])}`.trim(),
       { cc: up[0].cc },
     );
   if (severe.length)

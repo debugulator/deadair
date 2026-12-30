@@ -126,9 +126,9 @@ export function listen() {
     } else if (e.key === "[") {
       S.panel = !S.panel;
       change();
-    } else if (e.key === "l") toggleLayers();
+    } else if (e.key === "l") DO.layers();
     else if (e.key === "r") DO.regions();
-    else if (/^[1-6]$/.test(e.key)) {
+    else if (/^[1-7]$/.test(e.key)) {
       const k = Object.keys(SECTIONS)[e.key - 1];
       if (k !== S.section || !S.panel) section(k);
     }

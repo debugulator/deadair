@@ -1,6 +1,6 @@
 // Everything a tap, key or search result can do.
 import { SECTIONS, SHADES, PRESETS, CATS, WATCHSETS } from "../config.js";
-import { S, D, HEALTH, save } from "../core/state.js";
+import { S, D, T, HEALTH, save, emit } from "../core/state.js";
 import { html } from "../core/html.js";
 import { ago } from "../core/time.js";
 import { loadRegional } from "../feeds/local.js";
@@ -22,6 +22,10 @@ const { phone } = gl;
 export function change(redrawLayers = true) {
   save();
   document.body.classList.toggle("no-panel", !S.panel);
+  const wide = S.section === "digest"; // the digest covers the map, and becomes the main part of the page
+  document.body.classList.toggle("wide", wide);
+  if (wide) $("#work").setAttribute("role", "main");
+  else $("#work").removeAttribute("role");
   const f = $("#fold");
   f.setAttribute("aria-label", S.panel ? "Hide this panel" : "Show this panel");
   f.setAttribute("aria-expanded", S.panel);
@@ -29,11 +33,12 @@ export function change(redrawLayers = true) {
   for (const b of $("#by").children) b.setAttribute("aria-pressed", String(S.split) === b.dataset.val);
   if (redrawLayers && !$("#layers").hidden) drawLayers();
   paint();
+  emit("view");
 }
 /** Switch section, or fold the panel when the current one is chosen again. */
 export function section(k, tab) {
   if (!Object.hasOwn(SECTIONS, k)) return;
-  if (k === S.section && !tab && !phone() && S.panel && !details.ref) S.panel = false;
+  if (k === S.section && k !== "digest" && !tab && !phone() && S.panel && !details.ref) S.panel = false;
   else {
     S.section = k;
     S.panel = true;
@@ -43,9 +48,12 @@ export function section(k, tab) {
     details.openRef(null);
     if (document.body.dataset.sheet === "peek") sheet("half");
   }
+  if (k === "digest" && T.at) live(); // it's always about the past day
   $("#body").scrollTop = 0;
   change();
 }
+/** Leave the digest, for anything that only makes sense on the map. */
+const showMap = () => S.section === "digest" && section("overview");
 /** Show something in the details panel, such as "country:CU". */
 export function openIt(r) {
   if (!r) return details.openRef(null);
@@ -64,6 +72,11 @@ export const layer = k => {
 
 /** What each data-do button does. */
 export const DO = {
+  jump: id => {
+    const to = document.getElementById(id);
+    to?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    to?.focus({ preventScroll: true });
+  },
   close: () => {
     details.openRef(null);
   },
@@ -72,7 +85,10 @@ export const DO = {
     $("#dlg").close();
     splash(isLive, true);
   },
-  layers: () => toggleLayers(),
+  layers: () => {
+    showMap();
+    toggleLayers();
+  },
   how: ref => explain(ref || (/^(country|region):/.test(details.ref || "") ? details.ref : "")),
   "how-regions": withRegions,
   play,
@@ -139,6 +155,7 @@ export const DO = {
   preset: p => {
     const v = PRESETS[p];
     if (!v) return;
+    showMap();
     S.cats = [...v.cats];
     S.layers = [...v.layers];
     S.shade = v.shade;
@@ -152,6 +169,7 @@ export const DO = {
     change();
   },
   regions: () => {
+    showMap();
     split(!S.split);
     change();
     toast(S.split ? "Countries are split into regions" : "Showing whole countries");
@@ -197,8 +215,11 @@ export const run = d => {
     if (d.q) local.q = d.q;
     section(k, t);
     if (S.section !== k) section(k, t);
-  } else if (d.layer) layer(d.layer);
-  else if (d.fly) {
+  } else if (d.layer) {
+    showMap();
+    layer(d.layer);
+  } else if (d.fly) {
+    showMap();
     const [lon, lat, z] = d.fly.split(",").map(Number);
     gl.fly({ lon, lat }, z);
   } else if (d.do && Object.hasOwn(DO, d.do)) DO[d.do](d.val);

@@ -19,9 +19,10 @@ site/feeds/            reads the outside world
 site/intel/            works out what it means
   pipeline.js          the order everything is worked out in: start here
   rules.js             every scoring number
+  digest.js            the daily digest, worked out only while someone is looking at it
 site/ui/               draws it
   paint.js             redraws the page     actions.js  what each button does     input.js  clicks and keys
-  sections/            the lists on the left
+  sections/            the lists on the left, and the digest, which covers the map
   pages/               the details panel, one file per kind of page
   map.js  map-style.js  the map, and how it looks
 site/data/             countries, regions and their borders, seas, cities, airports, nuclear plants

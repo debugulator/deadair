@@ -6,7 +6,7 @@ export let airports;
 let cities = [];
 let regions = {};
 const byKey = new Map(); // normalised name -> list of places
-export const ctry = new Map(); // country code -> {name, lon, lat}
+export const ctry = new Map(); // country code -> {name, lon, lat, part: which part of the world}
 
 export const norm = s =>
   (s || "")
@@ -45,6 +45,7 @@ export async function loadGeo() {
       name: p.short.length < p.name.length && !p.short.includes(".") ? p.short : p.name,
       lon: p.lon,
       lat: p.lat,
+      part: p.part,
     };
     if (p.cc && (!ctry.has(p.cc) || p.pop > ctry.get(p.cc).pop)) ctry.set(p.cc, { ...pl, pop: p.pop });
     add(p.name, pl);
@@ -86,7 +87,7 @@ export async function loadGeo() {
         )
           add(k, { kind: "region", name: titled(k), cc, lon, lat, pop: 1e5 });
 }
-const titled = s => s.replace(/\b[a-z]/g, c => c.toUpperCase());
+const titled = s => s.replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/ (And|Of|The)\b/g, w => w.toLowerCase());
 const GENERIC =
   /^(((north|south|east|west)(ern)?|central|centre|upper|lower|capital|coast|highlands?|islands?|region|province|state|district|federal) ?)+$/;
 const BEFORE = [
@@ -226,6 +227,12 @@ export function ccAt(lon, lat) {
   }
   return null;
 }
+/** The same, but a point just off the coast gets the nearest country. */
+export const nearCc = memo(
+  (lon, lat) =>
+    ccAt(lon, lat) || [...ctry.values()].reduce((a, b) => (km({ lon, lat }, b) < km({ lon, lat }, a) ? b : a)).cc,
+  (lon, lat) => lon + "," + lat,
+);
 export const regionPoint = (cc, name) => {
   const p = regions[cc]?.[norm(name)] || regions[cc]?.[name];
   return p ? { lon: p[0], lat: p[1] } : null;

@@ -181,6 +181,12 @@ export const about = () =>
       ${ext("https://www.rainviewer.com", "RainViewer")}. Borders are the map maker's and don't imply a position on any
       dispute.
     </p>
+    <h3>The digest</h3>
+    <p>
+      The past 24 hours on one page, put together in your browser whenever you open it. Fixed rules pick and order what
+      it shows. Headlines are the newsrooms' own, and no AI writes any of it. The six parts of the world follow the UN's
+      list, with the Middle East kept separate.
+    </p>
     <h3>The logo</h3>
     <p>
       AIR is static most of the time. It comes in clear, with an orange needle, for an hour after a story of violence,
@@ -194,7 +200,7 @@ export const about = () =>
       </tr>
       <tr>
         <td>Switch section</td>
-        <td>1 to 6</td>
+        <td>1 to 7</td>
       </tr>
       <tr>
         <td>Layers and filters</td>

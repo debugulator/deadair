@@ -7,7 +7,7 @@ import { change } from "./actions.js";
 
 let pending = null;
 let askHow = null;
-/** Read the address: a section, something to open, or the ratings explainer. */
+/** Read the address: a section, the digest, something to open, or the ratings explainer. */
 export const readHash = () => {
   let h = "";
   try {
@@ -16,7 +16,11 @@ export const readHash = () => {
     /* broken link */
   }
   const m = h.match(/^how(?::(country:[A-Z]{2}|region:[^:]{1,40}))?$/);
-  if (m) askHow = { r: m[1] || "", until: Date.now() + 20000 };
+  const day = h.match(/^digest(?::(top|places|changes))?$/);
+  if (day) {
+    S.section = "digest";
+    if (day[1]) S.tabs.digest = day[1];
+  } else if (m) askHow = { r: m[1] || "", until: Date.now() + 20000 };
   else if (h.startsWith("s:") && Object.hasOwn(SECTIONS, h.slice(2))) {
     S.section = h.slice(2);
     S.panel = true;
@@ -33,17 +37,21 @@ export const tryPending = () => {
   if (!pending) return;
   if (details.openRef(pending.r) || Date.now() > pending.until) pending = null;
 };
+/** The address of what's on screen: whatever is open, or the digest and its tab. */
+const here = () =>
+  details.ref
+    ? "#" + encodeURIComponent(details.ref)
+    : S.section === "digest"
+      ? "#digest" + (S.tabs.digest === "top" ? "" : ":" + S.tabs.digest)
+      : location.pathname + location.search;
 export function follow() {
-  on("route", () => {
-    if (!pending)
-      history.replaceState(
-        null,
-        "",
-        details.ref ? "#" + encodeURIComponent(details.ref) : location.pathname + location.search,
-      );
-  });
+  const sync = () => pending || history.replaceState(null, "", here());
+  on("route", sync);
+  on("view", () => (S.section === "digest" || location.hash.startsWith("#digest")) && sync());
   addEventListener("hashchange", () => {
+    const was = S.section + S.tabs[S.section];
     readHash();
+    if (was !== S.section + S.tabs[S.section]) document.querySelector("#body").scrollTop = 0;
     tryPending();
     change();
   });

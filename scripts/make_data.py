@@ -40,7 +40,19 @@ def ring(pts):
     return res if len(res) >= 4 else None
 
 
-# Countries
+# Countries, each in one of six parts of the world. These follow the UN's list, except that the Middle East is its own part (Western Asia with
+# Iran and Egypt) and Cyprus, Georgia, Armenia and Azerbaijan are with Europe. Antarctica and scattered ocean islands have none.
+MIDEAST, EURO = {"IR", "EG"}, {"CY", "GE", "AM", "AZ"}
+
+
+def world(p, iso):
+    if iso in EURO:
+        return "Europe"
+    if iso in MIDEAST or p["SUBREGION"] == "Western Asia":
+        return "Middle East"
+    return p["REGION_UN"] if p["REGION_UN"] != "Antarctica" and "ocean" not in p["SUBREGION"] else ""
+
+
 src = json.load(open(raw / "ne_50m_admin_0_countries.json"))
 feats = []
 for f in src["features"]:
@@ -55,7 +67,8 @@ for f in src["features"]:
     feats.append({
         "type": "Feature",
         "properties": {"cc": iso, "name": p["NAME_LONG"], "short": p["NAME"], "lon": r(p["LABEL_X"]),
-                       "lat": r(p["LABEL_Y"]), "pop": int(p["POP_EST"] or 0)},
+                       "lat": r(p["LABEL_Y"]), "pop": int(p["POP_EST"] or 0),
+                       "part": world(p, iso)},
         "geometry": {"type": "MultiPolygon", "coordinates": clean}})
 # The source draws Crimea as part of Russia, which holds it. Most countries, and the reports read here, count it as Ukraine.
 land = {f["properties"]["cc"]: f["geometry"]["coordinates"] for f in feats}
