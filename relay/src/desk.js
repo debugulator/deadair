@@ -1,5 +1,5 @@
 // Keeps one copy of every group for everybody. Each source is asked once, however many people are looking, and its last good copy covers for it when it stops answering.
-const MOST = 4e6; // bytes
+const MOST = 12e6; // characters. Israel's warnings alone run to several million
 const AT_ONCE = 5;
 
 export class Desk {

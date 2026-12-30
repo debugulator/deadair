@@ -87,6 +87,7 @@ console.warn = console.error = () => {};
   assert.equal((await desk.read("g")).sources.one.at, now, "and it stays when the source has gone down");
   assert.equal(asked, 4, "a source that's down isn't asked again until it's due");
 
+  assert.match((await desk.status()).g.bad, /^no answer yet \(answered 500\)$/, "the status page says why");
   const again = new Desk(groups, store, get, () => t);
   assert.deepEqual((await again.read("g", () => {})).sources.one.items, ["a", "b"], "copies survive a restart");
   t += 200;
@@ -95,7 +96,7 @@ console.warn = console.error = () => {};
   const flood = new Desk(
     { g: { ...groups.g, sources: [groups.g.sources[0]] } },
     store,
-    async () => new Response("x".repeat(5e6)),
+    async () => new Response("x".repeat(13e6)),
     () => t + 1e4,
   );
   saved.clear();
@@ -182,6 +183,14 @@ const { ctry } = await import("../site/core/geo.js");
   );
   assert.deepEqual([w.title, w.place, w.sev, w.cc], ["Red wind warning", "Gironde, Landes, France", 3, "FR"]);
   assert.ok(Math.abs(w.lat - 44.4) < 1 && !w.rough, "placed at the regions it names");
+  const wave = { k: "coastal", sev: 2, areas: ["Costa - Gipuzkoa litoral"], from: now, until: now + HOUR };
+  const [coast] = relayWarnings(wrap("ES", wave), now);
+  assert.ok(coast.lat > 42.5 && !coast.rough, "a coastal warning isn't placed in the middle of the country");
+  assert.deepEqual(
+    relayWarnings(wrap("GB", { ...wave, k: "flood" }), now),
+    [],
+    "English floods are already read directly",
+  );
   assert.equal(
     relayTsunamis(wrap("PAAQ", { level: "Warning", place: "Off Alaska", lat: 54, lon: -160, d: now }), now)[0].sev,
     3,
