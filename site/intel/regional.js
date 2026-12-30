@@ -3,6 +3,8 @@ import { DAY } from "../core/time.js";
 import { areas, area, areaAt, areaByNumber, areasIn } from "../core/areas.js";
 import { addEvents, tot, total, level } from "./analysis.js";
 import { trust, supporters } from "./incidents.js";
+import { allWarned } from "./travel.js";
+import { warnedIn } from "./warned.js";
 import { warnings, SIGNS } from "./home.js";
 import { RULES, signPoints, tollPoints as toll } from "./rules.js";
 
@@ -19,7 +21,7 @@ export const placed = o =>
 export const wired = s =>
   s.whole ? null : (s.ne && areaByNumber(s.ne)) || areaAt(s.lon, s.lat, { cc: s.cc || undefined, reach: 40 });
 
-function tally({ events, wars, quiet, deaths, reports }, now, trend) {
+function tally({ events, wars, quiet, deaths, reports, advice, travel }, now, trend) {
   const out = new Map();
   const at = a => out.get(a.id) || out.set(a.id, { area: a, raw: {}, why: {} }).get(a.id);
   const add = (a, part, pts, why, repeats) => {
@@ -46,6 +48,15 @@ function tally({ events, wars, quiet, deaths, reports }, now, trend) {
       add(a, "home", signPoints(s[k].events || 1) * trust({ support: supporters(s[k]).length }), SIGNS[k].name);
     at(a).signs = s;
   }
+  // Warnings for a whole country cover each of its regions, and ones that name a region count only there. Yesterday's aren't kept, so they're left out of a change.
+  if (!trend)
+    for (const cc of allWarned({ advice, travel }))
+      for (const [a, l] of warnedIn(cc, { advice, travel }, now)) {
+        const own = l.some(w => w.named);
+        const known = out.has(a.id);
+        for (const w of l) add(a, "advice", w.pts, w.why);
+        if (out.has(a.id)) at(a).blanket = !own && !known;
+      }
   out.forEach(total);
   return out;
 }
@@ -63,8 +74,9 @@ export function rateRegions(data, now = Date.now()) {
   const a = tally(data, now, true);
   const b = tally(data, now - DAY, true);
   return [...live.values()]
-    .map(({ area: r, parts, score, signs }) => ({
+    .map(({ area: r, parts, score, signs, blanket }) => ({
       signs,
+      blanket, // only here because its whole country is warned about
       id: r.id,
       cc: r.cc,
       name: r.name,
@@ -113,7 +125,7 @@ export function breakdown(shade, { regional, quiet, deaths }, now = Date.now()) 
     const seen = new Map();
     for (const r of regional) {
       levels.set(r.id, r.level.sev);
-      if (r.score >= 5) seen.set(r.cc, (seen.get(r.cc) || 0) + 1);
+      if (r.score >= 5 && !r.blanket) seen.set(r.cc, (seen.get(r.cc) || 0) + 1);
       if (r.level.sev && many(r.cc)) split.add(r.cc);
     }
     for (const [cc, n] of seen) if (n > 1) split.add(cc);
@@ -132,48 +144,4 @@ export function breakdown(shade, { regional, quiet, deaths }, now = Date.now()) 
       if (many(a.cc)) split.add(a.cc);
     }
   return { levels, split };
-}
-
-/** The parts of a country's official travel advice that name one of its regions. Longer names win, so "Baja California Sur" doesn't count as "Baja California". */
-export function adviceNaming(a, blocks) {
-  const plain = s =>
-    " " +
-    s
-      .normalize("NFD")
-      .replace(/\p{M}/gu, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim() +
-    " ";
-  const mine = [a.name, ...a.also].map(plain);
-  const rivals = areasIn(a.cc)
-    .filter(x => x !== a)
-    .flatMap(x => [x.name, ...x.also])
-    .map(plain);
-  const names = text => {
-    let t = plain(text);
-    for (const r of rivals) if (mine.some(m => r !== m && r.includes(m))) t = t.replaceAll(r, " | ");
-    return mine.some(m => t.includes(m));
-  };
-  const out = [];
-  let lead = "";
-  let under = false;
-  let section = "";
-  for (const { tag, text } of blocks) {
-    if (tag === "h2") {
-      section = text;
-      under = false;
-      lead = "";
-      continue;
-    }
-    if (!/advises? against/i.test(section)) continue;
-    if (tag === "h3" || tag === "h4") {
-      under = names(text);
-      lead = "";
-      continue;
-    }
-    if (tag === "p") lead = text;
-    if (under || names(text)) out.push(tag === "li" && !under && lead ? `${lead.replace(/:\s*$/, ":")} ${text}` : text);
-  }
-  return [...new Set(out)].slice(0, 8);
 }

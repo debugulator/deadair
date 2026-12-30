@@ -113,7 +113,7 @@ export function countryPage(cc) {
                   : ""
               }<button class="link" data-do="regions">
                 ${S.split ? "Show whole countries on the map" : "Show regions on the map"}
-              </button>`)(D.regional.filter(x => x.cc === cc && x.score))
+              </button>`)(D.regional.filter(x => x.cc === cc && x.score && !x.blanket))
         : html`<button class="btn" data-do="regions">Break down by region</button>`,
     )}
     ${part(

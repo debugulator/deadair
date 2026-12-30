@@ -56,8 +56,8 @@ export const adviceLevel = codes => {
   return { level: l[0]?.[0] || 0, words: l.length ? l.map(x => x[1]) : ["No warning against travel"] };
 };
 /** The warnings page of a country's travel advice, as plain blocks of text in order. */
-export async function adviceText(slug) {
-  const page = (await getJSON(`${GOV}/${slug}`)).details?.parts?.find(p => /^warnings/.test(p.slug))?.body;
+function blocks(d) {
+  const page = d.details?.parts?.find(p => /^warnings/.test(p.slug))?.body;
   const body = typeof page === "string" ? page : page?.find(x => x.content_type === "text/html")?.content;
   if (!body) return [];
   return [...readPage(body).querySelectorAll("h2,h3,h4,p,li")]
@@ -66,4 +66,18 @@ export async function adviceText(slug) {
     .filter(b => b.text)
     .slice(0, 400);
 }
-export const adviceFor = async slug => adviceLevel((await getJSON(`${GOV}/${slug}`)).details?.alert_status);
+export const adviceText = async slug => blocks(await getJSON(`${GOV}/${slug}`));
+/** Only what sits under a heading that advises against travel, which is where regions are named. */
+export function against(list) {
+  let on = false;
+  return list
+    .filter(b => (b.tag === "h2" ? (on = /advises? against/i.test(b.text)) : on))
+    .slice(0, 160)
+    .map(b => ({ tag: b.tag, text: b.text.slice(0, 400) }));
+}
+/** The level of a country's warning, and the wording where only parts of it are covered or some parts are worse. */
+export async function adviceFor(slug) {
+  const d = await getJSON(`${GOV}/${slug}`);
+  const a = adviceLevel(d.details?.alert_status);
+  return a.level > 0 && a.level < 4 ? { ...a, parts: against(blocks(d)) } : a;
+}

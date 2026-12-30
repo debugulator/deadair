@@ -96,8 +96,14 @@ export function startFeeds(changed) {
       const cache = store.get("advice", {});
       for (const cc in list) {
         const c = cache[cc];
-        if (c && c.changed === list[cc].changed && Number.isInteger(c.level) && Array.isArray(c.words))
-          Object.assign(list[cc], { level: c.level, words: c.words.map(String).slice(0, 4) });
+        if (!c || c.changed !== list[cc].changed || !Number.isInteger(c.level) || !Array.isArray(c.words)) continue;
+        const partly = c.level > 0 && c.level < 4;
+        if (partly && !Array.isArray(c.parts)) continue; // kept before the wording was
+        Object.assign(list[cc], {
+          level: c.level,
+          words: c.words.map(String).slice(0, 4),
+          ...(partly && { parts: c.parts.map(b => ({ tag: String(b?.tag), text: String(b?.text) })) }),
+        });
       }
       D.advice = list;
       changed();
@@ -123,7 +129,7 @@ export function startFeeds(changed) {
         Object.fromEntries(
           Object.values(list)
             .filter(a => a.level !== undefined)
-            .map(a => [a.cc, { changed: a.changed, level: a.level, words: a.words }]),
+            .map(a => [a.cc, { changed: a.changed, level: a.level, words: a.words, parts: a.parts }]),
         ),
       );
     },

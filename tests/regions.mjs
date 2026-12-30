@@ -9,6 +9,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 const geo = await import("../site/core/geo.js");
 const A = await import("../site/core/areas.js");
 const R = await import("../site/intel/regional.js");
+const Warned = await import("../site/intel/warned.js");
 const B = await import("../site/intel/blueprint.js");
 const local = await import("../site/feeds/local.js");
 const deaths = await import("../scripts/deaths.mjs");
@@ -153,11 +154,84 @@ const blocks = [
   ["h2", "Before you travel"],
   ["p", "Sinaloa has beaches."],
 ].map(([tag, text]) => ({ tag, text }));
-const told = n => R.adviceNaming(A.areaNamed("MX", n), blocks);
+const told = n => Warned.adviceNaming(A.areaNamed("MX", n), blocks);
 assert.equal(told("Baja California").length, 2);
 assert.deepEqual(told("Baja California Sur"), ["There is another state called Baja California Sur."]);
 assert.deepEqual(told("Sinaloa"), ["FCDO advises against all travel to: Sinaloa"]);
 assert.deepEqual(told("Oaxaca"), []);
+
+/* Which regions official warnings cover */
+{
+  const b = l =>
+    l
+      .trim()
+      .split("\n")
+      .map(x => ({ tag: x.trim().split(": ")[0], text: x.trim().split(": ").slice(1).join(": ") }));
+  const points = (cc, advice, travel) =>
+    Object.fromEntries(
+      Warned.warnedIn(
+        cc,
+        { advice: { [cc]: { cc, words: ["Avoid parts"], changed: 1, ...advice } }, travel },
+        Date.now(),
+      ).map(([a, l]) => [a.name, Math.round(l.reduce((n, w) => n + w.pts, 0) * 10) / 10]),
+    );
+  const ng = points("NG", {
+    level: 2,
+    parts: b(`h2: Areas where FCDO advises against travel
+      h3: North East Nigeria
+      p: FCDO advises against all travel to:
+      li: Borno State
+      p: FCDO advises against all but essential travel to:
+      li: Bauchi State
+      h3: South East and South South Nigeria
+      p: FCDO advises against all travel to the riverine areas (the river and swamp locations) of Delta and Bayelsa States.
+      p: FCDO advises against all but essential travel to:
+      li: Abia State
+      p: Find out more about why FCDO advises against travel. Lagos is busy.`),
+  });
+  assert.deepEqual(ng, { Abia: 7, Bauchi: 7, Bayelsa: 4, Borno: 10, Delta: 4 });
+  const mx = points("MX", {
+    level: 1,
+    parts: b(`h2: Areas where FCDO advises against all but essential travel
+      h3: State of Baja California
+      p: FCDO advises against all but essential travel to the city of Tijuana, except:
+      li: the federal toll road to Sonora
+      p: There is another state called Baja California Sur that is unaffected by these warnings.
+      h3: State of Zacatecas
+      p: FCDO advises against all but essential travel to the state of Zacatecas.`),
+  });
+  assert.deepEqual(mx, { "Baja California": 2, Zacatecas: 7 });
+  const ua = points("UA", {
+    level: 2,
+    parts: b(`h2: Areas where FCDO advises against travel
+      h3: Border with Belarus
+      p: FCDO advises against all travel to within 50km of the border with Belarus in the following regions:
+      li: Volyn
+      h3: All other regions of Ukraine
+      p: FCDO advises against all travel to all other regions of Ukraine (with the exception of some Western regions; see below).
+      h2: Areas where FCDO advises against all but essential travel
+      p: FCDO advises against all but essential travel to the following regions in western Ukraine:
+      h3: All parts:
+      li: Lviv
+      h3: Parts further than 50km from the border with Belarus:
+      p: (see Border with Belarus above)
+      li: Volyn`),
+  });
+  assert.equal(ua.Kharkiv, 10, "every region that isn't an exception");
+  assert.equal(ua.Lviv, 7);
+  assert.equal(ua.Volyn, 7);
+  const today = new Date().toISOString().slice(0, 10);
+  const all = points("SY", { level: 4 }, { us: { made: today, list: { SY: [4, today, "u"] } } });
+  assert.ok(
+    Object.values(all).length > 10 && Object.values(all).every(x => x === 10),
+    "a whole-country warning covers every region",
+  );
+  assert.deepEqual(
+    points("NG", { level: 0 }, { us: { made: today, list: { NG: [2, today, "u"] } } }),
+    {},
+    "an unclear warning isn't guessed at",
+  );
+}
 
 /* Reading the conflict data */
 assert.deepEqual(

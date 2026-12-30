@@ -197,6 +197,11 @@ ${part(
     <p>
       The average of the US State Department, the UK Foreign Office and Global Affairs Canada. A government's list isn't
       counted once it's more than ${R.stale} days old, and none of them rates its own country.
+    </p>
+    <p>
+      A region gets the points of any warning for its whole country, and of UK warnings that name it. If the UK only
+      warns about part of a region, it gets the lower points for parts. When a government says some parts are worse but
+      its list doesn't say which, it isn't counted for regions.
     </p>`,
 )}
 ${part(
@@ -235,7 +240,12 @@ const COMPARE = html`<table class="tbl vs">
     <td>Four, if reported there</td>
   </tr>
   <tr>
-    <th scope="row">Odds, travel advice and disease</th>
+    <th scope="row">Travel warnings</th>
+    ${yes}
+    <td>If for the whole country, or if the UK names the region</td>
+  </tr>
+  <tr>
+    <th scope="row">Odds and disease</th>
     ${yes}
     <td>No</td>
   </tr>

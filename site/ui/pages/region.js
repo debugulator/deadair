@@ -10,7 +10,9 @@ import { regionCodes, regionSignal } from "../../feeds/network.js";
 import { loadRegional } from "../../feeds/local.js";
 import { fema } from "../../feeds/context.js";
 import { areas, area, areaAt } from "../../core/areas.js";
-import { placed, wired, adviceNaming, span } from "../../intel/regional.js";
+import { placed, wired, span } from "../../intel/regional.js";
+import { adviceNaming } from "../../intel/warned.js";
+import { warningsFor } from "../../intel/travel.js";
 import { ext, eventRow, report, spark, quietRow, change, soeRow, declared, rated, riskRow } from "../parts.js";
 import { lazy, part, posts, scores } from "./shared.js";
 
@@ -137,7 +139,15 @@ function travel(a, land) {
         : html`<p class="meta">
             ${words?.busy ? "Loading." : `The advice doesn't name ${a.name}. For all of ${land}: ${general}.`}
           </p>`
-    }${ext(advice.url, "UK Foreign Office advice", "go")}`,
+    }${ext(advice.url, "UK Foreign Office advice", "go")}${warningsFor(a.cc, D)
+      .filter(w => w.by !== "UK Foreign Office")
+      .map(
+        w =>
+          html`<p class="meta">
+            ${ext(w.url, w.by)}, for all of ${land}:
+            ${w.words.toLowerCase()}.${w.old ? " Not counted, because the list is out of date." : ""}
+          </p>`,
+      )}`,
   );
 }
 function events(a) {
@@ -221,8 +231,7 @@ export function regionPage(id) {
         whole
           ? html`${riskRow(whole)}
               <p class="meta">
-                Betting odds, the travel warning level and national policies cover the whole country, so they count
-                there and not here.
+                Betting odds and national policies cover the whole country, so they count there and not here.
               </p>`
           : "",
       )}
