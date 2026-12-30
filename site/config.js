@@ -152,7 +152,6 @@ export const RELAY = "https://deadair-relay.andkyle.workers.dev";
 export const WIRES = {
   tamazuj: ["SS", "Radio Tamazuj", "www.radiotamazuj.org", true],
   garowe: ["SO", "Garowe Online", "www.garoweonline.com", false],
-  sudantribune: ["SD", "Sudan Tribune", "sudantribune.com", true],
   rnzpacific: ["NZ", "RNZ Pacific", "www.rnz.co.nz", false],
   eurasianet: ["KZ", "Eurasianet", "eurasianet.org", false],
 };

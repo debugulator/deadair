@@ -128,7 +128,7 @@ export const about = () =>
     ${
       RELAY
         ? html`<p>
-            Orange and red warnings for 30 more countries come from ${ext("https://meteoalarm.org", "MeteoAlarm")},
+            Orange and red warnings for 29 more countries come from ${ext("https://meteoalarm.org", "MeteoAlarm")},
             provided by the EUMETNET members (CC BY 4.0) and shortened here. Time delays between this site and
             MeteoAlarm are possible, so use MeteoAlarm or the national service for the latest. Tsunami warnings come
             from the ${ext("https://www.tsunami.gov", "US Tsunami Warning Centers")}. All of these arrive through a

@@ -4,6 +4,7 @@ import { headlines, warnings, tsunamis } from "./read.js";
 const MINUTE = 6e4;
 const news = (id, url) => ({ id, url, read: t => headlines(t, new URL(url).hostname) });
 
+// Israel is left out: its list is so large that it doesn't arrive in time.
 // Countries whose warnings a web page can't read by itself. The site reads ten others directly from their own services.
 export const METEOALARM = {
   andorra: "AD",
@@ -20,7 +21,6 @@ export const METEOALARM = {
   greece: "GR",
   hungary: "HU",
   iceland: "IS",
-  israel: "IL",
   latvia: "LV",
   lithuania: "LT",
   luxembourg: "LU",
@@ -46,7 +46,6 @@ export const GROUPS = {
     sources: [
       news("tamazuj", "https://www.radiotamazuj.org/en/rss"),
       news("garowe", "https://www.garoweonline.com/en/rss"),
-      news("sudantribune", "https://sudantribune.com/feed/"),
       news("rnzpacific", "https://www.rnz.co.nz/rss/pacific.xml"),
       news("eurasianet", "https://eurasianet.org/rss"),
     ],
