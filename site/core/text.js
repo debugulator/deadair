@@ -21,40 +21,40 @@ const HIT =
   /\b(strikes?|struck|attacks?|bombs?|shells|raids?|invades?)\s+(?!Out\b|Gold\b|Deal\b)\p{Lu}|\bfighting (in|near|around)\b|\b(civilians?|soldiers?|police officers?) (are |were )?(killed|wounded)\b/u;
 const classify = s =>
   NOT.test(s) || labour(s) ? null : Object.keys(RE).find(k => RE[k].test(s)) || (HIT.test(s) ? "conflict" : null);
+const ONES =
+  "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(
+    " ",
+  );
+const TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
 const WORDS = {
-  one: 1,
-  two: 2,
-  three: 3,
-  four: 4,
-  five: 5,
-  six: 6,
-  seven: 7,
-  eight: 8,
-  nine: 9,
-  ten: 10,
-  eleven: 11,
-  twelve: 12,
+  ...Object.fromEntries(ONES.map((w, i) => [w, i + 1])),
+  ...Object.fromEntries(
+    TENS.flatMap((t, i) => [...ONES.slice(0, 9).map((o, j) => [`${t}-${o}`, (i + 2) * 10 + j + 1]), [t, (i + 2) * 10]]),
+  ),
   dozens: 24,
   scores: 40,
   hundreds: 200,
 };
+const NUM =
+  "(?<![\\w-])(\\d[\\d,]*|" +
+  Object.keys(WORDS)
+    .sort((a, b) => b.length - a.length)
+    .join("|") +
+  ")(?![\\w-])";
+const SOME = "(?:at least |more than |over |about |nearly |around |up to )?";
+const TOLLS = [
+  NUM +
+    "(?:\\s+(?!and\\b)[\\w-]+){0,3}\\s+(?:are |were |been |is |was |confirmed )*(?:killed|dead|die|dies|died|deaths)\\b",
+  "\\bkill(?:s|ed|ing)?\\s+" + SOME + NUM,
+  "\\bdeaths of " + SOME + NUM,
+  "\\bdeath toll\\b[^.]{0,140}?\\b(?:to|at|reach(?:es|ed)|hits?|passes) " + SOME + NUM,
+].map(x => new RegExp(x, "gi"));
+/** The highest number of deaths a text gives. */
 export function deaths(s) {
   let max = 0;
-  const n = "(\\d[\\d,]*|" + Object.keys(WORDS).join("|") + ")";
-  for (const re of [
-    new RegExp(
-      n +
-        "(?:\\s+(?!and\\b)[\\w-]+){0,3}\\s+(?:are |were |been |is |was |confirmed )*(?:killed|dead|die|dies|died|deaths)\\b",
-      "gi",
-    ),
-    new RegExp(
-      "\\b(?:kill(?:s|ed|ing)?|death toll (?:rises|climbs|hits|reaches)(?: to)?)\\s+(?:at least |more than |over |about |nearly |up to )?" +
-        n +
-        "\\b",
-      "gi",
-    ),
-  ])
-    for (const m of s.matchAll(re)) {
+  const t = s.replace(/, including [^,.]{1,90},/gi, ""); // "Nineteen people, including five children, are killed"
+  for (const re of TOLLS)
+    for (const m of t.matchAll(re)) {
       const v = WORDS[m[1].toLowerCase()] || +m[1].replace(/,/g, "");
       if (v < 3000 && !(v >= 1990 && v <= 2030)) max = Math.max(max, v);
     }

@@ -67,5 +67,6 @@ const AHEAD =
   /\b(will|could|may|might|expected|forecast\w*|risk\w*|warn\w*|watch(?:es)?|threat\w*|brac(?:e|es|ing)|prepar\w+|ahead of|incoming|oncoming|heading|barrel(?:s|ing)|approach\w*)\b/i;
 const CAME =
   /\b(hit|struck|flooded|knocked|damaged|destroyed|inundated|swept|battered|spread|burned|grew|broke|shot|shakes|shook|erupted)\b/i;
-/** True for a forecast or warning of a natural disaster that hasn't done anything yet. */
-export const ahead = text => AHEAD.test(text) && !CAME.test(text) && !HARM.test(text);
+/** True for a forecast or warning of a natural disaster that hasn't done anything yet. "Will spread" and "about to hit" aren't in the past. */
+export const ahead = text =>
+  AHEAD.test(text) && !HARM.test(text) && !CAME.test(text.replace(/\b(?:will|could|may|might|would|to)\s+\w+/gi, ""));

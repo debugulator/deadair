@@ -10,8 +10,11 @@ const CRASHES = [
   ],
   ["Helicopter crash", /\bhelicopter\b/i],
   ["Train crash", /\b(derail\w*|train\b.{0,40}\b(crash|collision|collid))/i],
-  ["Boat sinking", /\b(capsiz\w*|shipwreck|sinks?|sank|(?:boat|ferry|ship)\b.{0,40}\b(?:crash|collid)\w*)\b/i],
-  ["Road crash", /\b(crash\w*|collision|collid\w*|overturn\w*|plunges?|ramming)\b/i],
+  [
+    "Boat accident",
+    /\b(capsiz\w*|shipwreck|(?:boat|ferry|ship|vessel|trawler)\b.{0,60}\b(?:crash|collid|sink|sank|sunk|strikes rocks|hits)\w*)\b/i,
+  ],
+  ["Road crash", /\b(crash\w*|collisions?|collid\w*|overturn\w*|plunges?|ramming)\b/i],
 ];
 // The first name that at least half of the reports fit is used.
 const WORDS = {
@@ -41,6 +44,7 @@ const WORDS = {
     ["Airspace violation", /\b(airspace\b.{0,40}\bviolat\w*|violat\w*\b.{0,40}\bairspace|strayed|crossed into)\b/i],
     ["Protests", /\b(protest\w*|rall(?:y|ies)|demonstrat\w*)\b/i],
     ["Arrests", /\b(arrest\w*|detain\w*)\b/i],
+    ["Sea mines", /\b(?:naval|sea) mines?\b/i],
     ["Troop movements", /\b(deploy\w*|sending \d+ troops)\b/i],
   ],
   blast: [
@@ -86,10 +90,13 @@ export function wording(items, type, cat) {
   const word = WORDS[type]?.find(([, re]) => fits(re))?.[0];
   return word || (type === "natural" && NATURAL[cat]) || RULES.kinds[type].short || RULES.kinds[type].name;
 }
-/** The event in words, such as "Missile attack in Kyiv, 4 deaths". */
+const THE =
+  /^(United (?:States|Kingdom|Arab Emirates)|Netherlands|Philippines|Democratic Republic .*|.* (?:Sea|Strip|Bank|Region|Republic|Islands|Coast)|(?:Strait|Gulf) of .*)$/;
+const the = s => (THE.test(s) ? "the " + s : s);
+/** The event in words, such as "Missile attack in Kyiv, 4 deaths". When it rests on an accusation, it says so. */
 export function naming(d, place, rough) {
-  const spot = rough ? place : place.split(",")[0];
+  const spot = the(rough ? place : place.split(",")[0]);
   const who = d.by && actor(d.by)?.name;
   const dead = d.deaths ? `, ${d.deaths} death${d.deaths === 1 ? "" : "s"}` : "";
-  return `${who ? `Attack by ${who === "United States" ? "the " : ""}${who}` : d.word} in ${spot}${dead}`;
+  return `${who ? `Attack ${d.claims ? "blamed on" : "by"} ${the(who)}` : d.word} in ${spot}${dead}`;
 }

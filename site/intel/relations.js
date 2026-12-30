@@ -63,7 +63,9 @@ const SUPPLY =
 const UNDONE =
   /\b(could|would|might|may|can|weigh(?:s|ing)?|consider(?:s|ing)?|plan(?:s|ning)?|prepar\w+|threaten\w*|warns?|vows?|if|urges?|never|deny|denies|denied)\b(?:\s+[\w'’"“‘-]+){0,5}\s*['"“‘]?$|\bto\s*['"“‘]?$/i;
 // Words that show the country before the violence isn't the one doing it: "claims over Taiwan and attack on Cuba".
-const APART = /\b(and|in an?|by an?|during an?|after|over|from)\b/i;
+// The same goes for "Pakistani nationals are killed" and "Israeli media describe a bombing".
+const APART =
+  /\b(and|in an?|by an?|during an?|after|over|from|are|is|was|were|been|nationals?|citizens?|tourists?|workers?|media|press|newspapers?|officials? sa\w+|ambassador|embassy)\b/i;
 /** One sentence to at most one link: {from, to, type}, or null when it isn't clear. */
 export const link = memo(
   (raw, place) => {

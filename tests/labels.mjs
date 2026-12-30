@@ -67,6 +67,10 @@ for (const [t, want] of [
   ],
   ["Avalanche kills four soldiers in Indian-administered Kashmir", "Avalanche in Kashmir, 4 deaths"],
   ["Gaza's Winter Emergency Committee warns that 230,000 families are at risk of flooding", "Flood risk in Gaza"],
+  [
+    "Multi-day periods of moderate to heavy rain across much of California this week will bring the potential for flash flooding",
+    "Flood risk in California",
+  ],
   ["Gunmen in northwestern Nigeria killed at least 18 people over the weekend", "Shooting in Nigeria, 18 deaths"],
 ])
   assert.deepEqual(events(t), [want], t);
@@ -116,7 +120,7 @@ for (const [kind, t, want] of [
   [
     "incident",
     "Six people are killed and three are missing following a shipwreck off Esmeraldas, Ecuador.",
-    /^Boat sinking/,
+    /^Boat accident/,
   ],
 ]) {
   const [got = ""] = events(log(kind, t));
