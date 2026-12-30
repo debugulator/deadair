@@ -329,7 +329,7 @@ export function national(u, quiet = false, N = Date.now()) {
         one(4, 8, "Vendaval", { fim: local(N - H, -3) }),
         one(5, 8, "Vendaval", { encerrado: true }),
       ]),
-      futuro: [],
+      futuro: q([one(6, 8, "Onda de Calor", { inicio: local(N + 6 * H, -3), fim: local(N + 29 * H, -3) })]), // tomorrow's copy
     };
   }
   if (u.includes("jma.go.jp")) {

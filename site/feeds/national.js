@@ -28,35 +28,41 @@ const BRAZILIAN = [
 /** Brazil, with the outline of each warning, so it can be told whether a place is inside one. */
 async function brazil() {
   const d = await getJSON("https://apiprevmet3.inmet.gov.br/avisos/ativos");
-  return [...(d.hoje || []), ...(d.futuro || [])].flatMap(w => {
+  const live = [...(d.hoje || []), ...(d.futuro || [])].flatMap(w => {
     const sev = { 7: 2, 8: 3 }[w.id_severidade];
     const from = Date.parse(`${w.inicio}:00-03:00`.replace(" ", "T"));
     const until = Date.parse(`${w.fim}:00-03:00`.replace(" ", "T"));
     if (!sev || w.encerrado || !(until > Date.now()) || !(from < Date.now() + 1.5 * DAY)) return [];
-    const outline = JSON.parse(w.poligono);
-    const [lon, lat] = middle(outline);
+    return [{ w, sev, from, until, shape: JSON.parse(w.poligono) }];
+  });
+  // A warning that lasts is sent again for each day, so the same kind for the same states is one entry.
+  return groups(live, x => `${x.sev}|${x.w.descricao}|${x.w.estados}`).map(([, l]) => {
+    const [{ w, sev, shape }] = l;
+    const [lon, lat] = middle(shape);
     const states = String(w.estados || "")
       .split(",")
       .filter(Boolean);
-    const what = kind(BRAZILIAN, w.descricao);
-    return [
-      warning({
-        id: "inmet:" + w.id,
-        src: "INMET, Brazil",
-        sev,
-        title: `${sev === 3 ? "Great danger" : "Danger"}: ${what}`,
-        place: `${list(states)}${states.length ? ", " : ""}Brazil`,
-        lon,
-        lat,
-        outline,
-        cc: "BR",
-        time: from,
-        from,
-        until,
-        url: "https://alertas2.inmet.gov.br/" + encodeURIComponent(w.id_aviso),
-        facts: [["Level", sev === 3 ? "Red, the highest of 3" : "Orange, the second of 3"], ends(until)],
-      }),
-    ];
+    const from = Math.min(...l.map(x => x.from));
+    const until = Math.max(...l.map(x => x.until));
+    return warning({
+      id: "inmet:" + w.id,
+      src: "INMET, Brazil",
+      sev,
+      title: `${sev === 3 ? "Great danger" : "Danger"}: ${kind(BRAZILIAN, w.descricao)}`,
+      place: `${list(states)}${states.length ? ", " : ""}Brazil`,
+      lon,
+      lat,
+      outline: {
+        type: "MultiPolygon",
+        coordinates: l.flatMap(({ shape: g }) => (g.type === "Polygon" ? [g.coordinates] : g.coordinates)),
+      },
+      cc: "BR",
+      time: from,
+      from,
+      until,
+      url: "https://alertas2.inmet.gov.br/" + encodeURIComponent(w.id_aviso),
+      facts: [["Level", sev === 3 ? "Red, the highest of 3" : "Orange, the second of 3"], ends(until)],
+    });
   });
 }
 
