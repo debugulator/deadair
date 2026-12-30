@@ -1,9 +1,11 @@
 // Everything a tap, key or search result can do.
 import { SECTIONS, SHADES, PRESETS, CATS, WATCHSETS } from "../config.js";
-import { S, D, T, HEALTH, save, emit } from "../core/state.js";
+import { S, D, T, HEALTH, save, emit, cleanPlace } from "../core/state.js";
 import { html } from "../core/html.js";
 import { ago } from "../core/time.js";
 import { loadRegional } from "../feeds/local.js";
+import { locate } from "../feeds/here.js";
+import { nearCc, townNear } from "../core/geo.js";
 import { sitrep } from "../intel/report.js";
 import * as gl from "./map.js";
 import * as details from "./details.js";
@@ -49,6 +51,13 @@ export function section(k, tab) {
     if (document.body.dataset.sheet === "peek") sheet("half");
   }
   if (k === "digest" && T.at) live(); // it's always about the past day
+  $("#body").scrollTop = 0;
+  change();
+}
+/** Remember the place that "Near you" is about, or forget it with null. */
+function settle(p) {
+  S.place = cleanPlace(p);
+  Object.assign(local, { place: "", placing: false, locating: false, placeMsg: "" });
   $("#body").scrollTop = 0;
   change();
 }
@@ -130,6 +139,28 @@ export const DO = {
         ].slice(0, 200);
     toast(had ? "Removed from your case file" : "Saved to your case file");
     change();
+  },
+  placing: () => {
+    local.placing = true;
+    loadRegional().catch(() => {}); // so towns with the same name can be told apart
+    change();
+    $("#place")?.focus();
+  },
+  unplace: () => settle(null),
+  place: v => {
+    const [lat, lon, cc, name] = JSON.parse(v);
+    settle({ lat: +lat.toFixed(2), lon: +lon.toFixed(2), cc, name });
+  },
+  locate: async () => {
+    Object.assign(local, { locating: true, placeMsg: "" });
+    paint();
+    try {
+      const at = await locate();
+      settle({ ...at, cc: nearCc(at.lon, at.lat), name: townNear(at)?.name || "your location", found: true });
+    } catch (e) {
+      Object.assign(local, { locating: false, placeMsg: e.message });
+      paint();
+    }
   },
   share: () => copy(location.href, "Link copied"),
   "case-drop": id => {

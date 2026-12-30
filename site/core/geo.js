@@ -238,6 +238,21 @@ export const pt = (o, properties) => ({
   geometry: { type: "Point", coordinates: [o.lon, o.lat] },
   properties,
 });
+/** Whether a GeoJSON polygon or set of polygons covers a point. */
+export const holds = (g, lon, lat) =>
+  (g.type === "Polygon" ? [g.coordinates] : g.coordinates).some(
+    p => inside(lon, lat, p[0]) && !p.slice(1).some(h => inside(lon, lat, h)),
+  );
+/** The nearest larger town, or null when there's none within reach (km). */
+export function townNear(o, reach = 40) {
+  let best = null;
+  for (const [name, cc, lon, lat] of cities) {
+    if (Math.abs(lat - o.lat) > reach / 111) continue;
+    const d = km(o, { lon, lat });
+    if (d < reach) [reach, best] = [d, { name, cc, lon, lat }];
+  }
+  return best;
+}
 /** Country code at a point, or null at sea. */
 export function ccAt(lon, lat) {
   for (const f of countries.features) {

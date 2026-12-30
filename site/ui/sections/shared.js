@@ -2,7 +2,7 @@
 import { D } from "../../core/state.js";
 import { plural } from "../../core/time.js";
 
-export const local = { q: "", watchOnly: false }; // things that don't need saving
+export const local = { q: "", watchOnly: false, place: "", placing: false, locating: false, placeMsg: "" }; // things that don't need saving
 export const go = b =>
   b.cc
     ? "country:" + b.cc

@@ -149,6 +149,78 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     assert.ok(!p.url().includes("#digest"));
     await p.keyboard.press("l");
   });
+  await step("near you asks for a place, then shows the next two days and every check", async () => {
+    await p.evaluate(() => {
+      location.hash = "digest:near";
+    });
+    await p.waitForTimeout(400);
+    has(await text(p, "#body"), "What’s near you?", "Use my location", "rounded to about a mile");
+    await shot(p, "near-ask");
+    await p.fill("#place", "seat");
+    has(await text(p, ".towns"), "Seattle");
+    assert.equal(await p.evaluate(() => document.activeElement.id), "place", "typing isn't interrupted");
+    await p.press("#place", "Enter");
+    await p.waitForFunction(() => document.querySelector(".terms"), null, { timeout: 15000 });
+    const t = await text(p, "#body");
+    has(
+      t,
+      "Near Seattle",
+      /One minor warning covers you: coastal flood advisory, until/,
+      "Coastal Flood Advisory",
+      "Where you are",
+      /Flood Watch.*Mason/,
+      /Wind Advisory.*Foothills of Central King County and 2 more areas/,
+      /Rain 90%/,
+      "2 this week, the strongest magnitude 1.7",
+      /\d miles south/,
+      "Columbia",
+      "Not tracked",
+      "Could reach you",
+      "Local news",
+    );
+    for (const no of ["Blizzard", "Frost Advisory", "undefined", "NaN", "[object"])
+      assert.ok(!t.includes(no), no + " shouldn't be on the page");
+    assert.match(p.url(), /#digest:near$/, "the address doesn't say where");
+    assert.ok(!(await p.locator("#body [data-do=share]").count()), "there's no link to copy");
+    assert.equal(await p.evaluate(async () => (await import("/core/state.js")).S.place.name), "Seattle");
+    await shot(p, "near");
+    await p.locator(".checks .dl").first().click();
+    await p.waitForTimeout(400);
+    assert.ok(await p.locator("#insp").isVisible(), "a check opens its details");
+    await p.click("#insp [data-do=close]");
+    await p.click("[data-do=placing]");
+    await p.click("[data-do=unplace]");
+    has(await text(p, "#body"), "Use my location");
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem("deadair")).place), null, "and it's forgotten");
+    await p.evaluate(() => {
+      navigator.geolocation.getCurrentPosition = (ok, no) => no({ code: 1 });
+    });
+    await p.click("[data-do=locate]");
+    await p.waitForTimeout(200);
+    has(await text(p, "#body"), "Your browser didn't share your location");
+    await p.evaluate(() => {
+      navigator.geolocation.getCurrentPosition = ok => ok({ coords: { latitude: 52.52437, longitude: 13.41053 } });
+    });
+    await p.click("[data-do=locate]");
+    await p.waitForFunction(() => document.querySelector(".checks"), null, { timeout: 15000 });
+    has(
+      await text(p, "#body"),
+      "Near Berlin",
+      "Heavy rain",
+      "°C",
+      "Not tracked here",
+      "Norwegian Meteorological Institute",
+    );
+    assert.deepEqual(
+      await p.evaluate(async () => (({ lat, lon, cc }) => [lat, lon, cc])((await import("/core/state.js")).S.place)),
+      [52.52, 13.41, "DE"],
+      "a location is rounded before it's kept",
+    );
+    await shot(p, "near-berlin");
+    await p.click("[data-do=placing]");
+    await p.click("[data-do=unplace]");
+    await p.click("#nav [data-section=overview]");
+  });
   await step("breaking stories are grouped, with one-source ones marked", async () => {
     has(await text(p, "#body"), "Breaking");
     await p.click("#nav [data-section=feed]");
@@ -626,7 +698,7 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     await dev.send("Runtime.evaluate", { expression: axe }); // past the page's own rules, which refuse outside scripts
     await step(`no accessibility faults at ${size.width} wide`, async () => {
       const views =
-        "s:overview s:countries s:feed s:network s:links s:cases country:CU country:US soe:all how digest digest:places digest:changes".split(
+        "s:overview s:countries s:feed s:network s:links s:cases country:CU country:US soe:all how digest digest:places digest:changes digest:near".split(
           " ",
         );
       for (const view of views) {
@@ -818,7 +890,11 @@ for (const [w, h] of [
       "the explainer fits",
     );
     if (w < 400) await shot(p, "how-" + w);
-    for (const tab of ["top", "places", "changes"]) {
+    await p.evaluate(async () => {
+      const { S } = await import("/core/state.js");
+      S.place = { lat: 47.61, lon: -122.33, cc: "US", name: "Seattle" };
+    });
+    for (const tab of ["near", "top", "places", "changes"]) {
       await p.evaluate(t => {
         document.querySelector("#dlg").close();
         document.querySelector("#insp [data-do=close]")?.click();

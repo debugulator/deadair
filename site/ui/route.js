@@ -16,7 +16,7 @@ export const readHash = () => {
     /* broken link */
   }
   const m = h.match(/^how(?::(country:[A-Z]{2}|region:[^:]{1,40}))?$/);
-  const day = h.match(/^digest(?::(top|places|changes))?$/);
+  const day = h.match(/^digest(?::(near|top|places|changes))?$/);
   if (day) {
     S.section = "digest";
     S.tabs.digest = day[1] || "top"; // the plain address always means the first tab, whatever this visitor last used

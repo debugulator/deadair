@@ -1,4 +1,4 @@
-// The Digest: the past 24 hours on one page, as top stories, by location, or by what changed. It covers the map, and is redrawn from live data like every other section.
+// The Digest: the past 24 hours on one page, as top stories, by location, by what changed, or near one place. It covers the map, and is redrawn from live data like every other section.
 import { S, D, HEALTH, waiting, dead } from "../../core/state.js";
 import { html } from "../../core/html.js";
 import { ago, plural, updown } from "../../core/time.js";
@@ -8,6 +8,8 @@ import * as dg from "../../intel/digest.js";
 import { seg, empty } from "../parts.js";
 import { openParts } from "../pages/shared.js";
 import { slopes, scale } from "../digest-charts.js";
+import { near, called } from "./near.js";
+import { local } from "./shared.js";
 
 const list = a => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 const COUNT = "No One Two Three Four Five Six Seven Eight Nine".split(" ");
@@ -336,33 +338,40 @@ function changes(now) {
     </p>`;
 }
 
-const VIEW = { top, places, changes };
+const VIEW = { near, top, places, changes };
 export function digest() {
   const now = Date.now();
   const all = Object.values(HEALTH);
   const good = all.filter(h => h.state === "good").length;
   const wait = !all.length || all.some(h => h.state === "wait"); // at first, no feed has been set up yet
   const t = new Date(now);
+  const day = t.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const time = t.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const tab = S.tabs.digest;
+  const mine = tab === "near";
+  const placed = mine && S.place && !local.placing;
   return html`<div class="digest">
     <header>
-      <h2>${t.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</h2>
+      <h2>${placed ? `Near ${called(S.place)}` : mine ? "What’s near you?" : day}</h2>
+      ${placed ? html`<button class="link" data-do="placing">Change place</button>` : ""}
       <p class="soft">
-        The past 24 hours, as of ${t.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.
+        ${mine ? `${day}, ${time}.` : `The past 24 hours, as of ${time}.`}
         ${all.length ? `${good} of ${all.length} feeds ${wait ? "so far, so numbers may still shift" : "answered"}.` : ""}
       </p>
       <div class="bar">
         ${seg(
           "tabs.digest",
-          S.tabs.digest,
+          tab,
           [
+            ["near", "Near you"],
             ["top", "Top stories"],
             ["places", "By location"],
             ["changes", "What changed"],
           ],
           "Show the day as",
-        )}<button class="btn" data-do="share">Copy link</button>
+        )}${mine ? "" : html`<button class="btn" data-do="share">Copy link</button>`}
       </div>
     </header>
-    ${D.ratings.length || D.stories.length ? VIEW[S.tabs.digest](now) : empty(wait ? "Reading the feeds." : "The feeds can't be reached right now. This page keeps trying by itself.")}
+    ${mine || D.ratings.length || D.stories.length ? VIEW[tab](now) : empty(wait ? "Reading the feeds." : "The feeds can't be reached right now. This page keeps trying by itself.")}
   </div>`;
 }

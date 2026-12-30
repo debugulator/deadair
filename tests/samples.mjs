@@ -217,3 +217,86 @@ export function european(u, quiet = false, N = Date.now()) {
     };
   }
 }
+
+/** What the weather services say about one spot: Seattle for the US, Berlin's forecast for everywhere else. */
+export function spot(u, N = Date.now()) {
+  if (u.includes("api.weather.gov/points/"))
+    return {
+      properties: {
+        cwa: "SEW",
+        forecast: "https://api.weather.gov/gridpoints/SEW/125,68/forecast",
+        timeZone: "America/Los_Angeles",
+        relativeLocation: { properties: { city: "Seattle", state: "WA" } },
+      },
+    };
+  if (u.includes("/gridpoints/")) {
+    const from = Math.floor(N / (12 * H)) * 12 * H + 2 * H; // 6 AM and 6 PM in Seattle's winter
+    return {
+      properties: {
+        periods: [-1, 0, 1, 2, 3, 4].map(i => {
+          const start = from + i * 12 * H;
+          const day = new Date(start).getUTCHours() === 14;
+          return {
+            name: "x",
+            startTime: iso(start),
+            endTime: iso(start + 12 * H),
+            isDaytime: day,
+            temperature: day ? 47 : 40,
+            probabilityOfPrecipitation: { value: i % 2 ? 90 : null },
+            shortForecast: i % 2 ? "Light Rain then Cloudy" : "Mostly Cloudy",
+          };
+        }),
+      },
+    };
+  }
+  if (u.includes("alerts/active?point=") || u.includes("alerts/active?area=")) {
+    const alert = (id, event, severity, areaDesc, hours, office = "SEW") => ({
+      geometry: null,
+      properties: {
+        id,
+        event,
+        severity,
+        areaDesc,
+        onset: iso(N - H),
+        ends: hours ? iso(N + hours * H) : null,
+        expires: iso(N + 5 * H),
+        parameters: { AWIPSidentifier: ["XXX" + office] },
+      },
+    });
+    const own = alert("a1", "Coastal Flood Advisory", "Minor", "Everett and Vicinity; Seattle and Vicinity", 18);
+    return {
+      features: u.includes("point=")
+        ? [own]
+        : [
+            own,
+            alert("a2", "Flood Watch", "Severe", "Mason, WA", 33),
+            alert("a3", "Wind Advisory", "Moderate", "Foothills of Central King County", 1),
+            alert("a4", "Wind Advisory", "Moderate", "San Juan County; Island County", 3),
+            alert("a5", "Blizzard Warning", "Extreme", "Somewhere near Spokane", 9, "OTX"),
+            alert("a6", "Frost Advisory", "Minor", "Already over", -1),
+          ],
+    };
+  }
+  if (u.includes("locationforecast"))
+    return {
+      properties: {
+        timeseries: Array.from({ length: 60 }, (_, i) => ({
+          time: iso(Math.floor(N / H) * H + i * H),
+          data: {
+            instant: { details: { air_temperature: 5 + (i % 7) } },
+            next_1_hours: { summary: { symbol_code: i === 3 ? "heavyrain" : "partlycloudy_day" } },
+          },
+        })),
+      },
+    };
+  if (u.includes("maxradiuskm="))
+    return {
+      features: [
+        ["1 km E of White Center, Washington", 1.61, 19, -122.34, 47.52],
+        ["17 km SE of Carbonado, Washington", 1.72, 87, -121.9, 46.97],
+      ].map(([place, mag, h, lon, lat]) => ({
+        properties: { type: "earthquake", place, mag, time: N - h * H, url: "https://earthquake.usgs.gov/x" },
+        geometry: { coordinates: [lon, lat, 10] },
+      })),
+    };
+}

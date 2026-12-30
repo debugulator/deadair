@@ -132,6 +132,8 @@ export function areaAt(lon, lat, { reach = 20, cc } = {}) {
   }
   return found.get(k);
 }
+/** Regions of a country that hold a place or come within reach (km) of it. */
+export const areasNear = (o, reach, cc) => areasIn(cc).filter(a => search(o.lon, o.lat, reach, [a]));
 export const shapes = () => ({
   type: "FeatureCollection",
   features: areas.map(a => ({

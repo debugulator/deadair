@@ -45,13 +45,18 @@ function layersOf(v) {
   const known = Array.isArray(v.known) ? v.known : all.filter(k => k !== "waters"); // settings saved before this was tracked
   return [...some(v.layers, all, standard), ...standard.filter(k => !known.includes(k) && !v.layers.includes(k))];
 }
+/** The place someone chose for "Near you". It's kept on this device and never put in a link. */
+export const cleanPlace = p =>
+  p && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 && /^[A-Z]{2}$/.test(p.cc) && typeof p.name === "string"
+    ? { lat: +p.lat, lon: +p.lon, cc: p.cc, name: p.name.slice(0, 60), found: p.found === true }
+    : null;
 /** Settings from storage, with anything unexpected replaced by its default. */
 export function clean(v) {
   v = v && typeof v === "object" ? v : {};
   return {
     section: one(v.section, Object.keys(SECTIONS), "overview"),
     tabs: {
-      digest: one(v.tabs?.digest, ["top", "places", "changes"], "top"),
+      digest: one(v.tabs?.digest, ["near", "top", "places", "changes"], "top"),
       countries: one(v.tabs?.countries, ["risk", "activity", "home"], "risk"),
       feed: one(v.tabs?.feed, ["breaking", "news", "events", "odds"], "breaking"),
       network: one(v.tabs?.network, ["quiet", "services"], "quiet"),
@@ -69,6 +74,7 @@ export function clean(v) {
     strip: yes(v.strip, true),
     watch: (Array.isArray(v.watch) ? v.watch : []).filter(c => /^[A-Z]{2}$/.test(c)).slice(0, 60),
     cases: cleanCase(v.cases),
+    place: cleanPlace(v.place),
   };
 }
 export const S = clean(store.get("deadair", {}));
@@ -107,6 +113,7 @@ export const D = {
   brief: [],
   check: null,
   offline: false,
+  here: null,
 };
 /** When set, the map shows the world as it was at this moment instead of live. */
 export const T = { at: null };

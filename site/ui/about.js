@@ -184,6 +184,10 @@ export const about = () =>
       address, as with any website you visit. Your settings, watchlist, notes and case file stay on this device. Nothing
       about you is sent to this site, because it has no server to send it to.
     </p>
+    <p>
+      “Near you” only asks for your location when you tap the button. Your place stays on this device, never goes into a
+      link, and is rounded to about a mile before the weather services and the US Geological Survey are asked about it.
+    </p>
     <h3>Map</h3>
     <p>
       ${ext("https://maplibre.org", "MapLibre")}, ${ext("https://openfreemap.org", "OpenFreeMap")},
@@ -191,6 +195,13 @@ export const about = () =>
       ${ext("https://www.naturalearthdata.com", "Natural Earth")}, ${ext("https://ourairports.com", "OurAirports")} and
       ${ext("https://www.rainviewer.com", "RainViewer")}. Borders are the map maker's and don't imply a position on any
       dispute.
+    </p>
+    <h3>Near you</h3>
+    <p>
+      Forecasts and warnings for places in the US come from the National Weather Service. Elsewhere, forecasts come from
+      the ${ext("https://www.met.no", "Norwegian Meteorological Institute")} (CC BY 4.0). Warnings cover the US, Canada
+      and the European countries above. A story is listed under “Could reach you” when it’s in the same country,
+      involves that country, or is about flights, fuel, trade, outbreaks or online services.
     </p>
     <h3>The digest</h3>
     <p>

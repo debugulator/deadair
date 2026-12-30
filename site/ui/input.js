@@ -30,9 +30,9 @@ export function listen() {
   });
   document.addEventListener("input", e => {
     const d = e.target.dataset;
-    if (d.local === "q" || d.local === "host") {
+    if (d.local === "q" || d.local === "host" || d.local === "place") {
       local[d.local] = e.target.value;
-      if (d.local === "q") drawBody();
+      if (d.local !== "host") drawBody();
     }
     if (e.target.id === "scrub") setTime(e.target.value);
     if (d.note) {
@@ -72,6 +72,7 @@ export function listen() {
   });
   document.addEventListener("submit", async e => {
     e.preventDefault();
+    if (e.target.id === "placeform") return void $(".towns button")?.click(); // Enter takes the first match
     if (e.target.id !== "check" || D.checking) return;
     const host = (local.host || "")
       .trim()

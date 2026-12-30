@@ -1,5 +1,5 @@
 // Opens the site in a real browser with every outside service faked, so tests never touch the network.
-import { european } from "./samples.mjs";
+import { european, spot } from "./samples.mjs";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -184,6 +184,8 @@ const js = o => ({
   body: JSON.stringify(o),
 });
 export function answer(u, m) {
+  const one = spot(u);
+  if (one) return js(one);
   if (u.includes("getProfiles"))
     return js({ profiles: Object.entries(dids).map(([handle, did]) => ({ handle, did, displayName: handle })) });
   if (u.includes("2.5_day"))
