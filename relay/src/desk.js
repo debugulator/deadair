@@ -1,0 +1,91 @@
+// Keeps one copy of every group for everybody. Each source is asked once, however many people are looking, and its last good copy covers for it when it stops answering.
+const MOST = 4e6; // bytes
+const AT_ONCE = 5;
+
+export class Desk {
+  /** store has get(key) and put(key, value). get is fetch. */
+  constructor(groups, store, get = (...a) => fetch(...a), clock = Date.now) {
+    Object.assign(this, { groups, store, get, clock, held: new Map(), jobs: new Map() });
+  }
+  /** What is held for a group. The promise itself is kept, so two visitors arriving together share one copy. */
+  copy(name) {
+    if (!this.held.has(name))
+      this.held.set(
+        name,
+        Promise.resolve(this.store.get(name)).then(x => x || { tried: 0, sources: {} }),
+      );
+    return this.held.get(name);
+  }
+  /** The newest copy, without waiting when there is one. later(promise) keeps the relay awake until a refresh is done. */
+  async read(name, later = () => {}) {
+    const c = await this.copy(name);
+    if (this.clock() - c.tried > this.groups[name].every || this.jobs.has(name)) {
+      const job = this.refresh(name, c);
+      if (Object.keys(c.sources).length) later(job);
+      else await job;
+    }
+    return this.shape(name, c);
+  }
+  /** Ask every source in a group again. Everyone who comes along meanwhile shares the same round. */
+  refresh(name, c) {
+    if (!this.jobs.has(name)) {
+      c.tried = this.clock(); // counted from the attempt, so a source that's down isn't asked by every visitor
+      const left = [...this.groups[name].sources];
+      const reader = async () => {
+        for (let s; (s = left.shift());)
+          try {
+            c.sources[s.id] = { at: this.clock(), items: s.read(await this.fetch(s.url), this.clock()) };
+          } catch (e) {
+            console.warn(name, s.id, e.message);
+          }
+      };
+      const job = Promise.all(Array.from({ length: AT_ONCE }, reader))
+        .then(() => this.store.put(name, c))
+        .catch(e => console.error(name, e.message))
+        .finally(() => this.jobs.delete(name));
+      this.jobs.set(name, job);
+    }
+    return this.jobs.get(name);
+  }
+  async fetch(url) {
+    const r = await this.get(url, {
+      headers: {
+        "user-agent": "DeadAir/1.0 (+https://deadair.radiozaza.com)",
+        accept: "application/json, application/xml, text/xml, */*;q=0.5",
+      },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!r.ok) throw new Error("answered " + r.status);
+    if (+r.headers.get("content-length") > MOST) throw new Error("too large");
+    const t = await r.text();
+    if (t.length > MOST) throw new Error("too large");
+    return t;
+  }
+  shape(name, c) {
+    const now = this.clock();
+    const { keep, sources } = this.groups[name];
+    const good = sources.filter(s => now - c.sources[s.id]?.at < keep);
+    return {
+      at: now,
+      of: sources.length,
+      sources: Object.fromEntries(good.map(s => [s.id, c.sources[s.id]])),
+    };
+  }
+  /** How each source is doing, for whoever looks after the relay. */
+  async status() {
+    const out = {};
+    for (const [name, g] of Object.entries(this.groups)) {
+      const c = await this.copy(name);
+      out[name] = Object.fromEntries(
+        g.sources.map(s => {
+          const x = c.sources[s.id];
+          return [
+            s.id,
+            x ? `${x.items.length} items, ${Math.round((this.clock() - x.at) / 6e4)} min ago` : "no answer yet",
+          ];
+        }),
+      );
+    }
+    return out;
+  }
+}

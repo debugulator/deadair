@@ -828,6 +828,36 @@ export function answer(u, m) {
     return { status: 200, headers: { "access-control-allow-origin": "*" }, body: "ok" };
   return null;
 }
+const RELAY = "https://relay.test";
+/** The relay's replies, as relay/ would send them. */
+function relayed(u) {
+  const at = Date.now();
+  const items = {
+    news: {
+      tamazuj: [
+        { t: "At least 40 killed in clashes in Pibor", u: "https://www.radiotamazuj.org/en/pibor", d: at - 36e5 },
+      ],
+    },
+    warnings: { FR: [{ k: "wind", sev: 3, areas: ["Gironde"], more: 0, from: at - 36e5, until: at + 864e5 }] },
+    tsunami: { PAAQ: [] },
+  }[u.split("/").pop()];
+  return js({ at, sources: Object.fromEntries(Object.entries(items).map(([id, l]) => [id, { at, items: l }])) });
+}
+/** Turn the relay on in the copy of the site under test, the way config.js and index.html would. */
+async function withRelay(p) {
+  const change = (path, was, now) =>
+    p.route(
+      u => u.host.startsWith("localhost") && u.pathname === path,
+      async r => {
+        const res = await r.fetch();
+        const body = await res.text();
+        if (!was.test(body)) throw new Error(path + " has no place for the relay");
+        await r.fulfill({ response: res, body: body.replace(was, now) });
+      },
+    );
+  await change("/config.js", /RELAY = "[^"]*"/, `RELAY = "${RELAY}"`);
+  await change("/", /connect-src 'self'/, `connect-src 'self' ${RELAY}`);
+}
 export async function open(o = {}) {
   globalThis.wikiHits = 0;
   const b = await chromium.launch({
@@ -862,10 +892,13 @@ export async function open(o = {}) {
     u => !u.href.startsWith("http://localhost"),
     r => {
       if (o.offline) return r.abort();
+      if (r.request().url().startsWith(RELAY))
+        return o.relay === "up" ? r.fulfill(relayed(r.request().url())) : r.abort();
       const a = answer(r.request().url());
       return a ? r.fulfill(a) : r.abort();
     },
   );
+  if (o.relay) await withRelay(p);
   await p.goto(`http://localhost:${port}/`, o.splash ? { waitUntil: "commit" } : {});
   await p.waitForTimeout(o.wait || 6000);
   return { b, p, errs, send: x => sock.send(JSON.stringify(x)) };

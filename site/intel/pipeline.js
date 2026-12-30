@@ -42,10 +42,11 @@ let grouped = "";
 /** Work out everything from the latest feeds. */
 export function think() {
   keep("events", () => {
-    const { usgs, gdacs, eonet, nws, eccc, bc, who, declared, europe } = D.feeds;
+    const { usgs, gdacs, eonet, nws, eccc, bc, who, declared, europe, relay } = D.feeds;
     const eu = Object.values(europe || {}).flat();
+    const more = Object.values(relay?.events || {}).flat();
     const told = groupReports([...D.reports.news, ...D.reports.wiki], D.wars);
-    return mergeEvents([usgs, gdacs, eonet, nws, eccc, bc, eu, who, declared, told].map(x => x || [])); // earlier ones win
+    return mergeEvents([usgs, gdacs, eonet, nws, eccc, bc, eu, more, who, declared, told].map(x => x || [])); // earlier ones win
   });
   keep("quiet", () => quietSpots(D, D.events, outages()));
   // Grouping headlines is the slowest step, so it's skipped until one arrives, an event changes, or a minute passes.

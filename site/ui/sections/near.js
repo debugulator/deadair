@@ -59,14 +59,14 @@ function bar(w, parts, tz) {
 }
 /** Warnings to show: from the exact spot where that's possible, or from the European feeds. Undefined when none can be read there. */
 function warningsHere(p) {
-  const kind = covered(p.cc);
+  const kind = covered(p.cc, D);
   if (kind === "exact") return D.here?.data?.warnings;
   return kind ? listed(p, D) : undefined;
 }
 function days(p, data, list) {
-  const kind = covered(p.cc);
+  const kind = covered(p.cc, D);
   const none = !kind
-    ? `Official warnings for ${ctry.get(p.cc)?.name || "this country"} can’t be read by a web page. Check your weather service.`
+    ? `Official warnings for ${ctry.get(p.cc)?.name || "this country"} can’t be read by this site. Check your weather service.`
     : !list
       ? "Warnings can’t be read right now. This page keeps trying."
       : list.length
@@ -267,6 +267,6 @@ export function near() {
     <p class="note">
       Clear means that no source this site reads has reported anything. It doesn’t mean that nothing is happening, and
       this isn’t an official warning service. Forecasts come from the
-      ${covered(p.cc) === "exact" && p.cc === "US" ? "US National Weather Service" : "Norwegian Meteorological Institute"}.${abroad ? " Times are in your own time zone." : ""}
+      ${covered(p.cc, D) === "exact" && p.cc === "US" ? "US National Weather Service" : "Norwegian Meteorological Institute"}.${abroad ? " Times are in your own time zone." : ""}
     </p>`;
 }

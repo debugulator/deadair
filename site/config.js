@@ -146,7 +146,18 @@ export const WORLDLY = [
   "www.balkaninsight.com",
   "www.timesca.com",
 ];
-export const NEWSROOMS = Object.keys(OUTLETS).length + Object.keys(PAPERS).length;
+// The address of the relay in relay/, such as "https://deadair-relay.NAME.workers.dev", or "" to do without one. Also goes in connect-src in index.html.
+export const RELAY = "";
+// Newsrooms that only the relay can read: country, name, host, and whether a headline naming no place is about that country.
+export const WIRES = {
+  tamazuj: ["SS", "Radio Tamazuj", "www.radiotamazuj.org", true],
+  garowe: ["SO", "Garowe Online", "www.garoweonline.com", false],
+  sudantribune: ["SD", "Sudan Tribune", "sudantribune.com", true],
+  rnzpacific: ["NZ", "RNZ Pacific", "www.rnz.co.nz", false],
+  eurasianet: ["KZ", "Eurasianet", "eurasianet.org", false],
+};
+export const NEWSROOMS =
+  Object.keys(OUTLETS).length + Object.keys(PAPERS).length + (RELAY ? Object.keys(WIRES).length : 0);
 
 // Which of the first list cover one area, and where it is. Their posts count as local news there.
 export const LOCAL = {

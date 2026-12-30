@@ -5,6 +5,8 @@ import { EUROPE } from "./europe.js";
 import { wars, rising } from "./wikipedia.js";
 import { headlines, shared, trends, pizza, chatter } from "./social.js";
 import { papers } from "./papers.js";
+import { relay } from "./relay.js";
+import { RELAY } from "../config.js";
 import { markets } from "./markets.js";
 import { adviceIndex, adviceFor } from "./advice.js";
 import { spaceWeather, radar } from "./context.js";
@@ -12,6 +14,27 @@ import { emergencies } from "./emergencies.js";
 import { ioda, cloudflare, clouds, official, services, infocon } from "./network.js";
 import { blueprint, travel } from "./local.js";
 
+/** The relay's extra sources. When it stops answering, what it sent stays for up to two hours and then goes, because an old warning is worse than none. */
+function viaRelay(arrived, changed) {
+  let last = 0;
+  D.feeds.relay = { events: {}, warned: [] };
+  feed("relay", "Extra sources (relay)", 600, async () => {
+    try {
+      await relay({
+        onNews: l => arrived(l, false),
+        onEvents(part, events, countries) {
+          D.feeds.relay.events[part] = events;
+          if (countries) D.feeds.relay.warned = countries;
+          last = Date.now();
+          changed();
+        },
+      });
+    } catch (e) {
+      if (Date.now() - last > 2 * 36e5) D.feeds.relay = { events: {}, warned: [] };
+      throw e;
+    }
+  });
+}
 /** Start every feed. changed() is called when part of a slow one arrives early. */
 export function startFeeds(changed) {
   for (const f of EVENT_FEEDS)
@@ -155,6 +178,7 @@ export function startFeeds(changed) {
     },
     false,
   );
+  if (RELAY) viaRelay(arrived, changed);
   feed("eccc", "Environment Canada warnings", 300, async () => {
     D.feeds.eccc = await canadaWeather();
   });

@@ -1,6 +1,6 @@
 import { html } from "../core/html.js";
 import { ext } from "./parts.js";
-import { OUTLETS, PAPERS } from "../config.js";
+import { OUTLETS, PAPERS, RELAY } from "../config.js";
 import { D, HEALTH } from "../core/state.js";
 import { stamp } from "../core/time.js";
 
@@ -109,6 +109,17 @@ export const about = () =>
       ${ext("https://www.protezionecivile.gov.it", "Italy")} (CC BY 4.0). Other countries publish warnings too, but
       don’t let a web page read them, so quiet elsewhere in Europe doesn’t mean that no warning is in force.
     </p>
+    ${
+      RELAY
+        ? html`<p>
+            Orange and red warnings for 30 more countries come from ${ext("https://meteoalarm.org", "MeteoAlarm")},
+            provided by the EUMETNET members (CC BY 4.0) and shortened here. Time delays between this site and
+            MeteoAlarm are possible, so use MeteoAlarm or the national service for the latest. Tsunami warnings come
+            from the ${ext("https://www.tsunami.gov", "US Tsunami Warning Centers")}. All of these arrive through a
+            relay, and are missing when it’s down.
+          </p>`
+        : ""
+    }
     <h3>Conflict and incidents</h3>
     <p>
       ${ext("https://en.wikipedia.org/wiki/Portal:Current_events", "Wikipedia's current events")} and
@@ -183,8 +194,8 @@ export const about = () =>
     <h3>Your privacy</h3>
     <p>
       No accounts, cookies or analytics here. Your browser talks to each source directly, so those services see your IP
-      address, as with any website you visit. Your settings, watchlist, notes and case file stay on this device. Nothing
-      about you is sent to this site, because it has no server to send it to.
+      address, as with any website you visit. Your settings, watchlist, notes and case file stay on this device.
+      ${RELAY ? "A relay on Cloudflare fetches the sources that refuse web pages. It sees your IP address too, and keeps nothing about you." : "Nothing about you is sent to this site, because it has no server to send it to."}
     </p>
     <p>
       “Near you” only asks for your location when you tap the button. Your place stays on this device, never goes into a

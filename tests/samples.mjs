@@ -300,3 +300,52 @@ export function spot(u, N = Date.now()) {
       })),
     };
 }
+
+/* What the relay's sources send */
+export const rss = () => `<?xml version="1.0"?><rss><channel><title>Radio Tamazuj</title>
+<item><title>Opinion&#124; Kiir&#8217;s fee &amp;amp; a test</title><link>https://www.radiotamazuj.org/en/a</link><pubDate>Tue, 29 Dec 2026 11:08:50 +0000</pubDate><content:encoded><![CDATA[<title>Not this</title>]]></content:encoded></item>
+<item><title><![CDATA[MSF suspends <b>activities</b> in Boma]]></title><link>https://www.radiotamazuj.org/en/b</link><pubDate>Tue, 29 Dec 2026 10:20:06 +0000</pubDate></item>
+<item><title>Only a date</title><link>https://www.radiotamazuj.org/en/c</link><pubDate>Dec 29, 2026</pubDate></item>
+<item><title>Somebody else's page</title><link>https://evil.test/radiotamazuj.org</link><pubDate>Tue, 29 Dec 2026 10:20:06 +0000</pubDate></item>
+<item><title>A script</title><link>javascript:alert(1)</link><pubDate>Tue, 29 Dec 2026 10:20:06 +0000</pubDate></item>
+<item><title>No date</title><link>https://www.radiotamazuj.org/en/d</link></item></channel></rss>`;
+export function alarm(now) {
+  const one = (level, type, area, o = {}) => ({
+    uuid: "x",
+    alert: {
+      status: "Actual",
+      msgType: "Alert",
+      sent: new Date(now - 36e5).toISOString(),
+      ...o.alert,
+      info: [
+        { language: "fr-FR", event: "Vigilance" },
+        {
+          language: "en-GB",
+          onset: new Date(now - 36e5).toISOString(),
+          expires: new Date(now + 36e5).toISOString(),
+          area: [{ areaDesc: area }],
+          parameter: [
+            { valueName: "awareness_level", value: `${level}; colour; Severe` },
+            { valueName: "awareness_type", value: `${type}; words` },
+          ],
+          ...o.info,
+        },
+      ],
+    },
+  });
+  return JSON.stringify({
+    warnings: [
+      one(4, 1, "Gironde"),
+      one(4, 1, "Landes"),
+      one(3, 12, "Vendée"),
+      one(2, 1, "Paris"),
+      one(4, 1, "Over", { info: { expires: new Date(now - 1).toISOString() } }),
+      one(4, 1, "Cancelled", { alert: { msgType: "Cancel" } }),
+      one(4, 1, "Clear", { info: { responseType: ["AllClear"] } }),
+      one(4, 1, "Test", { alert: { status: "Test" } }),
+      { uuid: "y" },
+    ],
+  });
+}
+export const atom = (level, at) =>
+  `<feed xmlns:geo="http://www.w3.org/2003/01/geo/wgs84_pos#"><title>Tsunami</title><entry><title>95 miles S of Sand Point, Alaska</title><updated>${new Date(at).toISOString()}</updated><geo:lat>54.200</geo:lat><geo:long>-160.100</geo:long><summary type="xhtml"><div><strong>Category:</strong> ${level}<br/><strong>Preliminary Magnitude:</strong> 7.8(Mw)</div></summary></entry></feed>`;

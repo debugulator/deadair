@@ -6,7 +6,7 @@ This isn't an official warning service. In an emergency, follow your local autho
 
 ## How it works
 
-It's a static page with no server and no keys. Each visitor's browser reads the public feeds directly. Three sources that browsers can't reach are downloaded when the site is deployed.
+It's a static page with no keys. Each visitor's browser reads the public feeds directly. A small optional relay adds sources that refuse web pages, and the site works without it. Three sources that browsers can't reach are downloaded when the site is deployed.
 
 ```
 site/app.js            starts everything
@@ -25,6 +25,7 @@ site/ui/               draws it
   sections/            the lists on the left, and the digest, which covers the map
   pages/               the details panel, one file per kind of page
   map.js  map-style.js  the map, and how it looks
+relay/                 the optional relay, a separate program on Cloudflare: see relay/README.md
 site/data/             countries, regions and their borders, seas, cities, airports, nuclear plants
 scripts/               prepares data before each deploy
 tests/                 checks logic, security, accessibility and the whole site in a real browser
@@ -61,10 +62,12 @@ On Linux with `webkit2gtk-driver` and `xvfb` installed, it also opens the site i
 
 - **Rename it:** change `NAME` in `site/config.js`, and the title in `site/index.html`.
 - **Add a news account:** add its Bluesky handle to `OUTLETS` in `site/config.js`.
+- **Add a local newsroom:** if `https://SITE/wp-json/wp/v2/posts` answers other sites' pages, add it to `PAPERS` in `site/config.js` and to `connect-src` in `site/index.html`.
+- **Turn the relay on or off:** set `RELAY` in `site/config.js`, or empty it.
 - **Change the scoring:** edit `site/intel/rules.js`. The "How ratings work" page reads the same numbers.
 - **Add a feed:** write a function in the file in `site/feeds/` that fits, add it to `site/feeds/schedule.js`, and add its host to the policy in `site/index.html`. The feed has to allow requests from browsers (CORS) and need no key. For events, return objects like the others in `hazards.js` and list them in `site/intel/pipeline.js`.
 - **Add, move or delete a script:** run `npm run preload` afterwards. It updates the list in `site/index.html` that makes the page start faster.
 
 ## Sources
 
-USGS, GDACS, NASA EONET, US National Weather Service, NOAA, WHO, UK Foreign Office (Open Government Licence), Global Affairs Canada (Open Government Licence, Canada), US State Department, OpenFEMA, Environment and Climate Change Canada, Emergency Info BC, Wikidata, RIPEstat, NASA GIBS, WRI Global Power Plant Database (CC BY 4.0), Uppsala Conflict Data Program (CC BY 4.0), Project 2025 Tracker, Center for Progressive Reform, Wikipedia (CC BY-SA 4.0), Bluesky, Polymarket, IODA (copyright Georgia Tech Research Corporation), Cloudflare, Globalping and RainViewer. The map uses MapLibre, OpenFreeMap, OpenStreetMap, Natural Earth and OurAirports. The typeface is Overpass. Licences for bundled code and fonts are next to the files.
+USGS, GDACS, NASA EONET, US National Weather Service, NOAA, WHO, UK Foreign Office (Open Government Licence), Global Affairs Canada (Open Government Licence, Canada), US State Department, OpenFEMA, Environment and Climate Change Canada, Emergency Info BC, MeteoAlarm (CC BY 4.0), US Tsunami Warning Centers, Wikidata, RIPEstat, NASA GIBS, WRI Global Power Plant Database (CC BY 4.0), Uppsala Conflict Data Program (CC BY 4.0), Project 2025 Tracker, Center for Progressive Reform, Wikipedia (CC BY-SA 4.0), Bluesky, Polymarket, IODA (copyright Georgia Tech Research Corporation), Cloudflare, Globalping and RainViewer. The map uses MapLibre, OpenFreeMap, OpenStreetMap, Natural Earth and OurAirports. The typeface is Overpass. Licences for bundled code and fonts are next to the files.

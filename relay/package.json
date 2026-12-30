@@ -1,0 +1,13 @@
+{
+  "name": "deadair-relay",
+  "private": true,
+  "type": "module",
+  "description": "Reads public sources that refuse web pages, for Dead Air",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

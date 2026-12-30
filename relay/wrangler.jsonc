@@ -1,0 +1,9 @@
+{
+  "name": "deadair-relay",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "SHARED", "class_name": "Shared" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Shared"] }],
+}

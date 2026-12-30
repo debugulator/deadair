@@ -1,6 +1,6 @@
 # Security
 
-This is a static page with no server, accounts, cookies or keys. It reads public feeds from each visitor's browser.
+This is a static page with no accounts, cookies or keys. It reads public feeds from each visitor's browser. An optional relay reads a few more.
 
 ## How it protects visitors
 
@@ -12,6 +12,13 @@ This is a static page with no server, accounts, cookies or keys. It reads public
 - Settings, watchlist, notes and case file stay on the device, and are checked every time they're read.
 - Bundled code is checked against `site/vendor/SHA256SUMS` on every deploy, and deploy steps are pinned to exact commits.
 
+## The relay
+
+- It can only read the addresses written in `relay/src/sources.js`. Visitors pick a group by name, so it can't be used to reach anything else.
+- It answers only this site's pages, holds no keys, sets no cookies and keeps nothing about visitors.
+- It sends plain facts, never markup. The site checks them again, as it does for every other source.
+- If it's down, taken over or removed, the site loses those extra sources and nothing else.
+
 `npm test` and `npm run test:browser` check this before anything is published. The tools they use are pinned in `package-lock.json`, run in a separate job, and never reach the site.
 
 ## Reporting a problem
@@ -20,4 +27,4 @@ Please use GitHub's private vulnerability reporting: open the repository's Secur
 
 ## What it can't protect
 
-The page asks about 130 services directly, most of them cloud regions it checks, so each of them sees the visitor's IP address. People who could be at risk for watching a particular government should use a VPN or Tor.
+The page asks about 200 services directly, most of them cloud regions it checks and local newsrooms, so each of them sees the visitor's IP address. People who could be at risk for watching a particular government should use a VPN or Tor.

@@ -239,7 +239,7 @@ export function checks(place, D, blind) {
 
 /** Warnings from European governments near a place outside the US and Canada. */
 export const listed = (place, D) =>
-  Object.values(D.feeds.europe || {})
+  [...Object.values(D.feeds.europe || {}), D.feeds.relay?.events.meteoalarm || []]
     .flat()
     .filter(e => e.cc === place.cc && (e.rough || km(place, e) < 2 * CLOSE))
     .map(e => {
@@ -258,7 +258,8 @@ export const listed = (place, D) =>
     });
 const EUROPE = new Set(["NL", "DE", "GB", "SE", "NO", "IE", "AT", "PT", "PL", "IT"]);
 /** Whether official warnings can be read for a country: for the exact spot, only nearby, or not at all. */
-export const covered = cc => (cc === "US" || cc === "CA" ? "exact" : EUROPE.has(cc) ? "nearby" : "");
+export const covered = (cc, D) =>
+  cc === "US" || cc === "CA" ? "exact" : EUROPE.has(cc) || D?.feeds.relay?.warned.includes(cc) ? "nearby" : "";
 
 // Why a story far away could matter here. The first that fits is given as the reason, and a story with none isn't shown.
 const EFFECT = [

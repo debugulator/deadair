@@ -914,5 +914,30 @@ for (const [w, h] of [
   });
   await b.close();
 }
+for (const relay of ["up", "down"]) {
+  const { b, p, errs } = await open({ relay, wait: 9000 });
+  await step(`the site with its relay ${relay}`, async () => {
+    const got = await p.evaluate(async () => {
+      const { D, HEALTH } = await import("/core/state.js");
+      const { covered } = await import("/intel/near.js");
+      return {
+        relay: HEALTH.relay.state,
+        others: Object.entries(HEALTH).filter(([k, h]) => k !== "relay" && h.state === "good").length,
+        events: D.events.length,
+        french: D.events.find(e => e.src === "MeteoAlarm")?.title,
+        wire: D.reports.news.some(r => r.outlet === "Radio Tamazuj"),
+        paris: covered("FR", D),
+        berlin: covered("DE", D),
+      };
+    });
+    assert.ok(got.events > 10 && got.others > 25, "everything else works: " + JSON.stringify(got));
+    assert.equal(got.berlin, "nearby");
+    if (relay === "up")
+      assert.deepEqual([got.relay, got.french, got.wire, got.paris], ["good", "Red wind warning", true, "nearby"]);
+    else assert.deepEqual([got.relay, got.french, got.wire, got.paris], ["bad", undefined, false, ""]);
+    assert.deepEqual(errs, []);
+  });
+  await b.close();
+}
 done();
 console.log(steps.join("\n"));
