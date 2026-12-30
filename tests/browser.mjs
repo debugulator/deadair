@@ -121,8 +121,8 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     has(blind, "The outage detector can’t be reached right now");
     assert.ok(!blind.includes("Nowhere has gone quiet"), "silence isn't reported as calm when nothing can be measured");
     await p.locator("[data-do=jump]", { hasText: "Oceania" }).click();
-    await p.waitForTimeout(900);
-    assert.ok((await p.locator("#body").evaluate(e => e.scrollTop)) > 500);
+    await p.evaluate(async () => (await import("/ui/paint.js")).paint()); // as when a feed arrives at that moment
+    assert.ok((await p.locator("#body").evaluate(e => e.scrollTop)) > 500, "a jump lands even if a feed arrives");
     await p.locator(".digest .nums .dl", { hasText: "Ukraine" }).click();
     await p.waitForTimeout(500);
     has(await text(p, "#insp"), "Ukraine", "Why this rating");

@@ -74,7 +74,7 @@ export const layer = k => {
 export const DO = {
   jump: id => {
     const to = document.getElementById(id);
-    to?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    to?.scrollIntoView(); // straight there: a feed arriving during a slow scroll would stop it short
     to?.focus({ preventScroll: true });
   },
   close: () => {
