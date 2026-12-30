@@ -55,7 +55,10 @@ const ASKS = /\?\s*$|^(did|does|do|is|are|was|why|how|what|who|could|will)\b|\bt
 const MANY =
   /\b(\d+|two|three|four|five|six|seven|eight|nine|ten|dozens|hundreds|several|swarm|wave|barrage)\b.{0,30}\b(drones|missiles|rockets)\b/i;
 /** True when the report passes on an accusation or claim rather than stating something as fact. */
-export const claimed = t => /\b(accus\w+|alleg\w+|blam(?:es|ed)|denie[sd]|claims?|claimed)\b/i.test(t);
+export const claimed = t =>
+  /\b(accus\w+|alleg\w+|blam(?:es|ed)|denie[sd]|claims?(?!\s+(?:\S+\s+){1,4}lives)|claimed(?!\s+(?:\S+\s+){1,4}lives))\b/i.test(
+    t,
+  );
 // Weapons changing hands, or being bought, held or found, aren't an attack.
 const SUPPLY =
   /\b(deliver\w*|suppl(?:y|ies|ied|ying)|s(?:ells?|old)|b(?:uys?|ought)|purchas\w+|ships? (?:arms|weapons)|donat\w+|transfer\w*|alleged \w+ (?:drones|missiles))\b/i;

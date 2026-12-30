@@ -336,10 +336,11 @@ export function localNews(place, D, now = Date.now(), n = 5) {
         return false;
       const at = findPlace(r.text);
       const home = LOCAL[r.outlet] && km(place, { lat: LOCAL[r.outlet][0], lon: LOCAL[r.outlet][1] }) < CLOSE;
+      const national = r.home === place.cc && ctry.get(place.cc)?.pop < 40e6; // in a smaller country, national news is local enough
       const there = at && !at.rough && (km(place, at) < 80 || (area && at.name.split(",")[0] === area.name));
       const elsewhere = at && !there && (at.cc !== place.cc || !at.rough);
       return (
-        (there || (place.name.length > 4 && town.test(r.text) && !elsewhere) || (home && !elsewhere)) &&
+        (there || (place.name.length > 4 && town.test(r.text) && !elsewhere) || ((home || national) && !elsewhere)) &&
         !told.has(r.text) &&
         told.add(r.text)
       );

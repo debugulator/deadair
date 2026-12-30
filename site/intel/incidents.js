@@ -152,6 +152,7 @@ export function describe(items, cat) {
   ].sort((a, b) => b - a);
   const logged = items.filter(r => r.via && r.deaths).sort((a, b) => b.time - a.time)[0]?.deaths;
   const deaths = Math.max(logged || 0, given[given.length > 2 ? 1 : 0] || 0);
+  const unsure = deaths > 0 && items.filter(r => r.deaths === deaths).every(r => !r.via && claimed(r.text));
   const claims = items.filter(i => claimed(i.text)).length > items.length / 2;
   const support = claims ? Math.min(1, outlets.length) : outlets.length;
   const ours = items.filter(r => kindOf(r, cat) === type);
@@ -160,6 +161,7 @@ export function describe(items, cat) {
     cat,
     word: wording(ours.length ? ours : items, type, cat),
     deaths,
+    unsure,
     outlets,
     claims,
     support,
@@ -193,7 +195,7 @@ export function groupReports(reports, wars = {}) {
     const sets = list.sort((a, b) => newest(b) - newest(a));
     const items = sets.flat().sort((a, b) => b.time - a.time);
     const told = sets.map(s => describe(s, cat));
-    const dead = Math.max(...told.map(d => d.deaths));
+    const dead = Math.max(...told.map(d => (d.unsure ? Math.min(d.deaths, 39) : d.deaths))); // a claim alone never makes an event severe
     const worst = told.reduce((a, b) => (severity(b) > severity(a) ? b : a));
     const lead = sets[told.indexOf(worst)].slice().sort((a, b) => b.time - a.time)[0];
     const sev =

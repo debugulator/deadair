@@ -212,4 +212,21 @@ for (const bad of [
   { lat: 1, lon: 1, cc: "US" },
 ])
   assert.equal(cleanPlace(bad), null);
+{
+  const at = Date.now();
+  const told = (cc, name, lat, lon) =>
+    near.localNews(
+      { cc, name, lat, lon },
+      {
+        reports: {
+          news: [
+            { text: "Two arrested after fire at the central market", outlet: "KT Press", home: "RW", time: at - 36e5 },
+          ],
+        },
+      },
+      at,
+    ).length;
+  assert.equal(told("RW", "Kigali", -1.95, 30.06), 1, "a small country's own newsroom is local there");
+  assert.equal(told("UG", "Kampala", 0.32, 32.58), 0, "and not next door");
+}
 console.log("All Near you checks passed");

@@ -110,21 +110,23 @@ export function group(posts) {
   const docs = posts.map(p => ({ p, t: terms(p.text) })).filter(d => d.t.size > 1);
   const df = new Map();
   const hot = new Map();
-  const total = Math.max(500, docs.length);
-  for (const d of docs) for (const k of d.t.keys()) df.set(k, (df.get(k) || 0) + 1);
+  const total = Math.max(500, docs.filter(d => !d.p.home).length);
+  // Local newsrooms join stories and start their own, but the big ones decide which words are common and which places are rolling stories.
+  const wide = docs.filter(d => !d.p.home);
+  for (const d of wide) for (const k of d.t.keys()) df.set(k, (df.get(k) || 0) + 1);
   for (const d of docs) {
-    d.v = new Map([...d.t].map(([k, w]) => [k, w * Math.log(1 + total / df.get(k))]));
+    d.v = new Map([...d.t].map(([k, w]) => [k, w * Math.log(1 + total / (df.get(k) || 1))]));
     d.n = size(d.v);
   }
   // Each newsroom counts at most three times, so one that covers a country all day can't make it look like breaking news by itself.
-  for (const d of docs)
+  for (const d of wide)
     for (const k of d.t.keys())
       if (k[0] === "@" && k !== "@US") {
         const m = hot.get(k) || hot.set(k, new Map()).get(k);
         m.set(d.p.outlet, Math.min(3, (m.get(d.p.outlet) || 0) + 1));
       }
   const urgent = k => {
-    const l = docs.filter(d => d.t.has(k));
+    const l = wide.filter(d => d.t.has(k));
     return l.filter(d => grave(d.p.text)).length >= l.length * 0.3;
   };
   const rolling = [...hot]
@@ -142,7 +144,7 @@ export function group(posts) {
     }
   };
   const loose = [];
-  for (const d of docs) {
+  for (const d of [...wide, ...docs.filter(d => d.p.home)]) {
     const k = rolling.find(r => d.t.has(r));
     if (k) add(big.get(k) || big.set(k, { rolling: k.slice(1), docs: [], c: new Map(), seen: new Map() }).get(k), d);
     else loose.push(d);
@@ -213,7 +215,8 @@ function lead(g, now) {
     (EXPLAINS.test(p.text) ? 0.5 : 0) +
     (grave(p.text) ? 0.3 : 0) -
     (MONEY.test(p.text) ? 0.3 : 0);
-  return g.docs.reduce((a, b) => (rate(b) > rate(a) ? b : a)).p;
+  const big = g.docs.filter(d => !d.p.home);
+  return (big.length > 2 ? big : g.docs).reduce((a, b) => (rate(b) > rate(a) ? b : a)).p;
 }
 /** Remove link stubs and trailing "live" from a headline. */
 export const tidy = t => {

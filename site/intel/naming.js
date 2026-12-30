@@ -93,10 +93,13 @@ export function wording(items, type, cat) {
 const THE =
   /^(United (?:States|Kingdom|Arab Emirates)|Netherlands|Philippines|Democratic Republic .*|.* (?:Sea|Strip|Bank|Region|Republic|Islands|Coast)|(?:Strait|Gulf) of .*)$/;
 const the = s => (THE.test(s) ? "the " + s : s);
+/** A death toll in words. One that nobody but the people making a claim has given is worded as a claim. */
+export const toll = d =>
+  `${d.deaths.toLocaleString("en")} death${d.deaths === 1 ? "" : "s"}${d.unsure ? " claimed" : ""}`;
 /** The event in words, such as "Missile attack in Kyiv, 4 deaths". When it rests on an accusation, it says so. */
 export function naming(d, place, rough) {
   const spot = the(rough ? place : place.split(",")[0]);
   const who = d.by && actor(d.by)?.name;
-  const dead = d.deaths ? `, ${d.deaths} death${d.deaths === 1 ? "" : "s"}` : "";
+  const dead = d.deaths ? `, ${toll(d)}` : "";
   return `${who ? `Attack ${d.claims ? "blamed on" : "by"} ${the(who)}` : d.word} in ${spot}${dead}`;
 }

@@ -15,7 +15,7 @@ site/core/             settings and live data, safe page rendering, places, read
 site/feeds/            reads the outside world
   schedule.js          which feeds run and how often: start here
   http.js              every request goes through this
-  hazards.js  emergencies.js  wikipedia.js  social.js  markets.js  advice.js  network.js  context.js  local.js
+  hazards.js  emergencies.js  wikipedia.js  social.js  papers.js  markets.js  advice.js  network.js  context.js  local.js
 site/intel/            works out what it means
   pipeline.js          the order everything is worked out in: start here
   rules.js             every scoring number

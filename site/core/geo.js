@@ -193,7 +193,9 @@ export function findPlace(text, { avoid, strict } = {}) {
         break;
       }
     if (SPEAKS.test(post)) s -= 5;
+    if (p.kind === "country" && /^\s+border\b/i.test(post) && /\bnear (the )?$/i.test(pre)) s -= 6; // "near the Niger border" is on the other side of it
     if (ACTS.test(post)) s -= 3;
+    if (/\b(questions?|concerns?|row|dispute|tensions|fears|talks) over (the )?$/i.test(pre)) s -= 9;
     if (!best || s > best.s) best = { s, p };
   }
   if (!best) return null;
@@ -208,6 +210,41 @@ export function findPlace(text, { avoid, strict } = {}) {
     rough: kind === "country" || kind === "wide",
     ...(kind === "wide" && { wide: true }),
   };
+}
+const shared = k => byKey.get(k)?.some(p => p.kind === "country"); // Niger is a country and a Nigerian state
+/** A region or town of one country named in a text, for a newsroom that doesn't say which country it means. sure is false for a bare name with nothing around it to show that it's a place. */
+export function placeIn(cc, text) {
+  const words = [...text.matchAll(/\p{L}[\p{L}\p{M}'’-]*/gu)];
+  let best = null;
+  for (let i = 0; i < words.length; i++) {
+    if (!/^\p{Lu}/u.test(words[i][0])) continue;
+    for (let n = Math.min(3, words.length - i); n > 0; n--) {
+      const last = words[i + n - 1];
+      const end = last.index + last[0].length;
+      const raw = text.slice(words[i].index, end).replace(/['’]s$/, "");
+      const k = norm(raw);
+      if (/[,;:.()]/.test(raw) || k.length < 4 || SKIP.has(k) || GENERIC.test(k)) continue;
+      const pre = text.slice(0, words[i].index);
+      const post = text.slice(end);
+      if (/^\s+Republic\b/i.test(post)) break;
+      const called = /^\s+(state|province|region|district|county|governorate|department)\b/i.test(post);
+      const sure = called || BEFORE.slice(0, 2).some(([re]) => re.test(pre)) || (!pre && /^:/.test(post));
+      const spot = regions[cc]?.[k];
+      const city = !spot && sure && byKey.get(k)?.find(p => p.cc === cc && p.kind === "city");
+      if (!spot && !city) continue;
+      const [lon, lat] = spot || [city.lon, city.lat];
+      const score = (called ? 4 : 0) + (sure ? 2 : 0);
+      if (!best || score > best.score)
+        best = {
+          score,
+          called,
+          sure,
+          place: { name: `${titled(shared(k) ? k + " state" : k)}, ${ctry.get(cc).name}`, cc, lon, lat, rough: false },
+        };
+      break;
+    }
+  }
+  return best;
 }
 /** Countries and larger cities whose names start with (or contain) the query, for search. */
 export function searchPlaces(q, max = 6) {

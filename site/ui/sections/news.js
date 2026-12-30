@@ -1,5 +1,5 @@
 // The News section: breaking stories, headlines, events and odds.
-import { CATS, SEV, OUTLETS } from "../../config.js";
+import { CATS, SEV, NEWSROOMS } from "../../config.js";
 import { S, D, waiting, dead } from "../../core/state.js";
 import { html } from "../../core/html.js";
 import { ago, plural } from "../../core/time.js";
@@ -41,9 +41,9 @@ export function feed() {
       l.length
         ? html`${l.slice(0, 40).map((x, i) => storyRow(x, !i && !q))}
             <p class="meta">
-              The past 24 hours, from ${Object.keys(OUTLETS).length} newsrooms and agencies. Software groups their posts
-              into stories, leaving out opinion, sport and anything that doesn't look urgent, which is under All.
-              Several newsrooms can be repeating the same source, so a high count isn't proof.
+              The past 24 hours, from ${NEWSROOMS} newsrooms and agencies. Software groups their posts into stories,
+              leaving out opinion, sport and anything that doesn't look urgent, which is under All. Several newsrooms
+              can be repeating the same source, so a high count isn't proof.
             </p>`
         : empty(
             waiting("news")

@@ -4,6 +4,7 @@ import { EVENT_FEEDS, canadaWeather, bcEvacuations } from "./hazards.js";
 import { EUROPE } from "./europe.js";
 import { wars, rising } from "./wikipedia.js";
 import { headlines, shared, trends, pizza, chatter } from "./social.js";
+import { papers } from "./papers.js";
 import { markets } from "./markets.js";
 import { adviceIndex, adviceFor } from "./advice.js";
 import { spaceWeather, radar } from "./context.js";
@@ -22,34 +23,35 @@ export function startFeeds(changed) {
       f.reports ? (D.reports.wiki = r) : (D.feeds[f.id] = r);
     });
   HEALTH.news = { name: "Live headlines (Bluesky)", state: "wait" };
+  const arrived = (items, fresh) => {
+    const seen = new Set(D.reports.news.map(n => n.url));
+    for (const i of items)
+      if (!seen.has(i.url)) {
+        seen.add(i.url);
+        i.isNew = fresh;
+        D.reports.news.push(i);
+      }
+    if (D.reports.news.length > 4000) D.reports.news = D.reports.news.sort((a, b) => b.time - a.time).slice(0, 3400);
+    changed();
+  };
   const news = () =>
-    headlines(
-      (items, fresh) => {
-        const seen = new Set(D.reports.news.map(n => n.url));
-        for (const i of items)
-          if (!seen.has(i.url)) {
-            seen.add(i.url);
-            i.isNew = fresh;
-            D.reports.news.push(i);
-          }
-        if (D.reports.news.length > 1600)
-          D.reports.news = D.reports.news.sort((a, b) => b.time - a.time).slice(0, 1300);
-        changed();
-      },
-      up => {
-        Object.assign(HEALTH.news, {
-          state: up ? "good" : "bad",
-          at: up ? Date.now() : HEALTH.news.at,
-          why: up ? "" : "connection dropped, reconnecting",
-        });
-        emit("health");
-      },
-    ).catch(e => {
+    headlines(arrived, up => {
+      Object.assign(HEALTH.news, {
+        state: up ? "good" : "bad",
+        at: up ? Date.now() : HEALTH.news.at,
+        why: up ? "" : "connection dropped, reconnecting",
+      });
+      emit("health");
+    }).catch(e => {
       Object.assign(HEALTH.news, { state: "bad", why: e.message });
       emit("health");
       setTimeout(news, 60000);
     });
   news();
+  feed("papers", "Local newsrooms", 1200, async () => {
+    await new Promise(f => setTimeout(f, 3000)); // let the map and the official feeds go first
+    await papers(l => arrived(l, false));
+  });
   feed("wars", "Deadliest conflicts (Wikipedia)", 43200, async () => {
     await new Promise(f => setTimeout(f, 2500));
     D.wars = await wars();
