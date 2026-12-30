@@ -555,6 +555,13 @@ const ok = u => {
 };
 for (const c of cfg.CLOUDS) for (const r of c.regions) assert.ok(ok(c.url(r.id)), r.id);
 for (const u of Object.values(cfg.SERVICES)) assert.ok(ok(u), u);
+const { ctry: known } = await import("../site/core/geo.js");
+for (const [at, who] of Object.entries(cfg.PAPERS)) {
+  assert.ok(ok(`https://${at}/wp-json/wp/v2/posts`), at);
+  assert.match(who, /^[A-Z]{2} \S/, at);
+  if (known.size) assert.ok(known.has(who.slice(0, 2)), who);
+}
+for (const at of cfg.WORLDLY) assert.ok(cfg.PAPERS[at], at);
 const { reached, wanted } = await import("../scripts/preload.mjs");
 assert.equal(wanted(page), page, "index.html lists the scripts to preload. Run npm run preload");
 for (const f of reached().filter(f => /^(feeds\/|ui\/map)/.test(f)))
@@ -563,6 +570,7 @@ for (const f of reached().filter(f => /^(feeds\/|ui\/map)/.test(f)))
     .matchAll(
       /(?:getJSON|getText|fetch|WebSocket|IODA =|GIBS =|GOV =|BSKY =)\(?\s*["'`]((?:https|wss):\/\/[a-z0-9.$ {}+%()/_-]+)/gi,
     )) {
+    if (/^\w+:\/\/\$/.test(m[1])) continue; // the address comes from a list in config.js, checked above
     const u = m[1].replace(/\$\{[^}]*\}/g, "1");
     assert.ok(ok(u), `${f}: ${u} isn't on the allow list`);
   }

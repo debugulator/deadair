@@ -152,7 +152,7 @@ try {
       }
       assert.match(seen["s:overview"], /Truck crash kills at least 41 in Nigeria/);
       assert.match(seen["country:CU"], /Why this rating/);
-      assert.match(seen.digest, /3 of 34 newsrooms/);
+      assert.match(seen.digest, /3 newsrooms/);
       assert.match(seen["digest:places"], /The internet, worldwide.*Oceania/);
       assert.match(seen["digest:changes"], /Why they moved/);
       assert.deepEqual(await run("return window.__errs"), []);

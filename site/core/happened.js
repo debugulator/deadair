@@ -28,8 +28,11 @@ const NAMED =
   /\b(attack|air ?strikes?|strikes?|raids?|bombings?|shootings?|stabbings?|blasts?|explosions?|shelling|ambush|stampede|crowd crush|crash|collapse|shipwreck|attacks)\s+(?:on|in|at|near|against|across|outside|south|north|east|west|overnight|kills?|leaves?)\b/i;
 // Old news, round-ups and running totals. They have places and death tolls, but the event isn't new.
 const BEFORE =
-  /\b(?:19|20)\d\d\b|\b(anniversary|decades? ago|years? (?:ago|later|after)|a year (?:ago|on)|last (?:week|month|year)|earlier this (?:month|year)|(?:second|third|fourth|fifth|\w+th) year of|look(?:s|ing)? back|main stories|drawing to a close|since the (?:start|beginning|outbreak) of|(?:death )?toll from the .{0,40}\bwar\b|gone cold|cold case)\b/i;
+  /\b(?:19|20)\d\d\b|\b(anniversary|decades? ago|years? (?:ago|later|after)|a year (?:ago|on)|last (?:week|month|year)|earlier this (?:month|year)|(?:second|third|fourth|fifth|\w+th) year of|look(?:s|ing)? back|main stories|drawing to a close|since the (?:start|beginning|outbreak) of|(?:death )?toll from the .{0,40}\bwar\b|gone cold|cold case|every (?:day|week|month|year)|(?:a|per) (?:day|week|month))\b/i;
 const SPARED = /\b(escape[sd]|avoided|spared|averted|narrowly miss\w*|drills?|exercises?|simulat\w+)\b/i;
+// Getting ready for a disaster, or helping after one somewhere else.
+const READY =
+  /\b(preparedness|prepar(?:es?|ing) (?:to|for)|readiness|resilien\w+|donat\w+|humanitarian aid|early warning|insurance|technology)\b/i;
 const CROWD =
   /\b(?:rall(?:y|ies|ied|ying)|march(?:es|ed|ing)?|vigils?|gather(?:s|ed)?)\b.{0,60}\b(?:against|over|in support|to oppose)\b/i;
 
@@ -51,6 +54,7 @@ export function happened(text, { kind, live, time }) {
   const t = plain(text);
   if (!live) return !total(t);
   if (BEFORE.test(t) || SPARED.test(t) || dated(t, time)) return false;
+  if (kind === "disaster" && READY.test(t) && !HARM.test(t)) return false;
   if (kind === "disaster" || kind === "outage") return true;
   if (CROWD.test(t) && !HARM.test(t)) return false;
   return (

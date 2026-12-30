@@ -186,6 +186,18 @@ const js = o => ({
 export function answer(u, m) {
   const one = spot(u);
   if (one) return js(one);
+  if (u.includes("/wp-json/"))
+    return js(
+      u.includes("eyeradio.org")
+        ? [
+            {
+              date_gmt: new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 19),
+              link: "https://eyeradio.org/clashes/",
+              title: { rendered: "Pibor claims over 1,000 killed in Gumuruk clashes; Jonglei denies involvement" },
+            },
+          ]
+        : [],
+    );
   if (u.includes("getProfiles"))
     return js({ profiles: Object.entries(dids).map(([handle, did]) => ({ handle, did, displayName: handle })) });
   if (u.includes("2.5_day"))

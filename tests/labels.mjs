@@ -48,6 +48,17 @@ for (const t of [
   "Ukraine has sent commandos to Africa and the Middle East since 2023 to weaken Russia. Two units fought alongside the rebels who toppled Syria's Assad",
   "The Palestinian death toll from the Israel-Hamas war has reached 75,000, Gaza's Health Ministry said",
   "Seattle's South Park neighborhood escaped major flooding this year, despite significant winter king tides.",
+  "Radomir Saicic Wins Serbia’s Presidency by Landslide, Cementing Student List’s Rule",
+  "PHOTOS: Supporters storm Kano stadium ahead of Atiku’s arrival",
+  "US strengthens PNG’s earthquake and tsunami preparedness with seismic equipment donation",
+  "In the Face of Flood Emergencies, Panama Extends Humanitarian Aid to Peru, Ecuador and Paraguay.",
+  "Zimbabwe prepares to counter El Niño-linked drought",
+  "Northeast to get major air connectivity boost under next UDAN phase",
+  "Calls for evacuation of Ghanaians in Cuba premature – Prof. Antwi-Danso",
+  "Is the US attack on Cuba legal?",
+  "US military kills 2 in strike on alleged drug boat in Caribbean",
+  "UN Warns Landmines and Unexploded Ordnance Kill at Least 36 Civilians Every Month in Afghanistan",
+  "Rare sight as two wild elephants clash in the middle of a road in Sri Lanka (Video)",
   "Insulated from real turmoil for decades, the continent is now grappling with an ever-present Russian threat and record-breaking wildfires",
 ])
   assert.deepEqual(events(t), [], "not an event: " + t);
@@ -89,6 +100,60 @@ assert.equal(
   2,
   "a shooting and a road crash aren't one event",
 );
+
+/* Local newsrooms leave out what their readers know: which country, and sometimes which kind of trouble */
+for (const [home, t, place, kind, n] of [
+  [
+    "SS",
+    "Pibor claims over 1,000 killed in Gumuruk clashes; Jonglei denies involvement",
+    "Jonglei, South Sudan",
+    "conflict",
+    1000,
+  ],
+  [
+    "SS",
+    "120 killed in four days of inter-communal violence in Tonj North, minister says",
+    "South Sudan",
+    "conflict",
+    120,
+  ],
+  ["NG", "Gas Explosion Kills Three At Panel Beater’s Workshop In Niger", "Niger, Nigeria", "incident", 3],
+  ["NG", "41 Killed, 71 Injured As Articulated Truck Overturns In Niger", "Niger, Nigeria", "incident", 41],
+  [
+    "AF",
+    "Pakistan Says 19 Militants Killed in Paktika Airstrikes; Taliban Report 12 Civilian Deaths",
+    "Paktika, Afghanistan",
+    "conflict",
+    19,
+  ],
+  ["AF", "Six Injured in Helmand Bomb Blast, Including Two Children", "Helmand, Afghanistan", "conflict", 0],
+  ["EC", "At least 17 die in Esmeraldas floods and landslides", "Esmeraldas, Ecuador", "disaster", 17],
+  ["AR", "Over 20,000 people evacuated in massive floods in six provinces", "Argentina", "disaster", 0],
+  [
+    "MZ",
+    "Mozambique: Two fishermen killed and 550 homes affected by windstorm in Gaza province",
+    "Gaza, Mozambique",
+    undefined,
+    undefined,
+  ],
+  [
+    "ET",
+    "Heavy Fighting Erupts on Ethiopia–Sudan Border a Day After PM Abiy Tells RSF to ‘Stay Away’",
+    "Ethiopia",
+    "conflict",
+    0,
+  ],
+  ["CM", "12 Cameroon Soldiers Killed in Boko Haram, ISWAP Ambush on Lake Chad", undefined, "conflict", 12],
+  ["ZW", "Boko Haram kills 56 Chad soldiers near Niger border, army says", "Chad", "conflict", 56],
+  ["TH", "Speedboat carrying 20 foreigners and 3 crew sinks at Krabi sea", "Krabi, Thailand", "incident", 0],
+  ["PH", "US strikes Cuban military targets in long-threatened operation", undefined, "conflict", 0],
+  ["MZ", "Putin admits Russian cruise missile entered Finnish airspace", undefined, "conflict", 0],
+]) {
+  const r = say(t, { home, local: true });
+  if (place || kind) assert.equal(r.kind ?? undefined, kind, "kind: " + t);
+  if (kind) assert.equal(r.deaths, n, "deaths: " + t);
+  if (kind && place) assert.equal(r.place?.name, place, "place: " + t);
+}
 
 /* Wikipedia's log: always events, but the place and the name can still go wrong */
 for (const [kind, t, want] of [

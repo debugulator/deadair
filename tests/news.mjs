@@ -317,6 +317,40 @@ assert.ok(!src.foreign("Protesters in Le Mans and La Paz call for elections as d
   );
 }
 
+/* Local newsrooms' own sites */
+{
+  const { parsePaper, words } = await import("../site/feeds/papers.js");
+  assert.equal(
+    words("Syria&#8217;s <em>&#8220;No Camps&#8221;</em> plan &amp; what&nbsp;next &#xe9; &bogus;"),
+    "Syria’s “No Camps” plan & what next é &bogus;",
+  );
+  const at = Date.UTC(2026, 11, 30, 3);
+  const post = (title, o) => ({
+    date_gmt: "2026-12-30T01:00:00",
+    link: "https://eyeradio.org/x/",
+    title: { rendered: title },
+    ...o,
+  });
+  const got = parsePaper(
+    [
+      post("120 killed in four days of violence in Jonglei state"),
+      post("Dated next week, so not a real headline", { date_gmt: "2027-01-06T01:00:00" }),
+      post("From last month, so it isn't news any more", { date_gmt: "2026-11-30T01:00:00" }),
+      post("Links to somebody else's site instead", { link: "https://example.com/x" }),
+      post("Not even a safe kind of address", { link: "javascript:alert(1)" }),
+      { title: "wrong shape" },
+      null,
+    ],
+    "eyeradio.org",
+    at,
+  );
+  assert.deepEqual(
+    got.map(r => [r.outlet, r.home, r.url]),
+    [["Eye Radio", "SS", "https://eyeradio.org/x/"]],
+  );
+  assert.deepEqual(parsePaper({ code: "rest_forbidden" }, "eyeradio.org", at), []);
+}
+
 /* A place many newsrooms cover at once becomes one rolling story, and one busy newsroom can't cause that */
 const rooms = ["Reuters", "AP", "CNN", "NPR", "Politico", "NBC News", "Al Jazeera", "New York Times"];
 const cuba = [

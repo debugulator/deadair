@@ -87,7 +87,7 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
       await text(p, "#body"),
       "Most covered",
       "Truck crash kills at least 41 in Nigeria",
-      "3 of 34 newsrooms",
+      "3 newsrooms",
       "Deadly, but barely covered",
       /45 At least 45 people are killed when a ferry capsizes/,
       /Yemen, up \d+ to \d+\. Attack by Saudi Arabia in Mocha/,

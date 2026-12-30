@@ -1,5 +1,6 @@
 import { html } from "../core/html.js";
 import { ext } from "./parts.js";
+import { OUTLETS, PAPERS } from "../config.js";
 import { D, HEALTH } from "../core/state.js";
 import { stamp } from "../core/time.js";
 
@@ -118,8 +119,9 @@ export const about = () =>
     </p>
     <h3>Breaking stories</h3>
     <p>
-      Posts from newsrooms and agencies on Bluesky, grouped by the words and places they share. A place that many cover
-      at once becomes one rolling story. What people are sharing comes from
+      Posts from ${Object.keys(OUTLETS).length} newsrooms and agencies on Bluesky, plus headlines from
+      ${Object.keys(PAPERS).length} local newsrooms’ own sites, grouped by the words and places they share. A place that
+      many cover at once becomes one rolling story. What people are sharing comes from
       ${ext("https://mastodon.social/explore/links", "Mastodon")} and ${ext("https://bsky.app", "Bluesky")}.
     </p>
     <h3>Status pages</h3>

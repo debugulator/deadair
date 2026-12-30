@@ -31,7 +31,8 @@ const oddsLine = m =>
   `Betting odds: “${m.title}” is ${updown(Math.round(m.day * 100))} points in a day, to ${pct(m.p)}.`;
 const warnLine = w => `${w.by} on ${ctry.get(w.cc)?.name}: ${end(w.words)}`;
 
-/** One story: headline, how many of our newsrooms have it, and the rating of where it is. */
+const most = () => Math.max(1, ...D.stories.map(s => s.outlets.length));
+/** One story: headline, how many newsrooms have it next to the most covered story, and the rating of where it is. */
 function story(s, lead) {
   const r = D.ratings.find(x => x.cc === s.place?.cc && x.level.sev);
   const more = lead ? dg.angles(s) : [];
@@ -40,8 +41,8 @@ function story(s, lead) {
   return html`<article class="${lead ? "lead" : ""}">
     <h4>${link("story:" + s.id, s.title)}</h4>
     <p class="reach">
-      <span class="meter"><i style="width:${Math.max(2, (s.outlets.length / dg.NEWSROOMS) * 100)}%"></i></span>
-      ${s.outlets.length === 1 ? newsrooms(s) : `${s.outlets.length} of ${dg.NEWSROOMS} newsrooms`}
+      <span class="meter"><i style="width:${Math.max(2, (s.outlets.length / most()) * 100)}%"></i></span>
+      ${newsrooms(s)}
     </p>
     ${
       more.length || w.length || m

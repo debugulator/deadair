@@ -1,5 +1,4 @@
 // The daily digest: the past 24 hours three ways. Worked out from what the rest of the site already knows, whenever someone looks.
-import { OUTLETS } from "../config.js";
 import { DAY, HOUR as H } from "../core/time.js";
 import { ctry, nearCc } from "../core/geo.js";
 import { describe, supporters } from "./incidents.js";
@@ -8,7 +7,6 @@ import { warningsFor, allWarned } from "./travel.js";
 
 export const PARTS = ["Americas", "Middle East", "Europe", "Asia", "Africa", "Oceania"];
 export const partOf = cc => ctry.get(cc)?.part || "";
-export const NEWSROOMS = Object.keys(OUTLETS).length;
 export const MOVED = 5; // points in a day before a change is worth mentioning
 const FEW = 3; // sources, at most, for something to count as barely covered
 const DEADLY = 10;
