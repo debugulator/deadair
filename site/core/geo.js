@@ -99,10 +99,15 @@ const BEFORE = [
     /\b(on|off|hits?|hitting|strikes?|striking|attacks?|attacking|against|rocks?|batters?|pounds?|bombs?|bombing|invades?|invading|blockades?|captures?|slams?|shakes?|targets?|targeting|kills? \w+ in)\s+((the|central|northern|southern|eastern|western)\s+)*$/i,
     3,
   ],
+  [/\baccording to\s+(the\s+)?$/i, -6],
   [/\b(by|from|with|to|between)\s+(the\s+)?$/i, -2],
 ];
 const SPEAKS =
-  /^['’s]*\s+(says?|said|warns?|claims?|vows?|den(y|ies)|urges?|calls?|condemns?|accuses?|threatens?|seeks?|wants?|hints?|rejects?|agrees?|announces?|expects?|exports?)\b/i;
+  /^['’s]*\s+(says?|said|warns?|claims?|vows?|den(y|ies)|urges?|calls?|condemns?|accuses?|threatens?|seeks?|wants?|hints?|calls?|called|insists?|weighs?|considers?|acknowledg\w+|rul(?:es|ed) out|rejects?|agrees?|announces?|expects?|exports?)\b/i;
+// "Porto Belo, Santa Catarina, Brazil" isn't Porto, and "Xinjiang County, Shanxi" isn't Xinjiang.
+const PART = /^\s+\p{Lu}[\p{L}'’-]+,\s+(?:\p{Lu}[\p{L}'’ -]+,\s+)*(?=\p{Lu})/u;
+const LANDS =
+  /^\s+(?:\S+\s+)?(region|city|town|village|province|state|capital|coast|island|port|border|airport|waters|territory|base|air base|airspace)\b/i;
 const ACTS =
   /^\s+(invades?|blockades?|captures?|strikes?|attacks?|launch(es)?|bombs?|fires?|intercepts?|hits?|kills?|military|army|forces?|troops|navy|drones?|missiles?|airstrikes?|air strikes?)\b/i;
 /** Every place named in a text, as candidates with their positions. */
@@ -136,7 +141,10 @@ function hitsIn(text) {
         [...ccs].some(c => c !== "US"))
     )
       return [];
+    const after = text.slice(h.e);
+    if (/^\s+County\b/.test(after) && h.list[0].cc !== "US") return [];
     const local = h.list.filter(p => ccs.has(p.cc));
+    if (h.list[0].kind === "city" && !local.length && ccs.size && PART.test(after)) return [];
     const p = h.list.find(p => p.kind === "country") || local.sort((a, b) => b.pop - a.pop)[0] || h.list[0];
     if (
       p.kind === "region" &&
@@ -169,7 +177,11 @@ export const mentions = memo(text =>
 export function findPlace(text, { avoid, strict } = {}) {
   let best = null;
   for (const { p, i, e, order } of hitsIn(text)) {
-    if (p.cc === avoid || (strict && p.demonym) || /^[-–](backed|led|run|linked|controlled)\b/i.test(text.slice(e)))
+    if (
+      p.cc === avoid ||
+      (strict && p.demonym && !LANDS.test(text.slice(e))) ||
+      /^[-–](backed|led|run|linked|controlled)\b/i.test(text.slice(e))
+    )
       continue;
     const pre = text.slice(0, i);
     const post = text.slice(e);
@@ -184,6 +196,8 @@ export function findPlace(text, { avoid, strict } = {}) {
     if (!best || s > best.s) best = { s, p };
   }
   if (!best) return null;
+  // "Moscow rules out a ceasefire" is about a government, not something that happened in the city.
+  if (best.p.cap && best.s < 1 && ctry.has(best.p.cc)) best.p = ctry.get(best.p.cc);
   const { kind, name, cc, lon, lat } = best.p;
   return {
     name: kind === "country" || kind === "wide" || !ctry.get(cc) ? name : `${name}, ${ctry.get(cc).name}`,

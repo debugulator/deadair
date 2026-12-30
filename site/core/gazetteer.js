@@ -109,6 +109,7 @@ export const DEMONYM = {
 };
 // Areas in the news that aren't countries or cities: name, country, longitude, latitude.
 export const AREAS = `Gaza|PS|34.43|31.48
+Lake Chad|TD|14.2|13
 Gaza Strip|PS|34.43|31.48
 West Bank|PS|35.25|31.95
 Khan Younis|PS|34.3|31.35

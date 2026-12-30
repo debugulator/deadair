@@ -17,9 +17,9 @@ export const RULES = {
   kinds: {
     foreign: { base: 20, name: "Attack by another country" },
     seize: { base: 20, name: "Coup, invasion or ground offensive", short: "Coup, invasion or offensive" },
-    strike: { base: 6, name: "Airstrike, missile, drone or bomb attack", short: "Airstrike or bombing" },
-    armed: { base: 4, name: "Shooting, raid, clashes or kidnapping", short: "Shooting or clashes" },
-    tension: { base: 2, name: "Military incident or threat, with no attack", short: "Military incident or threat" },
+    strike: { base: 6, name: "Airstrike, missile, drone or bomb attack", short: "Strike" },
+    armed: { base: 4, name: "Shooting, raid, clashes or kidnapping", short: "Armed attack" },
+    tension: { base: 2, name: "Military incident or threat, with no attack", short: "Security incident" },
     blast: { base: 3, name: "Explosion, plane crash, collapse or other major accident", short: "Major accident" },
     emergency: { base: 3, name: "State of emergency" },
     crash: { base: 1.5, name: "Other accident", short: "Accident" },

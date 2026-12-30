@@ -124,6 +124,7 @@ assert.ok(N.grave("Strikes hit Havana") && !N.grave("Company strikes a deal"));
 
 /* How bad and how sure are separate questions */
 const I = await import("../site/intel/incidents.js");
+const Name = await import("../site/intel/naming.js");
 const at = (outlet, mins, text, o) => ({
   ...src.report({ text, outlet, time: now - mins * M, url: "https://x.example/" + ++id, live: true }),
   ...o,
@@ -218,7 +219,7 @@ assert.ok(score(cubaNews, { CU: { tier: 2 } }).CU - 20 < 8, "in a war already co
   assert.equal(d.type, "blast");
   assert.equal(I.backing(d), "3 sources");
   assert.equal(I.backing(I.describe([cubaNews[0]], "conflict")), "only Reuters so far");
-  assert.match(I.naming(I.describe(cubaNews, "conflict"), "Havana, Cuba"), /^Attack by the United States in Havana/);
+  assert.match(Name.naming(I.describe(cubaNews, "conflict"), "Havana, Cuba"), /^Attack by the United States in Havana/);
 }
 {
   const t = "Police open fire on protesters in Dhaka, Bangladesh";
@@ -263,7 +264,7 @@ assert.equal(
 );
 {
   const e = at("AP", 60, "Wyoming governor declares state of emergency after cyberattacks on state agencies");
-  assert.match(I.naming(I.describe([e], "incident"), "Wyoming, United States"), /^State of emergency in Wyoming/);
+  assert.match(Name.naming(I.describe([e], "incident"), "Wyoming, United States"), /^State of emergency in Wyoming/);
 }
 
 /* Mistakes seen live on 29 December 2026 */

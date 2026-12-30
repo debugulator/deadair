@@ -1,0 +1,155 @@
+// Headlines that were once read wrongly, and what they should become. When a label on the site is wrong, add its sentence here first, then fix the rule.
+import strict from "node:assert";
+import fs from "node:fs";
+
+// Every wrong label is listed, not only the first.
+const wrong = [];
+const soft =
+  f =>
+  (...a) => {
+    try {
+      f(...a);
+    } catch (e) {
+      wrong.push(`${a.at(-1)}\n    got ${JSON.stringify(a[0])}, expected ${a[1]}`);
+    }
+  };
+const assert = { equal: soft(strict.equal), deepEqual: soft(strict.deepEqual), match: soft(strict.match) };
+
+const site = new URL("../site/", import.meta.url);
+globalThis.fetch = async u => Response.json(JSON.parse(fs.readFileSync(new URL(u, site))));
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+await (await import("../site/core/geo.js")).loadGeo();
+const { report } = await import("../site/core/text.js");
+const { incidents, describe } = await import("../site/intel/incidents.js");
+const { naming } = await import("../site/intel/naming.js");
+const { link } = await import("../site/intel/relations.js");
+
+const now = Date.UTC(2026, 11, 30, 1);
+const say = (text, o) => report({ text, outlet: "X", time: now, live: true, ...o });
+/** The events a list of headlines turns into, as the site would show them. */
+const events = (...list) =>
+  incidents(list.map(x => (typeof x === "string" ? say(x) : x))).map(i =>
+    naming(describe(i.items, i.cat), i.place.name, i.place.rough),
+  );
+const log = (kind, text) => say(text, { kind, live: false, via: "Wikipedia" });
+
+/* Mentions of violence that aren't news of an event */
+for (const t of [
+  "Thousands of people have rallied in European capitals against U.S. strikes on Havana, with crowds gathering in Paris, Athens, Rome, London and other cities.",
+  "President Trump received information last year from Israeli intelligence that indicated Iran had delivered drones to Cuba, which could use them to attack the United States",
+  "With the year drawing to a close, it's time to take a look at the main stories which impacted the defense industry in 2026, including Donald Trump's attacks on Venezuela and Cuba.",
+  "Russia's official Father Frost has joined the war effort. He's brought military equipment to Russian troops fighting in Ukraine, visited mercenaries in Africa, and raised money to support soldiers.",
+  "Moscow rules out permanent ceasefire 'regardless of the talks,' Lavrov says.",
+  "Bus drivers briefly suspended services in a Haifa neighborhood and threatened a full strike in the city on Wednesday after a driver was assaulted",
+  "SpaceX imposed restrictions on satellite communications in Ukraine in October after discovering that its systems were being used to control drones",
+  "After a search that began in the 1970s, the art gallery in Perm, Russia, finally has a new home. Its lecture hall has an unplanned use: people shelter there when Ukrainian drones attack the city.",
+  "Staff Sgt. Tamir Nimrodi, who was abducted alive by Hamas terrorists on October 7, 2023, was killed two days later in an Israeli strike in the northern Gaza Strip.",
+  "Zelenskyy warns Russia planning significant New Year's Eve missile attack",
+  "Ukraine has sent commandos to Africa and the Middle East since 2023 to weaken Russia. Two units fought alongside the rebels who toppled Syria's Assad",
+  "The Palestinian death toll from the Israel-Hamas war has reached 75,000, Gaza's Health Ministry said",
+  "Seattle's South Park neighborhood escaped major flooding this year, despite significant winter king tides.",
+  "Insulated from real turmoil for decades, the continent is now grappling with an ever-present Russian threat and record-breaking wildfires",
+])
+  assert.deepEqual(events(t), [], "not an event: " + t);
+
+/* Real events, in the right place and with the right name */
+for (const [t, want] of [
+  [
+    "Update: Russia injures 3 in ballistic missile attack on Kyiv hours before New Year's ceasefire begins.",
+    "Attack by Russia in Kyiv",
+  ],
+  ["Russian drone attack kills 4 civilians in Kharkiv Oblast.", "Attack by Russia in Kharkiv, 4 deaths"],
+  ["Trump said the U.S. struck the military facility in Havana.", "Attack by the United States in Havana"],
+  ["Bomb threat prompts evacuation of Frontier Airlines plane at New York airport", "Bomb threat in New York"],
+  [
+    "An out-of-control brush fire that grew to at least 600 acres overnight on Hawaii's Big Island is threatening dozens of homes, leading to mandatory evacuation orders.",
+    "Fire in Hawaii",
+  ],
+  ["Avalanche kills four soldiers in Indian-administered Kashmir", "Avalanche in Kashmir, 4 deaths"],
+  ["Gaza's Winter Emergency Committee warns that 230,000 families are at risk of flooding", "Flood risk in Gaza"],
+  ["Gunmen in northwestern Nigeria killed at least 18 people over the weekend", "Shooting in Nigeria, 18 deaths"],
+])
+  assert.deepEqual(events(t), [want], t);
+assert.equal(
+  say(
+    "Donald Trump's embrace of Chinese claims over Taiwan and attack on neighbor Cuba are rattling officials in Taipei",
+  ).place?.name,
+  "Cuba",
+  "the place that was attacked, not the one where people are worried",
+);
+assert.equal(
+  events(
+    "One man was shot dead and five others injured in a mass shooting at a temple in California",
+    "Teen high school pals killed in violent California highway crash",
+  ).length,
+  2,
+  "a shooting and a road crash aren't one event",
+);
+
+/* Wikipedia's log: always events, but the place and the name can still go wrong */
+for (const [kind, t, want] of [
+  [
+    "incident",
+    "Fourteen people are killed and seven others are injured in a fire at a retirement home in Porto Belo, Santa Catarina, Brazil.",
+    /^Fire in (?!Porto\b)/,
+  ],
+  [
+    "incident",
+    "At least two people are killed in a massive explosion at a chemical plant in Xinjiang County, Shanxi, China.",
+    /^Explosion in (?!Xinjiang)/,
+  ],
+  [
+    "conflict",
+    "American Airlines and Delta Air Lines cancel flights to Cuba following the U.S. strikes.",
+    /^(?!Attack)/,
+  ],
+  [
+    "conflict",
+    "Protesters hurl petrol bombs at the residences of the food minister in Dhaka.",
+    /^(?!Airstrike|Strike|Bombing)/,
+  ],
+  [
+    "incident",
+    "The health ministry reports that the death toll from Ebola has surpassed 7,000 people in Congo.",
+    /^Disease/,
+  ],
+  [
+    "incident",
+    "Six people are killed and three are missing following a shipwreck off Esmeraldas, Ecuador.",
+    /^Boat sinking/,
+  ],
+]) {
+  const [got = ""] = events(log(kind, t));
+  assert.match(got, want, t);
+}
+
+/* Who attacked whom */
+const pair = t => {
+  const r = say(t);
+  const l = link(r.text, r.place);
+  return l && `${l.from}>${l.to} ${l.type}`;
+};
+for (const [t, want] of [
+  [
+    "Donald Trump's embrace of Chinese territorial claims over Taiwan and attack on sovereign neighbor Cuba are rattling officials",
+    null,
+  ],
+  [
+    "Israeli intelligence indicated Iran had delivered drones to Cuba, which could use them to attack the United States",
+    null,
+  ],
+  ["Cuba weighs 'military strike' against US as Iran urges Havana to retaliate", null],
+  ["NATO member Finland buys $85m advanced drone detection radar after intercepting Russian missile.", null],
+  [
+    "The Israeli army said it targeted the head of the militant group Hezbollah's military wing in an airstrike south of Beirut",
+    null,
+  ],
+  ["Ukrainian missile reportedly strikes southern Russian air base.", "c:UA>c:RU attack"],
+  ["Russian drone strikes kill eight in Kyiv", "c:RU>c:UA attack"],
+])
+  assert.equal(pair(t), want, t);
+if (wrong.length) {
+  console.error(wrong.join("\n"));
+  process.exit(1);
+}
+console.log("All label checks passed");

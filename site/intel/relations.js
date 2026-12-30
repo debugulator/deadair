@@ -1,6 +1,7 @@
 // Who is acting against whom, read from conflict reports. Simple grammar rules, so every link can be traced to its sentences.
 import { memo } from "../core/memo.js";
 import { mentions, ctry } from "../core/geo.js";
+import { plain } from "../core/happened.js";
 
 // Armed groups that aren't governments: name | pattern | country they're based in | longitude | latitude
 const GROUPS = `Houthis|houthis?|YE|44|15.6
@@ -55,9 +56,18 @@ const MANY =
   /\b(\d+|two|three|four|five|six|seven|eight|nine|ten|dozens|hundreds|several|swarm|wave|barrage)\b.{0,30}\b(drones|missiles|rockets)\b/i;
 /** True when the report passes on an accusation or claim rather than stating something as fact. */
 export const claimed = t => /\b(accus\w+|alleg\w+|blam(?:es|ed)|denie[sd]|claims?|claimed)\b/i.test(t);
+// Weapons changing hands, or being bought, held or found, aren't an attack.
+const SUPPLY =
+  /\b(deliver\w*|suppl(?:y|ies|ied|ying)|s(?:ells?|old)|b(?:uys?|ought)|purchas\w+|ships? (?:arms|weapons)|donat\w+|transfer\w*|alleged \w+ (?:drones|missiles))\b/i;
+// "could use them to attack", "weighs a strike": nothing has been done yet.
+const UNDONE =
+  /\b(could|would|might|may|can|weigh(?:s|ing)?|consider(?:s|ing)?|plan(?:s|ning)?|prepar\w+|threaten\w*|warns?|vows?|if|urges?|never|deny|denies|denied)\b(?:\s+[\w'’"“‘-]+){0,5}\s*['"“‘]?$|\bto\s*['"“‘]?$/i;
+// Words that show the country before the violence isn't the one doing it: "claims over Taiwan and attack on Cuba".
+const APART = /\b(and|in an?|by an?|during an?|after|over|from)\b/i;
 /** One sentence to at most one link: {from, to, type}, or null when it isn't clear. */
 export const link = memo(
-  (text, place) => {
+  (raw, place) => {
+    const text = plain(raw);
     if (ASKS.test(text)) return null;
     const m = mentions(text)
       .filter(
@@ -118,10 +128,11 @@ export const link = memo(
         );
       return b ? (MANY.test(text) ? out(b, a, "attack") : out(b, a, "incident")) : null;
     }
+    if (SUPPLY.test(text) && !KILLS.test(text)) return null;
     // The attacker is named just before a violent word: "Russian drone", "Ukraine strikes", "US military action".
     for (const h of text.matchAll(new RegExp(HOSTILE.source, "gi"))) {
       const a = m.filter(x => x.e <= h.index && h.index - x.e < 32 && !/[.;:,]/.test(text.slice(x.e, h.index))).at(-1);
-      if (!a) continue;
+      if (!a || APART.test(text.slice(a.e, h.index)) || UNDONE.test(text.slice(0, h.index))) continue;
       const b =
         other(
           a,
@@ -150,7 +161,7 @@ export function links(reports, now = Date.now(), days = 7, eventOf = r => r.text
       continue;
     seen.add(r.text);
     const l = link(r.text, r.place);
-    if (!l || !actor(l.from) || !actor(l.to)) continue;
+    if (!l || (r.aside && l.type !== "diplomatic") || !actor(l.from) || !actor(l.to)) continue;
     const k =
       l.type === "clash" || l.type === "incident"
         ? [l.from, l.to].sort().join("~") + ":" + l.type

@@ -3,7 +3,9 @@
 import { HOUR as H } from "../core/time.js";
 import { km } from "../core/geo.js";
 import { cut, disasterCat } from "../core/text.js";
-import { link, claimed, actor } from "./relations.js";
+import { plain } from "../core/happened.js";
+import { link, claimed } from "./relations.js";
+import { wording } from "./naming.js";
 import { RULES, deathPoints } from "./rules.js";
 
 const SEIZE =
@@ -35,8 +37,13 @@ function kindOf(r, cat = family(r)) {
 }
 const known = new WeakMap(); // reading a sentence is slow, and each one is asked about many times
 function work(r, cat) {
-  const t = r.text;
-  const quiet = CALM.test(t) && !r.deaths;
+  // Petrol bombs and crude bombs are thrown in street fights. "Hours before the ceasefire" doesn't make an attack less of one.
+  const t = plain(r.text)
+    .replace(/\b(?:petrol|crude|gasoline|fire) ?bombs?\b/gi, "firebomb")
+    .replace(/\b(?:before|after|despite|amid|during) [^.,;]{0,40}(?:cease-?fire|truce)\b/gi, "");
+  if (/\bbomb threat\b/i.test(t) && !r.deaths) return "tension";
+  const hurt = /\b(?:injur|wound)\w*\b/i.test(t);
+  const quiet = CALM.test(t) && !r.deaths && !hurt;
   if (cat === "incident")
     return /\b(shooting|gunm[ae]n|shot dead)\b/i.test(t)
       ? "armed"
@@ -66,13 +73,14 @@ export function incidents(reports) {
   const told = new Set();
   const out = [];
   const by = new Map();
-  const loose = r => r.kind === "conflict" && !r.deaths && AFTER.test(r.text);
+  const loose = r => r.kind === "conflict" && !r.deaths && AFTER.test(plain(r.text));
   const order = r => (loose(r) ? 3 : r.via ? 0 : r.place.rough ? 2 : 1);
   const list = reports
     .filter(
       r =>
         r.place &&
         !r.talk &&
+        !r.aside &&
         r.kind &&
         r.kind !== "outage" &&
         r.kind !== "civic" &&
@@ -95,6 +103,8 @@ export function incidents(reports) {
         if (near && km(r.place, i.place) > 60) continue;
         const a = r.deaths || 0;
         const b = i.deaths;
+        // A shooting and a road crash in the same place are two events, unless they give the same toll.
+        if (cat === "incident" && kind !== i.kind && !(a && a === b)) continue;
         const s =
           (near ? 3 : 0) +
           (kind === i.kind
@@ -148,9 +158,11 @@ export function describe(items, cat) {
   const deaths = tolls[tolls.length > 2 ? 1 : 0] || 0;
   const claims = items.filter(i => claimed(i.text)).length > items.length / 2;
   const support = claims ? Math.min(1, outlets.length) : outlets.length;
+  const ours = items.filter(r => kindOf(r, cat) === type);
   return {
     type,
     cat,
+    word: wording(ours.length ? ours : items, type, cat),
     deaths,
     outlets,
     claims,
@@ -173,23 +185,6 @@ export const backing = d =>
       ? `only ${d.outlets[0]} so far`
       : "one report"
     : `${d.outlets.length} sources${d.claims ? ", mostly passing on claims" : ""}`;
-const NATURAL = {
-  quake: "Earthquake",
-  flood: "Flooding",
-  fire: "Fire",
-  storm: "Storm",
-  volcano: "Eruption",
-  drought: "Drought",
-};
-/** The event in words, such as "Airstrike or bombing in Kyiv, 4 deaths". */
-export function naming(d, place, rough) {
-  const spot = rough ? place : place.split(",")[0];
-  const who = d.by && actor(d.by)?.name;
-  const dead = d.deaths ? `, ${d.deaths} death${d.deaths === 1 ? "" : "s"}` : "";
-  const what = RULES.kinds[d.type].short || RULES.kinds[d.type].name;
-  return `${who ? `Attack by ${who === "United States" ? "the " : ""}${who}` : (d.type === "natural" && NATURAL[d.cat]) || what} in ${spot}${dead}`;
-}
-
 /** One map marker per place and category, holding the events there. wars lists countries already at war, where another strike is grave only if people die. */
 export function groupReports(reports, wars = {}) {
   const g = new Map();

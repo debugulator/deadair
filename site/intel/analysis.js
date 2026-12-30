@@ -2,7 +2,8 @@
 import { DAY, HOUR as H } from "../core/time.js";
 import { ctry, km } from "../core/geo.js";
 import { pressure, SIGNS } from "./home.js";
-import { describe, severity, trust, naming, backing } from "./incidents.js";
+import { describe, severity, trust, backing } from "./incidents.js";
+import { naming } from "./naming.js";
 import { MAX, LABEL, RULES, fade, signPoints } from "./rules.js";
 import { lasting } from "./blueprint.js";
 import { warningsFor, average, allWarned } from "./travel.js";
@@ -385,6 +386,9 @@ const near = (o, list, d) =>
     .map(x => ({ x, d: km(o, x) }))
     .filter(y => y.d <= d)
     .sort((a, b) => a.d - b.d);
+/** Real violence, not a threat, protest or troop movement. */
+const violent = e =>
+  e.cat === "conflict" && (!e.incidents || e.incidents.some(s => describe(s, e.cat).type !== "tension"));
 const recent = (e, now, days) => e.ongoing || (e.time <= now && now - e.time < days * DAY);
 /** Nuclear plants with something dangerous close by. Only events with a known spot count, not ones placed at a country's centre. */
 export function plantsAtRisk(plants, events, quiet, now = Date.now()) {
@@ -392,9 +396,7 @@ export function plantsAtRisk(plants, events, quiet, now = Date.now()) {
     e =>
       !e.rough &&
       recent(e, now, 3) &&
-      (e.cat === "conflict" ||
-        (e.cat === "quake" && e.mag >= 5.5) ||
-        ((e.cat === "storm" || e.cat === "flood") && e.sev >= 2)),
+      (violent(e) || (e.cat === "quake" && e.mag >= 5.5) || ((e.cat === "storm" || e.cat === "flood") && e.sev >= 2)),
   );
   return plants
     .flatMap(p => {

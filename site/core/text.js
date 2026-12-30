@@ -1,5 +1,6 @@
 // Reads a sentence: what kind of news it is, how many people died, where it happened. Shared by the feeds and the analysis.
 import { findPlace } from "./geo.js";
+import { plain, labour, happened } from "./happened.js";
 
 export const cut = (s, n) => (s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s);
 /* ---------- Headlines ---------- */
@@ -8,9 +9,9 @@ const RE = {
   outage:
     /\b(internet (outage|blackout|shutdown|disruption)|network (outage|disruption)|connectivity|power (outage|cut)s?|blackout|undersea cable|submarine cable|cable cut|cyberattack|cyber attack)\b/i,
   disaster:
-    /\b(earthquakes?|quake|tsunami|floods?|flooding|wildfires?|bushfires?|hurricane|typhoon|cyclone|landslides?|mudslide|avalanche|eruption|erupts|volcano|tornado(es)?|blizzard|heat ?wave|drought|famine|storm)\b/i,
+    /\b(earthquakes?|quake|tsunami|floods?|flooding|wildfires?|(?:bush|brush|forest|grass) ?fires?|hurricane|typhoon|cyclone|landslides?|mudslide|avalanche|eruption|erupts|volcano|tornado(es)?|blizzard|heat ?wave|drought|famine|storms?|nor.?easter)\b/i,
   conflict:
-    /\b(air ?strikes?|air raid|missiles?|rocket (fire|attack)s?|drone (attack|strike)s?|drones|shelling|shelled|bomb(s|ed|ing|ings)?|bombardment|invasion|invades?|troops|offensive|cease-?fire|militants?|insurgents?|rebels|gunmen|warplanes?|war crimes?|martial law|coup|military (strike|attack|operation|action|base)s?|frontline|front line|(attack|strike|strikes|attacks) (on|against|in|near)|terror(ist)? attack|hostages?|blockade)\b/i,
+    /\b(air ?strikes?|air raid|missiles?|rocket (fire|attack)s?|drone (attack|strike)s?|drones|shelling|shelled|bomb(s|ed|ing|ings)?|bombardment|invasion|invades?|troops|offensive|cease-?fire|militants?|insurgents?|rebels|gunmen|warplanes?|war crimes?|martial law|coup|military (strike|attack|operation|action|base)s?|frontline|front line|(attack|strike|strikes|attacks) (on|against|in|near)|terror(ist)? attack|hostages?|blockade|(?:struck|bombed|shelled) (?:an?|the) (?:\w+ ){0,3}(?:base|facility|facilities|port|shipyard|airport|hospital|school|market|village|convoy|refinery|depot|plant|city|town))\b/i,
   incident:
     /\b(explosions?|blast|derail(s|ed|ment)?|(plane|helicopter|jet|train|bus|ferry) (crash|crashes|sinks|collision)|(crash(es|ed)?|collision|collapse[sd]?) .*(kill(s|ed|ing)?|dead|dies|died)|(kill(s|ed)?|dead|died) .*(crash(es|ed)?|collisions?|collapse[sd]?)|mass shooting|(building|bridge|roof|dam|mine|tower) collapses?|stampede|crowd crush|evacuat(e|ed|es|ion|ions)|chemical (leak|spill)|capsiz(es|ed)|state of emergency|death toll)\b/i,
 };
@@ -19,7 +20,7 @@ const NOT =
 const HIT =
   /\b(strikes?|struck|attacks?|bombs?|shells|raids?|invades?)\s+(?!Out\b|Gold\b|Deal\b)\p{Lu}|\bfighting (in|near|around)\b|\b(civilians?|soldiers?|police officers?) (are |were )?(killed|wounded)\b/u;
 const classify = s =>
-  NOT.test(s) ? null : Object.keys(RE).find(k => RE[k].test(s)) || (HIT.test(s) ? "conflict" : null);
+  NOT.test(s) || labour(s) ? null : Object.keys(RE).find(k => RE[k].test(s)) || (HIT.test(s) ? "conflict" : null);
 const WORDS = {
   one: 1,
   two: 2,
@@ -62,28 +63,50 @@ export function deaths(s) {
 // Reaction and analysis: about an emergency, but not news of one.
 const TALK =
   /\b(explain(s|ed|er)?|analy[sz](es|ed|is)|why|how|what to know|briefing|opinion|critici[sz]\w*|condemn\w*|protest\w*|react\w*|hail(s|ed)?|celebrat\w*|defend(s|ed)|summon(s|ed)|polls?|survey|support for|senators?|senate|congress\w*|democrats?|democratic leader|republicans?|lawmakers|dollar|markets?|experts?|dissident|correspondent|foreign minister|diplomat\w*|remain calm|suggest(s|ed)|hints?|legality|speaks|discuss\w*|solidarity|in talks|rais(?:es|ing) questions?|misinformation|commentary|has fined|arms production)\b|^In 20\d\d,/i;
-/** Turn a headline into a report: what kind of thing, where, and how bad. */
+// "Strikes on Havana", "attack against Cuba": what the violence was aimed at. This beats any other place in the sentence.
+const AIMED =
+  /\b(?:air ?strikes?|strikes?|attacks?|raids?|bombings?|bombardment|assaults?|offensive|invasion|missiles?|war)\s+(?:on|against|of)\s+/gi;
+function target(t) {
+  for (const m of t.matchAll(AIMED)) {
+    const words = t
+      .slice(m.index + m[0].length)
+      .split(/[.,;:—]/)[0]
+      .split(" ");
+    // The first place after "strikes on" is the target. Two more words can make it exact, as in "the northern Gaza Strip".
+    for (let n = 1; n <= Math.min(words.length, 9); n++) {
+      const p = findPlace(words.slice(0, n).join(" "), { strict: true });
+      if (p) {
+        const more = findPlace(words.slice(0, n + 2).join(" "), { strict: true });
+        return more?.cc === p.cc ? more : p;
+      }
+    }
+  }
+  return null;
+}
+/** Where a report of fighting happened. A strike by a country isn't a strike on it, so nationalities don't count, and the US comes last. */
+function battlefield(t) {
+  const place =
+    findPlace(t, { avoid: "US", strict: true }) ||
+    (/\b(in|at|near)\s+\p{Lu}/u.test(t) && !findPlace(t, { avoid: "US" }) ? findPlace(t, { strict: true }) : null);
+  const hit = target(t);
+  return hit && hit.cc !== place?.cc ? hit : place;
+}
+/** Turn a headline into a report: what kind of thing, where, and how bad. aside means that it mentions an event without being news of one. */
 export function report(h) {
-  const kind = h.kind || classify(h.text);
+  const t = plain(h.text);
+  const kind = h.kind || classify(t);
   if (!kind) return { ...h, kind: null };
-  // A strike by a country isn't a strike on it, so nationalities don't count, and the US comes last.
-  const war = kind === "conflict";
-  const talk = !!h.live && TALK.test(h.text);
-  let place = war
-    ? findPlace(h.text, { avoid: "US", strict: true }) ||
-      (/\b(in|at|near)\s+\p{Lu}/u.test(h.text) && !findPlace(h.text, { avoid: "US" })
-        ? findPlace(h.text, { strict: true })
-        : null)
-    : findPlace(h.text);
+  const talk = !!h.live && TALK.test(t);
+  let place = kind === "conflict" ? battlefield(t) : findPlace(t, { strict: !!h.live });
   if (!place || place.rough)
-    for (const t of h.topics || []) {
-      const p = findPlace(t);
+    for (const x of h.topics || []) {
+      const p = findPlace(x);
       if (p && (!place || (!p.rough && p.cc === place.cc))) {
         place = p;
         break;
       }
     }
-  return { ...h, kind, talk, place, deaths: deaths(h.text) };
+  return { ...h, kind, talk, aside: !happened(h.text, { ...h, kind }), place, deaths: deaths(t) };
 }
 /** Which kind of natural disaster a report is about. */
 export function disasterCat(s) {
@@ -93,7 +116,7 @@ export function disasterCat(s) {
       ? "flood"
       : /fire/i.test(s)
         ? "fire"
-        : /hurricane|typhoon|cyclone|storm/i.test(s)
+        : /hurricane|typhoon|cyclone|storm|tornado|blizzard|nor.?easter/i.test(s)
           ? "storm"
           : /erupt|volcano/i.test(s)
             ? "volcano"

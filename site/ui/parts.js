@@ -8,7 +8,8 @@ import { SIGNS } from "../intel/home.js";
 import { actor, LINK_WORDS } from "../intel/relations.js";
 import { ctry } from "../core/geo.js";
 import { standing } from "../intel/stories.js";
-import { describe, backing, naming, supporters } from "../intel/incidents.js";
+import { describe, backing, supporters } from "../intel/incidents.js";
+import { naming } from "../intel/naming.js";
 
 const EXT = "noopener noreferrer";
 export const glyph = c =>

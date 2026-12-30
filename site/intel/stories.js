@@ -2,6 +2,7 @@
 import { memo } from "../core/memo.js";
 import { DAY, HOUR as H } from "../core/time.js";
 import { mentions, norm, countryByName, findPlace } from "../core/geo.js";
+import { labour } from "../core/happened.js";
 import { claimed } from "./relations.js";
 
 const STOP = new Set(
@@ -68,11 +69,9 @@ export const soft = memo(t => SOFT.test(t));
 // Words that make a story urgent: harm to people, fighting, disasters, unrest, emergencies and things going down.
 const GRAVE =
   /\b(kill(s|ed)?|dead|deaths|death toll|shot (dead|and)|(was|were|been) shot|shooting|gunm[ae]n|attack(s|ed|ing)?|(air ?)?strikes?(?! (a )?(deal|agreement|balance|chord))|bomb(s|ed|ing|ings)?|missiles?|shelling|explosions?|exploded|blast|war|troops|warships?|invasion|invades?|riots?|unrest|clashes|tear gas|curfew|coup|martial law|state of emergency|evacuat\w+|collapsed?|rescuers?|crash(es|ed)?|derail(s|ed|ment)|(earth)?quake|storms?|nor.?easter|blizzard|hurricane|typhoon|cyclone|tornado(es)?|flood(s|ed|ing)?|wildfires?|erupt(s|ed|ion)|outbreak|epidemic|hostages?|outages?|blackouts?|cyber[- ]?(attack|security incident)\w*|data breach|hack(ed|ers)|retaliat\w+|cease-?fire|hormuz|nuclear|airspace|protest(s|ers))\b|\bflights\b.{0,50}\b(cancel|ground|halt)/i;
-const LABOUR =
-  /\b(workers?|unions?|nurses|teachers|pilots|walkout|pay dispute)\b.{0,60}\bstrikes?\b|\bstrikes?\b.{0,40}\b(workers?|unions?|pay|wages)\b/i;
 const MONEY =
   /\b(pmi|bonds?|stakes?|ipo|shares|stocks|profits?|earnings|fx|hedging|investors?|manufacturing|gdp|inflation|interest rates?|yuan|rupee|exports?|tariffs?|space launches)\b/i;
-export const grave = memo(t => GRAVE.test(t) && !LABOUR.test(t) && !soft(t));
+export const grave = memo(t => GRAVE.test(t) && !labour(t) && !soft(t));
 const stem = w => {
   let s = w;
   if (s.length > 5) s = s.replace(/(?:ing|ies|ied|ed|es|s)$/, m => (m === "ies" || m === "ied" ? "y" : ""));
