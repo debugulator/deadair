@@ -1,8 +1,8 @@
 // Extra sources through the relay: ones that refuse to talk to a web page. Everything here is optional. With no relay, or one that's down, the rest of the site carries on as it is.
 import { RELAY, WIRES } from "../config.js";
 import { getJSON } from "./http.js";
-import { warning, spot, list, ends } from "./official.js";
-import { ctry } from "../core/geo.js";
+import { warning, mean, spot, list, ends } from "./official.js";
+import { ctry, placeIn } from "../core/geo.js";
 import { cut, report, foreign } from "../core/text.js";
 
 const HOUR = 36e5;
@@ -38,6 +38,13 @@ export function relayNews(d, now = Date.now()) {
 }
 
 const CAT = { flood: "flood", "rain and flood": "flood", "forest fire": "fire" };
+/** The middle of the areas a warning names. Many have names like "Gipuzkoa coast", so a region mentioned inside one counts too. */
+function middleOf(cc, areas) {
+  const exact = spot(cc, areas);
+  if (!exact.rough) return exact;
+  const at = areas.map(a => placeIn(cc, a)?.place).filter(Boolean);
+  return at.length ? mean(at) : exact;
+}
 /** Orange and red warnings, as map events. Sources whose copy is too old are left out by the relay. */
 export function relayWarnings(d, now = Date.now()) {
   return copies(d).flatMap(([cc, items]) => {
@@ -47,6 +54,7 @@ export function relayWarnings(d, now = Date.now()) {
       const areas = (Array.isArray(w?.areas) ? w.areas : []).map(a => words(a, 80)).filter(Boolean);
       const kind = words(w?.k, 30);
       const until = +w?.until;
+      if (cc === "GB" && kind === "flood") return []; // read directly from the Environment Agency, in more detail
       if (!kind || !(until > now) || !(w.sev === 2 || w.sev === 3)) return [];
       return [
         warning({
@@ -56,7 +64,7 @@ export function relayWarnings(d, now = Date.now()) {
           sev: w.sev,
           title: `${w.sev === 3 ? "Red" : "Orange"} ${kind} warning`,
           place: `${areas.length ? list(areas) : land}, ${land}`,
-          ...spot(cc, areas),
+          ...middleOf(cc, areas),
           cc,
           time: +w.from || now,
           url: "https://meteoalarm.org",

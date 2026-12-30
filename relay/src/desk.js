@@ -35,8 +35,10 @@ export class Desk {
         for (let s; (s = left.shift());)
           try {
             c.sources[s.id] = { at: this.clock(), items: s.read(await this.fetch(s.url), this.clock()) };
+            if (c.why) delete c.why[s.id];
           } catch (e) {
             console.warn(name, s.id, e.message);
+            (c.why ??= {})[s.id] = String(e.message).slice(0, 60);
           }
       };
       const job = Promise.all(Array.from({ length: AT_ONCE }, reader))
@@ -79,10 +81,10 @@ export class Desk {
       out[name] = Object.fromEntries(
         g.sources.map(s => {
           const x = c.sources[s.id];
-          return [
-            s.id,
-            x ? `${x.items.length} items, ${Math.round((this.clock() - x.at) / 6e4)} min ago` : "no answer yet",
-          ];
+          const last = x
+            ? `${x.items.length} items, ${Math.round((this.clock() - x.at) / 6e4)} min ago`
+            : "no answer yet";
+          return [s.id, c.why?.[s.id] ? `${last} (${c.why[s.id]})` : last];
         }),
       );
     }
