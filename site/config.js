@@ -280,8 +280,11 @@ export const CHECK_FROM =
 
 /* ---------- Layout ---------- */
 export const SECTIONS = {
-  overview: { name: "Overview", icon: "M3 12h4l2.5-7 4 14 2.5-7h5" },
-  digest: { name: "Digest", icon: "M5 3.5h14v17H5zM8.5 8h7M8.5 12h7M8.5 16h4" },
+  digest: { name: "Digest", mark: "split-d" }, // shown as a drawing from the page's sprite, without its name
+  overview: {
+    name: "World Map",
+    icon: "M3.5 6.8 9 4.2l6 2.6 5.5-2.6v13L15 19.8l-6-2.6-5.5 2.6zM9 4.2v13M15 6.8v13",
+  },
   countries: {
     name: "Countries",
     icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 2.5 3.5 6 3.5 9s-.5 6.5-3.5 9c-3-2.5-3.5-6-3.5-9S9 5.5 12 3",

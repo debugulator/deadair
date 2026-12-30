@@ -664,7 +664,8 @@ input[type="radio"] {
   background: none;
   border: 0;
   border-radius: 6px;
-  padding: 10px 2px 7px;
+  padding: 10px 0 7px;
+  white-space: nowrap;
   color: var(--soft);
   font-size: 13px;
   line-height: 1.2;
@@ -676,6 +677,18 @@ input[type="radio"] {
 .nav svg {
   width: 24px;
   height: 24px;
+  flex: none;
+}
+/* The digest's button is the split D on its own. */
+.nav .mark {
+  width: 42px;
+  height: 42px;
+  margin: 1px 0;
+  fill: currentColor;
+  stroke: none;
+}
+#split-d .slip {
+  fill: var(--quiet);
 }
 .nav button:hover {
   background: var(--raise);
@@ -2002,7 +2015,7 @@ dialog p + p {
     overflow: visible;
   }
   .nav button {
-    flex: 1;
+    flex: 1 1 auto; /* longer names get more room */
     padding: 6px 0 4px;
     gap: 3px;
     font-size: 12.5px;
@@ -2536,7 +2549,7 @@ h3 + .soe {
   font-size: 13.5px;
 }
 
-/* The digest. It covers the map, and lays itself out by its own width, because details can open beside it. */
+/* The digest. Every rule here starts with .digest or .wide, so none of it can reach the rest of the page. It covers the map, and lays itself out by its own width, because details can open beside it. */
 .wide .work {
   grid-column: work-start / stage-end;
   visibility: visible;
@@ -2598,7 +2611,7 @@ h3 + .soe {
   padding: 0;
   list-style: none;
 }
-.dl {
+.digest .dl {
   display: inline;
   padding: 0;
   border: 0;
@@ -2615,12 +2628,12 @@ h3 + .soe {
 .digest h4 .dl {
   text-decoration: none;
 }
-.dl:hover,
+.digest .dl:hover,
 .digest h4 .dl:hover {
   text-decoration: underline;
   text-decoration-color: currentColor;
 }
-.intro {
+.digest .intro {
   margin-top: 26px;
   max-width: 44em;
   font-size: 21px;
@@ -2628,19 +2641,19 @@ h3 + .soe {
   color: #cdd6e6;
   text-wrap: pretty;
 }
-.cols {
+.digest .cols {
   display: grid;
   gap: 40px 60px;
   margin-top: 34px;
 }
-.cols > * {
+.digest .cols > * {
   min-width: 0;
 }
-.main article {
+.digest .main article {
   padding: 20px 0;
   border-bottom: 1px solid #2c3a57;
 }
-.main article:last-of-type {
+.digest .main article:last-of-type {
   border-bottom: 0;
 }
 .digest .lead h4 {
@@ -2652,19 +2665,19 @@ h3 + .soe {
 .digest .main .lead h4 {
   font-size: 31px;
 }
-.reach {
+.digest .reach {
   display: flex;
   align-items: center;
   gap: 12px;
   margin-top: 10px;
   font-size: 15.5px;
 }
-.reach .meter {
+.digest .reach .meter {
   flex: 0 1 320px;
   height: 8px;
 }
-.main article ul,
-.what ul {
+.digest .main article ul,
+.digest .what ul {
   margin: 14px 0 0;
   padding-left: 19px;
   list-style: disc;
@@ -2672,57 +2685,57 @@ h3 + .soe {
   gap: 7px;
   color: #cdd6e6;
 }
-.main article ul small {
+.digest .main article ul small {
   color: var(--soft);
   font-size: 14px;
 }
-.main article > .soft {
+.digest .main article > .soft {
   margin-top: 11px;
 }
-.box {
+.digest .box {
   background: var(--panel);
   border-radius: 6px;
   padding: 18px 22px;
 }
-.main .box {
+.digest .main .box {
   margin-top: 12px;
 }
-.toll li {
+.digest .toll li {
   display: grid;
   grid-template-columns: 46px 1fr;
   align-items: baseline;
   margin-top: 12px;
 }
-.toll b {
+.digest .toll b {
   font-size: 21px;
 }
-.side {
+.digest .side {
   display: grid;
   gap: 34px;
   align-content: start;
 }
-.side p {
+.digest .side p {
   margin-top: 10px;
 }
 .digest .nums {
   margin-top: 10px;
 }
-.nums li {
+.digest .nums li {
   display: grid;
   grid-template-columns: 1fr 34px 82px;
   align-items: baseline;
   padding: 4px 0;
 }
-.nums b {
+.digest .nums b {
   text-align: right;
   font-size: 18px;
 }
-.nums span {
+.digest .nums span {
   text-align: right;
   font-size: 15px;
   color: var(--soft);
 }
-.nums .dl {
+.digest .nums .dl {
   text-decoration: none;
 }
 .digest dl {
@@ -2748,32 +2761,32 @@ h3 + .soe {
 .digest dd.off {
   color: var(--warm);
 }
-.net {
+.digest .net {
   margin: 26px 0 34px;
 }
-.net p {
+.digest .net p {
   margin-top: 8px;
 }
-.jump {
+.digest .jump {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 24px;
 }
-.jump button {
+.digest .jump button {
   min-height: 44px;
   padding: 5px 15px 2px;
   border: 1px solid var(--line);
   border-radius: 5px;
   background: none;
 }
-.jump button:hover {
+.digest .jump button:hover {
   background: var(--panel);
 }
-.jump b {
+.digest .jump b {
   margin-left: 6px;
 }
-.part {
+.digest .part {
   display: grid;
   gap: 22px 60px;
   padding: 28px 0 32px;
@@ -2785,33 +2798,33 @@ h3 + .soe {
   letter-spacing: -0.01em;
   scroll-margin-top: 16px;
 }
-.where .plain summary {
+.digest .where .plain summary {
   padding: 6px 0;
 }
-.what {
+.digest .what {
   display: grid;
   gap: 16px;
   align-content: start;
   min-width: 0;
 }
-.what ul {
+.digest .what ul {
   margin: 0;
 }
-.wires {
+.digest .wires {
   color: #cdd6e6;
 }
-.scale {
+.digest .scale {
   position: relative;
   height: 14px;
   margin: 16px 7px 0;
 }
-.scale i {
+.digest .scale i {
   position: absolute;
   top: 5px;
   height: 4px;
   opacity: 0.45;
 }
-.scale b {
+.digest .scale b {
   position: absolute;
   width: 14px;
   height: 14px;
@@ -2819,10 +2832,10 @@ h3 + .soe {
   border-radius: 50%;
   border: 2px solid var(--sea);
 }
-.even section > p {
+.digest .even section > p {
   margin-top: 14px;
 }
-.even .box {
+.digest .even .box {
   color: #cdd6e6;
 }
 .digest .up {
@@ -2831,81 +2844,81 @@ h3 + .soe {
 .digest .down {
   color: #8fbcdc;
 }
-.slopes {
+.digest .slopes {
   display: block;
   width: 100%;
   max-width: 520px;
   margin-top: 14px;
 }
-.slopes text {
+.digest .slopes text {
   stroke: none;
   fill: var(--text);
   font-size: 15.5px;
   font-weight: 600;
 }
-.slopes .mid {
+.digest .slopes .mid {
   text-anchor: middle;
   fill: var(--soft);
   font-weight: 400;
 }
-.slopes .end {
+.digest .slopes .end {
   text-anchor: end;
   fill: var(--soft);
   font-weight: 400;
 }
-.slopes path {
+.digest .slopes path {
   stroke-width: 3.2;
 }
-.slopes circle {
+.digest .slopes circle {
   stroke: none;
 }
-.slopes .up {
+.digest .slopes .up {
   stroke: var(--warm);
 }
-.slopes .up circle {
+.digest .slopes .up circle {
   fill: var(--warm);
 }
-.slopes .down {
+.digest .slopes .down {
   stroke: var(--ok);
 }
-.slopes .down circle {
+.digest .slopes .down circle {
   fill: var(--ok);
 }
-.slopes .flat {
+.digest .slopes .flat {
   stroke: #4d6085;
 }
-.slopes .flat path {
+.digest .slopes .flat path {
   stroke-width: 1.8;
 }
-.slopes .flat circle {
+.digest .slopes .flat circle {
   fill: #4d6085;
 }
-.slopes .flat text {
+.digest .slopes .flat text {
   fill: var(--soft);
   font-weight: 400;
 }
-.rows li {
+.digest .rows li {
   padding: 10px 0 0;
   line-height: 1.38;
 }
-.rows .dl {
+.digest .rows .dl {
   font-weight: 650;
   text-decoration: none;
 }
-.rows .dl:hover {
+.digest .rows .dl:hover {
   text-decoration: underline;
 }
-.rows small {
+.digest .rows small {
   display: block;
   margin-top: 2px;
   font-size: 14.5px;
   color: var(--soft);
 }
-.three {
+.digest .three {
   padding-top: 30px;
   border-top: 1px solid var(--line);
 }
-.note {
+.digest .note {
   margin-top: 40px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
@@ -2913,20 +2926,20 @@ h3 + .soe {
   color: var(--soft);
 }
 @container (min-width: 780px) {
-  .cols {
+  .digest .cols {
     grid-template-columns: minmax(0, 1fr) 310px;
   }
-  .even {
+  .digest .even {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .three {
+  .digest .three {
     grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
     gap: 40px 48px;
   }
-  .part {
+  .digest .part {
     grid-template-columns: 290px minmax(0, 1fr);
   }
-  .net dl {
+  .digest .net dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -2953,7 +2966,7 @@ h3 + .soe {
   .digest h2 {
     font-size: 31px;
   }
-  .intro {
+  .digest .intro {
     font-size: 19px;
   }
   .digest .main .lead h4 {

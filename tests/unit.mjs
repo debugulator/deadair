@@ -615,4 +615,14 @@ assert.deepEqual(found, ["Táchira, Venezuela", "Venezuela"]);
   globalThis.fetch = real;
 }
 
+// Digest styles stay inside the digest. One of them once stretched the feed light in the header.
+{
+  const css = fs.readFileSync(new URL("style.css", site), "utf8");
+  const own = css.slice(css.indexOf("/* The digest.")).replace(/\/\*[\s\S]*?\*\//g, "");
+  const loose = [...own.matchAll(/([^{}]+)\{/g)]
+    .flatMap(m => m[1].split(","))
+    .map(x => x.trim())
+    .filter(x => x && !/^(@|\(|\.digest|\.wide|\.nav)/.test(x));
+  assert.deepEqual(loose, []);
+}
 console.log("All checks passed");

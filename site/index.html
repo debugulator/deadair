@@ -125,6 +125,20 @@
         <clipPath id="g2"><path d="M-90 30.9H900V39.3H-90Z" /></clipPath>
         <clipPath id="g3"><path d="M-90 44.9H900V53.4H-90Z" /></clipPath>
         <clipPath id="g4"><path d="M-90 59H900V72.2H-90Z" /></clipPath>
+        <path
+          id="d-solid"
+          d="M3.7 20.4H13.7Q17.5 20.4 18.9 18.5Q20.3 16.6 20.3 12Q20.3 7.4 18.9 5.5Q17.5 3.6 13.7 3.6H3.7ZM9.4 16.6V7.4H12.2Q13.4 7.4 14 8Q14.6 8.6 14.6 12Q14.6 15.4 14 16Q13.4 16.6 12.2 16.6Z"
+        />
+        <clipPath id="d0"><path d="M0 2.6H24V7.2H0Z" /></clipPath>
+        <clipPath id="d1"><path d="M0 8.4H24V11.4H0Z" /></clipPath>
+        <clipPath id="d2"><path d="M0 12.6H24V15.6H0Z" /></clipPath>
+        <clipPath id="d3"><path d="M0 16.8H24V21.4H0Z" /></clipPath>
+        <g id="split-d">
+          <g clip-path="url(#d0)"><use href="#d-solid" x="0" /></g>
+          <g clip-path="url(#d1)"><use href="#d-solid" x="2.6" /></g>
+          <g clip-path="url(#d2)"><use href="#d-solid" x="-1.2" class="slip" /></g>
+          <g clip-path="url(#d3)"><use href="#d-solid" x="1.4" /></g>
+        </g>
       </defs>
     </svg>
     <div id="splash" role="group" aria-label="Loading">

@@ -37,6 +37,30 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     assert.ok(await p.locator(".maplibregl-canvas").count());
     await shot(p, "overview");
   });
+  await step("the menu starts with the digest's split D, then the world map", async () => {
+    assert.deepEqual(
+      (await p.locator("#nav button").allInnerTexts()).map(t => t.replace(/\s+/g, " ").trim()),
+      ["Digest", "World Map", "Countries", "News", "Network 3 quiet spots", "Links", "Case file"],
+    );
+    const d = await p.locator("#nav .mark").boundingBox();
+    assert.ok(d.width > 30 && d.height > 30);
+    assert.equal(
+      await p.evaluate(() => getComputedStyle(document.querySelector("#split-d .slip")).fill),
+      "rgb(183, 155, 255)",
+    );
+    assert.equal(await text(p, "#worktitle"), "World Map");
+    for (const c of ["lamp", "lamp part", "lamp bad", "lamp good"]) {
+      const size = await p.evaluate(v => {
+        const l = document.querySelector(".lamp");
+        const was = l.className;
+        l.className = v;
+        const r = [l.offsetWidth, l.offsetHeight];
+        l.className = was;
+        return r;
+      }, c);
+      assert.ok(size[0] === size[1] && size[0] < 14, `${c} is a small round light, not ${size}`);
+    }
+  });
   await step("seas are named on the map, and can be switched off", async () => {
     const named = () =>
       p.evaluate(async () => {
@@ -647,6 +671,13 @@ for (const [w, h] of [
     await p.waitForTimeout(700);
     assert.equal(await overflow(p), 0);
     assert.deepEqual(errs, []);
+    const names = await p.evaluate(() =>
+      [...document.querySelectorAll("#nav button:not(.desk) span:not(.sr)")].map(s => {
+        const [a, b] = [s.getBoundingClientRect(), s.parentElement.getBoundingClientRect()];
+        return a.height < 24 && a.left >= b.left - 1 && a.right <= b.right + 1 ? "" : s.textContent;
+      }),
+    );
+    assert.equal(names.join(""), "", "menu names fit on one line");
     if (w === 390) {
       await p.evaluate(() => {
         location.hash = "region:MEX-2711";

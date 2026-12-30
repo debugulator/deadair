@@ -23,10 +23,14 @@ function drawNav() {
         html`<button
           data-section="${k}"
           class="${k === "cases" ? "desk" : ""}"
+          ${s.mark ? html`title="${s.name}"` : ""}
           ${k === S.section ? html`aria-current="page"` : ""}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${s.icon}" /></svg
-          ><span>${s.name}</span
+          ${
+            s.mark
+              ? html`<svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><use href="#${s.mark}" /></svg>`
+              : html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${s.icon}" /></svg>`
+          }<span class="${s.mark ? "sr" : ""}">${s.name}</span
           >${k === "network" && quiet ? html`<b>${quiet}<span class="sr"> quiet spots</span></b>` : k === "cases" && S.cases.length ? html`<b class="calm">${S.cases.length}<span class="sr"> saved</span></b>` : ""}
         </button>`,
     )}`,
