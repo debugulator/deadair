@@ -25,6 +25,7 @@ site/ui/               draws it
   sections/            the lists on the left, and the digest, which covers the map
   pages/               the details panel, one file per kind of page
   map.js  map-style.js  the map, and how it looks
+site/css/              styles, one file per part of the page, loaded in the order listed in index.html
 relay/                 the optional relay, a separate program on Cloudflare: see relay/README.md
 site/data/             countries, regions and their borders, seas, cities, airports, nuclear plants
 scripts/               prepares data before each deploy
@@ -62,11 +63,17 @@ On Linux with `webkit2gtk-driver` and `xvfb` installed, it also opens the site i
 
 - **Rename it:** change `NAME` in `site/config.js`, and the title in `site/index.html`.
 - **Add a news account:** add its Bluesky handle to `OUTLETS` in `site/config.js`.
-- **Add a local newsroom:** if `https://SITE/wp-json/wp/v2/posts` answers other sites' pages, add it to `PAPERS` in `site/config.js` and to `connect-src` in `site/index.html`.
+- **Add a local newsroom:** if `https://SITE/wp-json/wp/v2/posts` answers other sites' pages, add it to `PAPERS` in `site/config.js` and run `npm run page`, which also lets the page contact it.
 - **Turn the relay on or off:** set `RELAY` in `site/config.js`, or empty it.
 - **Change the scoring:** edit `site/intel/rules.js`. The "How ratings work" page reads the same numbers.
 - **Add a feed:** write a function in the file in `site/feeds/` that fits, add it to `site/feeds/schedule.js`, and add its host to the policy in `site/index.html`. The feed has to allow requests from browsers (CORS) and need no key. For events, return objects like the others in `hazards.js` and list them in `site/intel/pipeline.js`.
-- **Add, move or delete a script:** run `npm run preload` afterwards. It updates the list in `site/index.html` that makes the page start faster.
+- **Add, move or delete a script:** run `npm run page` afterwards. It updates the list in `site/index.html` that makes the page start faster.
+
+- **Fix a wrong label:** add the headline to `tests/labels.mjs` with what it should become, then change the rule in `site/core/happened.js` or `site/core/text.js` until the tests pass.
+
+## Keeping it quick
+
+Grouping headlines into stories is the slowest step. It only compares posts that share words, waits longer between runs on slower devices, and has a time limit in `tests/news.mjs`. If that test fails, look at `site/intel/stories.js` first.
 
 ## Sources
 

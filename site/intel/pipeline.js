@@ -39,7 +39,8 @@ function outages() {
 }
 
 let grouped = "";
-/** Work out everything from the latest feeds. */
+let rested = 0; // when headlines may be grouped again
+/** Work out everything from the latest feeds. Returns how many milliseconds to wait before asking again, when something was put off. */
 export function think() {
   keep("events", () => {
     const { usgs, gdacs, eonet, nws, eccc, bc, who, declared, national, relay, ifrc } = D.feeds;
@@ -49,14 +50,19 @@ export function think() {
     return mergeEvents([usgs, gdacs, eonet, nws, eccc, bc, eu, more, who, declared, ifrc, told].map(x => x || [])); // earlier ones win
   });
   keep("quiet", () => quietSpots(D, D.events, outages()));
-  // Grouping headlines is the slowest step, so it's skipped until one arrives, an event changes, or a minute passes.
+  // Grouping headlines is the slowest step. It's skipped until one arrives, an event changes, or a minute passes, and it never takes up more than a twentieth of the time.
   const { news } = D.reports;
   const sign = [news.length, news.at(-1)?.url, D.events.length, D.shared.length, Math.floor(Date.now() / 6e4)].join();
-  if (sign !== grouped) {
+  const t = performance.now();
+  const due = sign !== grouped;
+  if (due && t >= rested) {
     grouped = sign;
     keep("stories", () => stories(news, { events: D.events, shared: D.shared }));
+    const end = performance.now();
+    rested = end + Math.max(1000, (end - t) * 20);
   }
   judge();
+  return due && sign !== grouped ? rested - t : 0;
 }
 
 /** Rate and link what is already known, for the moment being looked at. */

@@ -63,11 +63,20 @@ let stale = false;
 document.addEventListener("visibilitychange", () => stale && paint());
 
 let due = 0;
-/** Think and redraw soon. Feeds often arrive together, so this waits a moment and does the work once. */
+let cost = 0;
+let again = 0;
+/** Think and redraw soon. Feeds often arrive together, so this waits a moment and does the work once. A slower device waits longer, so it always has time to respond to touch. */
 export function later() {
-  due ||= setTimeout(() => {
-    due = 0;
-    think();
-    paint();
-  }, 150);
+  due ||= setTimeout(
+    () => {
+      due = 0;
+      const t = performance.now();
+      const left = think();
+      paint();
+      cost = performance.now() - t;
+      clearTimeout(again);
+      if (left) again = setTimeout(later, left);
+    },
+    Math.min(1500, Math.max(150, cost * 4)),
+  );
 }

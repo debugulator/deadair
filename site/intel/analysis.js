@@ -393,6 +393,7 @@ export function plantsAtRisk(plants, events, quiet, now = Date.now()) {
   const danger = events.filter(
     e =>
       !e.rough &&
+      !e.declared && // a state of emergency covers a whole state, so its spot on the map says nothing about distance
       recent(e, now, 3) &&
       (violent(e) || (e.cat === "quake" && e.mag >= 5.5) || ((e.cat === "storm" || e.cat === "flood") && e.sev >= 2)),
   );

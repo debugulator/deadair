@@ -422,6 +422,11 @@ const zap = [{ id: "p", name: "Zaporozhye", lon: 34.586, lat: 47.512 }];
 const shell = { id: "x", cat: "conflict", title: "Shelling", lon: 34.4, lat: 47.6, time: now - h, sev: 1 };
 assert.equal(an.plantsAtRisk(zap, [shell], [], now).length, 1);
 assert.equal(
+  an.plantsAtRisk(zap, [{ ...shell, cat: "storm", sev: 3, declared: {} }], [], now).length,
+  0,
+  "a state of emergency covers a whole state, so it isn't near anything",
+);
+assert.equal(
   an.plantsAtRisk(zap, [{ ...shell, rough: true }], [], now).length,
   0,
   "a country-centre pin isn't close to anything",
@@ -562,8 +567,8 @@ for (const [at, who] of Object.entries(cfg.PAPERS)) {
   if (known.size) assert.ok(known.has(who.slice(0, 2)), who);
 }
 for (const at of cfg.WORLDLY) assert.ok(cfg.PAPERS[at], at);
-const { reached, wanted } = await import("../scripts/preload.mjs");
-assert.equal(wanted(page), page, "index.html lists the scripts to preload. Run npm run preload");
+const { reached, wanted } = await import("../scripts/page.mjs");
+assert.equal(wanted(page), page, "index.html is out of date. Run npm run page");
 for (const f of reached().filter(f => /^(feeds\/|ui\/map)/.test(f)))
   for (const m of fs
     .readFileSync(new URL(f, site), "utf8")
@@ -632,13 +637,17 @@ assert.deepEqual(found, ["Táchira, Venezuela", "Venezuela"]);
 
 // Digest styles stay inside the digest. One of them once stretched the feed light in the header.
 {
-  const css = fs.readFileSync(new URL("style.css", site), "utf8");
-  const own = css.slice(css.indexOf("/* The digest.")).replace(/\/\*[\s\S]*?\*\//g, "");
+  const own = fs.readFileSync(new URL("css/digest.css", site), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const loose = [...own.matchAll(/([^{}]+)\{/g)]
     .flatMap(m => m[1].split(","))
     .map(x => x.trim())
     .filter(x => x && !/^(@|\(|\.digest|\.wide|\.nav)/.test(x));
   assert.deepEqual(loose, []);
+}
+// Every stylesheet is loaded, and every one loaded exists.
+{
+  const loaded = [...page.matchAll(/href="css\/([\w-]+\.css)"/g)].map(m => m[1]);
+  assert.deepEqual([...loaded].sort(), fs.readdirSync(new URL("css", site)).sort());
 }
 // No two files import each other, directly or in a longer loop.
 {

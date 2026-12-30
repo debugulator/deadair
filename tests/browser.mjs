@@ -226,19 +226,22 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     await p.click("#nav [data-section=feed]");
     await p.waitForTimeout(300);
     const t = await text(p, "#body");
+    has(t, "Truck crash kills at least 41 in Nigeria", "3 newsrooms", /Only (Reuters|CNN|Al Jazeera) so far/);
+    await p.click("#body [data-val=trending]");
+    const people = await text(p, "#body");
     has(
-      t,
-      "Truck crash kills at least 41 in Nigeria",
-      "3 newsrooms",
-      /Only (Reuters|CNN|Al Jazeera) so far/,
+      people,
       "News people are sharing",
       "shared by 160 people",
       "Trending on Bluesky",
       "Storm hits the West",
       "of floods</b>",
+      "Pentagon Pizza Index",
     );
+    await shot(p, "trending");
+    await p.click("#body [data-val=breaking]");
     for (const no of ["holiday cookie", "bad link", "years ago", "A film everyone hates"])
-      assert.ok(!t.includes(no), no + " should be left out");
+      assert.ok(!(t + people).includes(no), no + " should be left out");
     await shot(p, "breaking");
     await p.locator(".story", { hasText: "41 in Nigeria" }).click();
     await p.waitForTimeout(500);

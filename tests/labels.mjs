@@ -56,6 +56,16 @@ for (const t of [
   "Northeast to get major air connectivity boost under next UDAN phase",
   "Calls for evacuation of Ghanaians in Cuba premature – Prof. Antwi-Danso",
   "Is the US attack on Cuba legal?",
+  "Wild children's brawls erupts at Louisiana trampoline park as police arrest 4 kids",
+  "€250 million loan on its way to help out with last winter’s storm damage in Portugal",
+  "Belarus hosts latest round of UAE-mediated exchanges of captured troops",
+  "Russia and Ukraine exchange 350 prisoners of war each along the Belarus–Ukraine border, completing the first stage",
+  "Germany blames Russia for foiled arson attack on key defence supplier",
+  "Three injured after monkey attack in Western Equatoria’s Nzara County",
+  "Zanzibar Adds US$1.8M for Missed Flood Homes",
+  "Trump signs bill to protect California's giant sequoias from wildfire, but bigger forest bill falters",
+  "Fund our project here: Could your home be at risk from rising seas? Scroll is investigating coastal flooding in Mumbai",
+  "Nicola Jennings on Donald Trump and the attack on Cuba – cartoon",
   "US military kills 2 in strike on alleged drug boat in Caribbean",
   "UN Warns Landmines and Unexploded Ordnance Kill at Least 36 Civilians Every Month in Afghanistan",
   "Rare sight as two wild elephants clash in the middle of a road in Sri Lanka (Video)",
@@ -177,6 +187,11 @@ assert.deepEqual(
   events(say("Rutendo Matinyarare killed after bitter attacks on Tagwirei", { home: "ZW", local: true })),
   [],
   "a war of words",
+);
+assert.equal(
+  say("One killed, seven injured in artillery shelling in Sudan’s Blue Nile state", { home: "SD" }).place?.name,
+  "Blue Nile State, Sudan",
+  "part of a longer name isn't another place",
 );
 assert.equal(
   say("Ethiopia Faces Growing Crises: Sudan Border Clashes, Questions Over UAE Involvement", { home: "ET" }).place

@@ -1,5 +1,5 @@
 // Lets the page open offline and be installed. Always tries the network first, so an old copy never hides a new one.
-const CACHE = "deadair-2"; // change the number to clear out files that no longer exist
+const CACHE = "deadair-3"; // change the number to clear out files that no longer exist
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e =>
   e.waitUntil(
@@ -20,7 +20,8 @@ self.addEventListener("fetch", e => {
           const plain = r.url.replace(/[?#].*/, ""); // one copy per file, whatever comes after the ?
           caches.open(CACHE).then(c => c.put(plain, copy));
         }
-        return res;
+        // A page opened just before an update can ask for a file that the update removed. Its last copy still fits that page.
+        return res.status === 404 ? caches.match(r, { ignoreSearch: true }).then(old => old || res) : res;
       })
       .catch(
         async err =>

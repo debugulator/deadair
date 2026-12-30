@@ -870,6 +870,7 @@ export async function open(o = {}) {
     hasTouch: !!o.touch,
   });
   const p = await c.newPage();
+  p.on("domcontentloaded", () => (globalThis.wikiHits = 0)); // the limit is for one visit, and a test may reload the page
   const errs = [];
   p.on("pageerror", e => errs.push("PAGE " + e.message));
   p.on("console", m => {

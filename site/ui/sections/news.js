@@ -1,4 +1,4 @@
-// The News section: breaking stories, headlines, events and odds.
+// The News section: breaking stories, headlines, what is trending, events and odds.
 import { CATS, SEV, NEWSROOMS } from "../../config.js";
 import { S, D, waiting, dead } from "../../core/state.js";
 import { html } from "../../core/html.js";
@@ -7,6 +7,7 @@ import { ctry, norm } from "../../core/geo.js";
 import { shown } from "../filters.js";
 import { ext, seg, eventRow, market, empty, storyRow } from "../parts.js";
 import { local } from "./shared.js";
+import { trending } from "./trending.js";
 
 export function feed() {
   const tab = S.tabs.feed;
@@ -19,6 +20,7 @@ export function feed() {
       [
         ["breaking", "Breaking"],
         ["news", "All"],
+        ["trending", "Trending"],
         ["events", "Events"],
         ["odds", "Odds"],
       ],
@@ -35,8 +37,6 @@ export function feed() {
   </div>`;
   if (tab === "breaking") {
     const l = D.stories.filter(x => has(x.title, x.place?.name, ...x.outlets, ...x.items.map(i => i.text)));
-    const sh = D.shared.filter(x => has(x.title, x.outlet)).slice(0, 8);
-    const tr = D.trends.filter(x => has(x.name, x.about)).slice(0, 8);
     return html`${bar}${
       l.length
         ? html`${l.slice(0, 40).map((x, i) => storyRow(x, !i && !q))}
@@ -54,36 +54,9 @@ export function feed() {
                   ? "No matching stories."
                   : "Nothing is breaking right now.",
           )
-    }
-    ${
-      sh.length
-        ? html`<h3 class="sub">News people are sharing</h3>
-            <p class="meta">Links shared most on Mastodon since yesterday.</p>
-            ${sh.map(
-              x =>
-                html`<article class="news">
-                  ${ext(x.url, x.title)}
-                  <div class="meta"><span>${x.outlet}, shared by ${plural(x.accounts, "person", "people")}</span></div>
-                </article>`,
-            )}`
-        : ""
-    }
-    ${
-      tr.length
-        ? html`<h3 class="sub">Trending on Bluesky</h3>
-            <p class="meta">Descriptions are written by Bluesky. Nobody has checked these topics.</p>
-            ${tr.map(
-              x =>
-                html`<article class="news">
-                  ${ext(x.url, x.name)}
-                  <div class="meta">
-                    <span>${x.about}</span><span>${plural(x.posts, "post")} since ${ago(x.since)}</span>
-                  </div>
-                </article>`,
-            )}`
-        : ""
     }`;
   }
+  if (tab === "trending") return html`${bar}${trending(has)}`;
   if (tab === "events") {
     const l = shown().filter(e =>
       has(e.title, e.place, ctry.get(e.cc)?.name, CATS[e.cat].name, ...(e.items || e.news || []).map(i => i.text)),
@@ -127,7 +100,6 @@ export function feed() {
     .filter(r => (!S.only || (r.kind && !r.talk)) && has(r.text, r.place?.name))
     .sort((a, b) => b.time - a.time)
     .slice(0, 120);
-  const chat = Object.entries(D.chat);
   return html`${bar}<label class="opt"
       ><input type="checkbox" data-set="only" ${S.only ? "checked" : ""} />Emergencies only</label
     >${
@@ -149,21 +121,5 @@ export function feed() {
                 ? "Headlines can't be reached right now. Trying again shortly."
                 : "No matching headlines.",
           )
-    }
-    ${
-      chat.length
-        ? html`<h3 class="sub">What people are posting about</h3>
-            <table class="tbl">
-              ${chat.map(
-                ([t, c]) =>
-                  html`<tr>
-                    <td>${ext("https://bsky.app/search?q=" + encodeURIComponent(t), t)}</td>
-                    <td class="${c.ratio >= 3 ? "bad" : ""}">
-                      ${c.rate < 1 ? (c.rate * 60).toFixed(0) + " an hour" : c.rate.toFixed(1) + " a minute"}${c.ratio ? (c.ratio >= 1.5 ? `, ${c.ratio.toFixed(1)} times usual` : ", about usual") : ""}
-                    </td>
-                  </tr>`,
-              )}
-            </table>`
-        : ""
     }`;
 }

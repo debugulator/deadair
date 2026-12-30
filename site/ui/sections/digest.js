@@ -3,9 +3,9 @@ import { S, D, HEALTH, waiting, dead } from "../../core/state.js";
 import { html } from "../../core/html.js";
 import { ago, plural, updown } from "../../core/time.js";
 import { ctry } from "../../core/geo.js";
-import { LEVELS, because, pct, end } from "../../intel/analysis.js";
+import { LEVELS, because, pct, end, perDay } from "../../intel/analysis.js";
 import * as dg from "../../intel/digest.js";
-import { seg, empty } from "../parts.js";
+import { seg, empty, bars } from "../parts.js";
 import { openParts } from "../pages/shared.js";
 import { slopes, scale } from "../digest-charts.js";
 import { near, called } from "./near.js";
@@ -287,6 +287,8 @@ function places(now) {
 }
 
 function changes(now) {
+  const days = perDay(D.reports.wiki);
+  const wd = t => new Date(t).toLocaleDateString("en", { weekday: "short", timeZone: "UTC" });
   const m = dg.movers(D).slice(0, 8);
   const f = dg.flow(D, now);
   const still = D.ratings.filter(r => r.level.sev === 3 && !m.includes(r)).slice(0, 5);
@@ -332,6 +334,16 @@ function changes(now) {
         f.over.map(e => row("event:" + e.id, `State of emergency in ${where(e)}`, `Lifted ${ago(e.declared.ended)}`)),
       )}
     </div>
+    <h3>Conflict reports per day</h3>
+    <p class="meta">From Wikipedia's daily log. Today isn't over yet.</p>
+    ${bars(
+      days.map((d, i) => ({
+        n: d.conflict,
+        name: i === 6 ? "Today" : wd(d.day),
+        long: i === 6 ? "Today so far" : wd(d.day),
+      })),
+      "Conflict reports per day",
+    )}
     <p class="note">
       Changes leave out live headlines and official weather warnings, because yesterday’s can’t be looked up to
       compare.${still.length ? " Thin lines are countries rated severe that barely moved." : ""} Stories are new for 12

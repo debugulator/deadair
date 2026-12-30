@@ -37,6 +37,34 @@ function viaRelay(arrived, changed) {
     }
   });
 }
+/** Collects headlines from every source into D.reports.news, once each, and lets go of the oldest. */
+export function gather(changed, most = 4000) {
+  const seen = new Set();
+  let floor = 0; // nothing older than this comes back once it has been let go
+  return (items, fresh) => {
+    const { news } = D.reports;
+    for (const i of items)
+      if (!seen.has(i.url) && i.time >= floor) {
+        seen.add(i.url);
+        i.isNew = fresh;
+        news.push(i);
+      }
+    // A page left open for days would otherwise fill up with last week's news.
+    const week = Date.now() - 7 * 864e5;
+    const full = news.length > most;
+    if (full || news[0]?.time < week) {
+      D.reports.news = news
+        .filter(n => n.time > week)
+        .sort((a, b) => b.time - a.time)
+        .slice(0, most * 0.85)
+        .reverse();
+      seen.clear();
+      for (const n of D.reports.news) seen.add(n.url);
+      floor = full ? D.reports.news[0].time : week;
+    }
+    changed();
+  };
+}
 /** Start every feed. changed() is called when part of a slow one arrives early. */
 export function startFeeds(changed) {
   for (const f of EVENT_FEEDS)
@@ -48,17 +76,7 @@ export function startFeeds(changed) {
       f.reports ? (D.reports.wiki = r) : (D.feeds[f.id] = r);
     });
   HEALTH.news = { name: "Live headlines (Bluesky)", state: "wait" };
-  const arrived = (items, fresh) => {
-    const seen = new Set(D.reports.news.map(n => n.url));
-    for (const i of items)
-      if (!seen.has(i.url)) {
-        seen.add(i.url);
-        i.isNew = fresh;
-        D.reports.news.push(i);
-      }
-    if (D.reports.news.length > 4000) D.reports.news = D.reports.news.sort((a, b) => b.time - a.time).slice(0, 3400);
-    changed();
-  };
+  const arrived = gather(changed);
   const news = () =>
     headlines(arrived, up => {
       Object.assign(HEALTH.news, {
@@ -81,7 +99,7 @@ export function startFeeds(changed) {
     await new Promise(f => setTimeout(f, 2500));
     D.wars = await wars();
   });
-  feed("ioda", "Internet outage detection (IODA)", 300, async () => {
+  feed("ioda", "Internet outage detection (IODA)", 600, async () => {
     D.drops = await ioda();
   });
   feed("cloudflare", "Cloudflare locations", 120, async () => {

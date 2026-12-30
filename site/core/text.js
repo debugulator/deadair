@@ -16,7 +16,7 @@ const RE = {
     /\b(explosions?|blast|derail(s|ed|ment)?|(plane|helicopter|jet|train|bus|ferry) (crash|crashes|sinks|collision)|(crash(es|ed)?|collision|collapse[sd]?) .*(kill(s|ed|ing)?|dead|dies|died)|(kill(s|ed)?|dead|died) .*(crash(es|ed)?|collisions?|collapse[sd]?)|mass shooting|(building|bridge|roof|dam|mine|tower) collapses?|stampede|crowd crush|evacuat(e|ed|es|ion|ions)|chemical (leak|spill)|(?:\w*boat|vessel|ship|canoe|dinghy) .{0,60}(?:sinks?|sank|overturn(?:s|ed))|capsiz(es|ed)|state of emergency|death toll)\b/i,
 };
 const NOT =
-  /\b(box office|album|season|playoffs?|quarterback|premier league|nba|nfl|recipe|review|opinion|podcast|quiz|stocks?|shares|heart attack|hunger strike|union|walkout|workers strike|ai chatbot|movie|film)\b/i;
+  /\b(box office|album|season|playoffs?|quarterback|premier league|nba|nfl|recipe|review|opinion|podcast|quiz|stocks?|shares|heart attack|hunger strike|union|walkout|workers strike|ai chatbot|movie|film|cartoon)\b/i;
 const HIT =
   /\b(strikes?|struck|attacks?|bombs?|shells|raids?|invades?)\s+(?!Out\b|Gold\b|Deal\b)\p{Lu}|\bfighting (in|near|around)\b|\b(civilians?|soldiers?|police officers?) (are |were )?(killed|wounded)\b/u;
 // Killings that never use a military word: "Soldiers kill 12 villagers", "20 dead in communal clashes".
@@ -48,10 +48,14 @@ const literal = t =>
       "$1 rush",
     )
     .replace(
-      /\b(fighting|clash(?:es)?|violence|protests?|gunfire|battles?|unrest|war|riots?|row|feud|anger|debate|controversy|outrage|applause|crisis|dispute|tensions?) (?:has |have )?erupt\w*/gi,
+      /\b(fighting|clash(?:es)?|violence|protests?|gunfire|battles?|unrest|war|riots?|row|feud|anger|brawls?|debate|controversy|outrage|applause|crisis|dispute|tensions?) (?:has |have )?erupt\w*/gi,
       "$1 breaks out",
     )
     .replace(/\b(?:bitter|verbal|personal|scathing|online|media) (?:attacks?|assaults?) on\b/gi, "criticism of")
+    .replace(
+      /\b(shark|monkey|dog|bear|crocodile|elephant|lion|tiger|leopard|snake|hippo|wolf|bee) attack(?:s|ed)?\b/gi,
+      "$1 mauling",
+    )
     .replace(/\blandslide (?=win|victory|vote|election|defeat|majority)/gi, "")
     .replace(
       /\b(win\w*|won|victor\w*|elect\w*|presiden\w*|votes?|polls?|part(?:y|ies))\b(.{0,60}) (?:by|in) (?:a )?landslide\b/gi,

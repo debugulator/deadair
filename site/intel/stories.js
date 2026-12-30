@@ -150,6 +150,7 @@ export function group(posts) {
     else loose.push(d);
   }
   for (const g of big.values()) g.n = size(g.c);
+  const users = new Map(); // telling word -> the groups that use it, so a post is only compared with groups it shares words with
   for (const d of loose) {
     // A post about a rolling story doesn't always name the place, so go by the words that story keeps using.
     const home =
@@ -164,44 +165,54 @@ export function group(posts) {
       continue;
     }
     // Alike overall, and sharing at least two telling words, since one word plus a country matches too much.
+    const telling = [...d.v.keys()].filter(k => !COMMON.has(k));
     let best = null;
     let top = 0.22;
-    for (const g of out) {
+    for (const [i, n] of sharing(users, telling)) {
+      const g = out[i];
+      if (n < 2 || (n < 3 && g.docs.some(x => x.p.outlet === d.p.outlet))) continue;
       const s = dot(d.v, g.c) / (d.n * g.n);
-      if (
-        s > top &&
-        [...d.v.keys()].filter(k => !COMMON.has(k) && g.c.has(k)).length >=
-          2 + g.docs.some(x => x.p.outlet === d.p.outlet)
-      ) {
+      if (s > top || (s === top && best && i < best.i)) {
         top = s;
         best = g;
       }
     }
-    if (!best) out.push((best = { docs: [], c: new Map(), n: 1 }));
+    if (!best) out.push((best = { i: out.length, docs: [], c: new Map(), n: 1 }));
+    for (const k of telling) if (!best.c.has(k)) (users.get(k) || users.set(k, []).get(k)).push(best.i);
     add(best, d);
     best.n = size(best.c);
   }
-  // The first posts about something can be too different to match until more arrive, so join stories that turned out alike.
-  for (let i = 0; i < out.length; i++)
-    for (let j = out.length - 1; j > i; j--) {
-      const a = out[i];
+  return [...big.values(), ...joined(out, users, add)];
+}
+/** How many of these words each group uses, for the groups that use any. users says which groups use a word. */
+function sharing(users, words) {
+  const n = new Map();
+  for (const k of words) for (const i of users.get(k) || []) n.set(i, (n.get(i) || 0) + 1);
+  return n;
+}
+/** The first posts about something can be too different to match until more arrive, so join stories that turned out alike. */
+function joined(out, users, add) {
+  const gone = new Set();
+  for (const a of out) {
+    if (gone.has(a)) continue;
+    const near = sharing(users, a.c.keys());
+    for (let j = out.length - 1; j > a.i; j--) {
       const b = out[j];
-      if (
-        a.docs.length + b.docs.length < 3 ||
-        dot(a.c, b.c) / (a.n * b.n) < 0.2 ||
-        [...b.c.keys()].filter(k => !COMMON.has(k) && a.c.has(k)).length < 3
-      )
-        continue;
+      if (!(near.get(j) >= 3) || gone.has(b) || a.docs.length + b.docs.length < 3) continue;
+      if (dot(a.c, b.c) / (a.n * b.n) < 0.2) continue;
+      for (const k of b.c.keys())
+        if (!a.c.has(k)) for (const i of users.get(k) || []) near.set(i, (near.get(i) || 0) + 1);
       for (const d of b.docs) add(a, d);
       a.n = size(a.c);
-      out.splice(j, 1);
+      gone.add(b);
     }
-  return [...big.values(), ...out];
+  }
+  return out.filter(g => !gone.has(g));
 }
 
 const WIRE = new Set(["Reuters", "AP"]);
 const EXPLAINS =
-  /^a guide to\b|\b(what we know|what to know|what (?:happened|happens) next|how we got here|explained)\b|^(?:here[’']s|why|how|what)\b/i;
+  /^a guide to\b|\b(what we know|what to know|what (?:happened|happens) next|how we got here|explained)\b|\b(?:CEO|chief|minister|president|professor|expert) on [^,.]*$|^(?:here[’']s|why|how|what)\b/i;
 /** The headline that says it best: close to what everyone is saying, recent, and written as a headline. */
 function lead(g, now) {
   const n = size(g.c);
@@ -216,7 +227,13 @@ function lead(g, now) {
     (grave(p.text) ? 0.3 : 0) -
     (MONEY.test(p.text) ? 0.3 : 0);
   const big = g.docs.filter(d => !d.p.home);
-  return (big.length > 2 ? big : g.docs).reduce((a, b) => (rate(b) > rate(a) ? b : a)).p;
+  let best = null;
+  let top = -Infinity;
+  for (const d of big.length > 2 ? big : g.docs) {
+    const s = rate(d);
+    if (s > top) [top, best] = [s, d];
+  }
+  return best.p;
 }
 /** Remove link stubs and trailing "live" from a headline. */
 export const tidy = t => {
@@ -258,19 +275,26 @@ export function stories(news, { events = [], shared = [], now = Date.now() } = {
   for (const e of events) for (const i of e.news || []) listed.set(i.url, e);
   const links = shared.map(s => ({ s, t: terms(s.title) }));
   return group(posts)
-    .map(g => {
+    .flatMap(g => {
       const items = g.docs.map(d => d.p).sort((a, b) => b.time - a.time);
       const latest = new Map();
       for (const i of items) if (!latest.has(i.outlet)) latest.set(i.outlet, i.time);
-      const top = lead(g, now);
       const first = items.at(-1);
+      const urgent = items.filter(i => grave(i.text)).length >= items.length * 0.4;
+      // Most groups are one post that never became a story, so stop here before the slower steps.
+      if (!(
+        latest.size >= 8 ||
+        (urgent && latest.size > 1) ||
+        (items.some(i => i.kind && !i.talk) && now - first.time < 8 * H)
+      ))
+        return [];
+      const top = lead(g, now);
       const kinds = {};
       for (const i of items) if (i.kind && !i.talk) kinds[i.kind] = (kinds[i.kind] || 0) + 1;
       const kind = Object.entries(kinds).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
       const outlets = [...latest.keys()];
       const claims = items.filter(i => claimed(i.text)).length;
       const event = items.map(i => listed.get(i.url)).find(Boolean);
-      const urgent = items.filter(i => grave(i.text)).length >= items.length * 0.4;
       const near = links
         .filter(l =>
           g.rolling ? l.t.has("@" + g.rolling) : [...l.t.keys()].filter(k => g.c.has(k) && k !== "@US").length >= 3,
@@ -303,12 +327,6 @@ export function stories(news, { events = [], shared = [], now = Date.now() } = {
         heat,
       };
     })
-    .filter(
-      s =>
-        s.outlets.length >= 8 ||
-        (s.urgent && s.outlets.length > 1) ||
-        (s.kind && s.items.some(i => i.kind && !i.talk) && now - s.first < 8 * H),
-    )
     .sort((a, b) => b.heat - a.heat)
     .slice(0, 60);
 }

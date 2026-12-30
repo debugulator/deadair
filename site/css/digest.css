@@ -1,0 +1,662 @@
+/* The digest. Every rule here starts with .digest or .wide, so none of it can reach the rest of the page. It covers the map, and lays itself out by its own width, because details can open beside it. */
+.wide .work {
+  grid-column: work-start / stage-end;
+  visibility: visible;
+  background: var(--sea);
+  z-index: 3;
+  border-right: 0;
+}
+.wide .stage {
+  visibility: hidden;
+}
+.wide .workhead {
+  display: none;
+}
+.wide .body {
+  container-type: inline-size;
+  padding: 34px 28px 56px;
+}
+.digest {
+  max-width: 1120px;
+  margin: 0 auto;
+  font-size: 16.5px;
+  line-height: 1.5;
+}
+.digest h2 {
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.digest h3 {
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+.digest h4 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+.digest .soft {
+  color: var(--soft);
+  font-size: 15.5px;
+}
+.digest h3.soft {
+  font-size: 17px;
+}
+.digest header .soft {
+  margin-top: 8px;
+}
+.digest .bar {
+  margin: 20px 0 0;
+}
+.digest .bar .seg {
+  flex: 0 1 590px;
+}
+.digest ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.digest .dl {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: #5b6f92;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  vertical-align: top; /* so a bullet lines up with the first line, not the last */
+}
+.digest h4 .dl {
+  text-decoration: none;
+}
+.digest .dl:hover,
+.digest h4 .dl:hover {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+}
+.digest .intro {
+  margin-top: 26px;
+  max-width: 44em;
+  font-size: 21px;
+  line-height: 1.42;
+  color: #cdd6e6;
+  text-wrap: pretty;
+}
+.digest .cols {
+  display: grid;
+  gap: 40px 60px;
+  margin-top: 34px;
+}
+.digest .cols > * {
+  min-width: 0;
+}
+.digest .main article {
+  padding: 20px 0;
+  border-bottom: 1px solid #2c3a57;
+}
+.digest .main article:last-of-type {
+  border-bottom: 0;
+}
+.digest .lead h4 {
+  font-size: 25px;
+  line-height: 1.22;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.digest .main .lead h4 {
+  font-size: 31px;
+}
+.digest .reach {
+  display: flex;
+  flex-wrap: wrap;
+  white-space: nowrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 15.5px;
+}
+.digest .reach .meter {
+  flex: 1 1 130px;
+  max-width: 320px;
+  height: 8px;
+}
+.digest .main article ul,
+.digest .what ul {
+  margin: 14px 0 0;
+  padding-left: 19px;
+  list-style: disc;
+  display: grid;
+  gap: 7px;
+  color: #cdd6e6;
+}
+.digest .main article ul small {
+  color: var(--soft);
+  font-size: 14px;
+}
+.digest .main article > .soft {
+  margin-top: 11px;
+}
+.digest .box {
+  background: var(--panel);
+  border-radius: 6px;
+  padding: 18px 22px;
+}
+.digest .main .box {
+  margin-top: 12px;
+}
+.digest .toll li {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  align-items: baseline;
+  margin-top: 12px;
+}
+.digest .toll b {
+  font-size: 21px;
+}
+.digest .side {
+  display: grid;
+  gap: 34px;
+  align-content: start;
+}
+.digest .side p {
+  margin-top: 10px;
+}
+.digest .nums {
+  margin-top: 10px;
+}
+.digest .nums li {
+  display: grid;
+  grid-template-columns: 1fr 34px 82px;
+  align-items: baseline;
+  padding: 4px 0;
+}
+.digest .nums b {
+  text-align: right;
+  font-size: 18px;
+}
+.digest .nums span {
+  text-align: right;
+  font-size: 15px;
+  color: var(--soft);
+}
+.digest .nums .dl {
+  text-decoration: none;
+}
+.digest dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 56px;
+  margin: 12px 0 0;
+}
+.digest dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+  font-size: 15.5px;
+}
+.digest dt {
+  color: var(--soft);
+}
+.digest dd {
+  margin: 0;
+  text-align: right;
+}
+.digest dd.off {
+  color: var(--warm);
+}
+.digest .net {
+  margin: 26px 0 34px;
+}
+.digest .net p {
+  margin-top: 8px;
+}
+.digest .jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+.digest .jump button {
+  min-height: 44px;
+  padding: 5px 15px 2px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: none;
+}
+.digest .jump button:hover {
+  background: var(--panel);
+}
+.digest .jump b {
+  margin-left: 6px;
+}
+.digest .part {
+  display: grid;
+  gap: 22px 60px;
+  padding: 28px 0 32px;
+  border-top: 1px solid var(--line);
+}
+.digest .where h3 {
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  scroll-margin-top: 16px;
+}
+.digest .where .plain summary {
+  padding: 6px 0;
+}
+.digest .what {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+.digest .what ul {
+  margin: 0;
+}
+.digest .wires {
+  color: #cdd6e6;
+}
+.digest .scale {
+  position: relative;
+  height: 14px;
+  margin: 16px 7px 0;
+}
+.digest .scale i {
+  position: absolute;
+  top: 5px;
+  height: 4px;
+  opacity: 0.45;
+}
+.digest .scale b {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  border: 2px solid var(--sea);
+}
+.digest .even section > p {
+  margin-top: 14px;
+}
+.digest .even .box {
+  color: #cdd6e6;
+}
+.digest .up {
+  color: var(--warm);
+}
+.digest .down {
+  color: #8fbcdc;
+}
+.digest .slopes {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  margin-top: 14px;
+}
+.digest .slopes text {
+  stroke: none;
+  fill: var(--text);
+  font-size: 15.5px;
+  font-weight: 600;
+}
+.digest .slopes .mid {
+  text-anchor: middle;
+  fill: var(--soft);
+  font-weight: 400;
+}
+.digest .slopes .end {
+  text-anchor: end;
+  fill: var(--soft);
+  font-weight: 400;
+}
+.digest .slopes path {
+  stroke-width: 3.2;
+}
+.digest .slopes circle {
+  stroke: none;
+}
+.digest .slopes .up {
+  stroke: var(--warm);
+}
+.digest .slopes .up circle {
+  fill: var(--warm);
+}
+.digest .slopes .down {
+  stroke: var(--ok);
+}
+.digest .slopes .down circle {
+  fill: var(--ok);
+}
+.digest .slopes .flat {
+  stroke: #4d6085;
+}
+.digest .slopes .flat path {
+  stroke-width: 1.8;
+}
+.digest .slopes .flat circle {
+  fill: #4d6085;
+}
+.digest .slopes .flat text {
+  fill: var(--soft);
+  font-weight: 400;
+}
+.digest .rows li {
+  padding: 10px 0 0;
+  line-height: 1.38;
+}
+.digest .rows .dl {
+  font-weight: 650;
+  text-decoration: none;
+}
+.digest .rows .dl:hover {
+  text-decoration: underline;
+}
+.digest .rows small {
+  display: block;
+  margin-top: 2px;
+  font-size: 14.5px;
+  color: var(--soft);
+}
+.digest .three {
+  padding-top: 30px;
+  border-top: 1px solid var(--line);
+}
+/* Near you: the next two days, the checks, and the two lists under them. */
+.digest {
+  --sand: #e0d08c;
+  --hot: #ff7b7b;
+}
+.digest header h2 {
+  display: inline-block;
+  margin-right: 18px;
+}
+.digest header .link {
+  margin: 0;
+}
+.digest .none {
+  margin-top: 16px;
+  color: #cdd6e6;
+}
+.digest .days,
+.digest .days + section {
+  margin-top: 38px;
+}
+.digest .ahead,
+.digest .terms li {
+  display: grid;
+  gap: 8px 24px;
+}
+.digest .ahead ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.digest .ahead li {
+  display: grid;
+  align-content: start;
+  padding-left: 9px;
+  border-left: 1px solid var(--line);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.digest .ahead span {
+  color: #cdd6e6;
+  overflow-wrap: anywhere;
+}
+.digest .ahead small {
+  font-size: 15px;
+  color: var(--soft);
+}
+.digest .terms {
+  margin-top: 18px;
+}
+.digest .terms li {
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid #2c3a57;
+}
+.digest .terms b {
+  display: block;
+  font-size: 17.5px;
+}
+.digest .terms b a {
+  color: inherit;
+  text-decoration-color: #5b6f92;
+}
+.digest .terms div > span {
+  font-size: 15.5px;
+  color: var(--soft);
+}
+.digest .term {
+  position: relative;
+  height: 32px;
+  background: linear-gradient(90deg, #2c3a57 1px, transparent 1px) 0 0 / 25% 100%;
+}
+.digest .term i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+}
+.digest .terms .term span {
+  position: absolute;
+  top: 0;
+  padding: 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 35px;
+  white-space: nowrap;
+  color: #cdd6e6;
+}
+.digest .terms .term .within {
+  color: #1a1405;
+}
+.digest .checks {
+  margin-top: 14px;
+}
+.digest .checks li {
+  display: grid;
+  gap: 2px 20px;
+  padding: 13px 0;
+  border-top: 1px solid #2c3a57;
+}
+.digest .checks .what {
+  display: block;
+  padding-left: 36px;
+  font-size: 15.5px;
+  color: var(--soft);
+}
+.digest .checks .say {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+}
+.digest .checks .say b {
+  font-size: 17.5px;
+  line-height: 1.4;
+}
+.digest .checks svg {
+  width: 24px;
+  height: 24px;
+}
+.digest .checks .more {
+  padding-left: 36px;
+  font-size: 15.5px;
+  color: #cdd6e6;
+}
+.digest .checks .alert b {
+  color: var(--warm);
+}
+.digest .checks .look b {
+  color: var(--sand);
+}
+.digest .checks .none {
+  margin: 0;
+}
+.digest .checks .none .say {
+  color: var(--soft);
+}
+.digest .even article {
+  padding: 15px 0;
+  border-top: 1px solid #2c3a57;
+}
+.digest .even h3 + .soft {
+  margin: 3px 0 14px;
+}
+.digest .even article h4 {
+  font-size: 17.5px;
+}
+.digest .even article h4 a {
+  color: inherit;
+  text-decoration: none;
+}
+.digest .even article h4 a:hover {
+  text-decoration: underline;
+}
+.digest .even article p {
+  margin: 4px 0 0;
+}
+.digest .ask {
+  max-width: 560px;
+}
+.digest .ask .btn {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  margin-top: 26px;
+  font-size: 17px;
+}
+.digest .ask label {
+  display: block;
+  margin: 24px 0 6px;
+  color: var(--soft);
+}
+.digest .ask input {
+  width: 100%;
+  height: 48px;
+  font-size: 17px;
+}
+.digest .ask > .soft {
+  margin-top: 24px;
+}
+.digest .towns {
+  margin-top: 8px;
+}
+.digest .towns button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid #2c3a57;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  text-align: left;
+}
+.digest .towns button:hover {
+  background: var(--raise);
+}
+.digest .towns b {
+  color: var(--text);
+}
+.digest .note {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14.5px;
+  color: var(--soft);
+}
+@container (min-width: 780px) {
+  .digest .cols {
+    grid-template-columns: minmax(0, 1fr) 310px;
+  }
+  .digest .even {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .digest .three {
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 40px 48px;
+  }
+  .digest .part {
+    grid-template-columns: 290px minmax(0, 1fr);
+  }
+  .digest .ahead,
+  .digest .terms li {
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+  .digest .checks li {
+    grid-template-columns: 210px minmax(0, 1fr) minmax(0, 1.3fr);
+    align-items: start;
+  }
+  .digest .checks .what,
+  .digest .checks .more {
+    padding: 1px 0 0;
+  }
+  .digest .net dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1180px) {
+  /* Details take the digest's place, with the map beside or behind them, until they're closed. */
+  .wide.has-insp .work {
+    visibility: hidden;
+  }
+  .wide.has-insp .stage {
+    visibility: visible;
+  }
+}
+@media (max-width: 900px) {
+  .wide .work {
+    inset: var(--top) 0 var(--navh);
+    height: auto;
+    border-radius: 0;
+    border-top: 0;
+    box-shadow: none;
+  }
+  .wide .body {
+    padding: 24px 18px 44px;
+  }
+  .digest h2 {
+    font-size: 31px;
+  }
+  .digest .intro {
+    font-size: 19px;
+  }
+  .digest .bar .seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    flex: 1 1 100%;
+  }
+  .digest .bar .seg button {
+    min-height: 44px;
+    border: 0;
+    box-shadow: 0 0 0 0.5px var(--line);
+  }
+  .digest .ahead li {
+    padding-left: 6px;
+    font-size: 14px;
+  }
+  .digest .ahead small {
+    font-size: 14px;
+  }
+  .digest .main .lead h4 {
+    font-size: 26px;
+  }
+  .digest .lead h4 {
+    font-size: 23px;
+  }
+  .nav button {
+    min-width: 0;
+  }
+}

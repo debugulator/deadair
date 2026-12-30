@@ -58,7 +58,7 @@ export function clean(v) {
     tabs: {
       digest: one(v.tabs?.digest, ["near", "top", "places", "changes"], "top"),
       countries: one(v.tabs?.countries, ["risk", "activity", "home"], "risk"),
-      feed: one(v.tabs?.feed, ["breaking", "news", "events", "odds"], "breaking"),
+      feed: one(v.tabs?.feed, ["breaking", "news", "trending", "events", "odds"], "breaking"),
       network: one(v.tabs?.network, ["quiet", "services"], "quiet"),
     },
     win: one(v.win, WINDOWS, 72),

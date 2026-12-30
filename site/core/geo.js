@@ -227,7 +227,9 @@ export function placeIn(cc, text) {
       const pre = text.slice(0, words[i].index);
       const post = text.slice(end);
       if (/^\s+Republic\b/i.test(post)) break;
-      const called = /^\s+(state|province|region|district|county|governorate|department)\b/i.test(post);
+      const called =
+        /^\s+(state|province|region|district|county|governorate|department)\b/i.test(post) ||
+        (n > 1 && /\s(state|province|region|district|county|governorate|department)$/i.test(raw));
       const sure = called || BEFORE.slice(0, 2).some(([re]) => re.test(pre)) || (!pre && /^:/.test(post));
       const spot = regions[cc]?.[k];
       const city = !spot && sure && byKey.get(k)?.find(p => p.cc === cc && p.kind === "city");
@@ -241,6 +243,7 @@ export function placeIn(cc, text) {
           sure,
           place: { name: `${titled(shared(k) ? k + " state" : k)}, ${ctry.get(cc).name}`, cc, lon, lat, rough: false },
         };
+      i += n - 1; // "Blue Nile state" isn't also "Nile state"
       break;
     }
   }

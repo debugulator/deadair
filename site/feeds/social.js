@@ -19,6 +19,7 @@ function headline(rec, outlet, url, time) {
     ? report({ text: cut(text, 280), url: /^https?:/.test(ext?.uri || "") ? ext.uri : url, outlet, time, live: true })
     : null;
 }
+const QUIET = 15 * 6e4;
 /** Loads recent headlines, then keeps a live connection open. */
 export async function headlines(onItems, onState) {
   const handles = Object.keys(OUTLETS);
@@ -57,8 +58,14 @@ export async function headlines(onItems, onState) {
   let wait = 1000;
   let cursor = 0;
   let host = 0;
+  let ws;
+  let heard = 0;
+  // A connection can die without saying so, for example after a laptop wakes up. Fifty newsrooms are never quiet for this long, so start a new one.
+  setInterval(() => {
+    if (ws?.readyState === 1 && Date.now() - heard > QUIET) ws.close();
+  }, 60000);
   const open = () => {
-    const ws = new WebSocket(
+    ws = new WebSocket(
       `wss://jetstream${1 + (host % 2)}.us-west.bsky.network/subscribe?wantedCollections=app.bsky.feed.post&${Object.keys(
         names,
       )
@@ -67,9 +74,11 @@ export async function headlines(onItems, onState) {
     );
     ws.onopen = () => {
       wait = 1000;
+      heard = Date.now();
       onState(true);
     };
     ws.onmessage = m => {
+      heard = Date.now();
       let d;
       try {
         d = JSON.parse(m.data);

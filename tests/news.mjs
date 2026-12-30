@@ -938,6 +938,74 @@ assert.throws(() => V.check({ us: { list: {} } }));
   let runs = 0;
   const f = memo(x => ++runs && x.length, undefined, 2);
   [f("a"), f("a"), f("bb"), f("ccc"), f("a")].forEach(Number);
-  assert.equal(runs, 4, "answers are remembered, and the oldest is dropped when full");
+  assert.equal(runs, 3, "answers are remembered");
+  ["d", "e", "f", "g", "bb"].map(f).forEach(Number);
+  assert.equal(runs, 8, "and ones that haven't been used for a while are forgotten");
+}
+/* A page left open for days keeps going */
+{
+  const { D } = await import("../site/core/state.js");
+  const { gather } = await import("../site/feeds/schedule.js");
+  D.reports.news = [];
+  let told = 0;
+  const arrived = gather(() => told++, 20);
+  const old = Date.now() - 7 * 864e5 + 50;
+  const one = (n, time = Date.now() - n * 1000) => ({ url: "u" + n, time });
+  arrived([one(0, old), one(1), one(1), one(2)], false);
+  assert.equal(D.reports.news.length, 3, "each headline once");
+  await new Promise(f => setTimeout(f, 80));
+  arrived([one(3)], true);
+  assert.deepEqual(D.reports.news.map(n => n.url), ["u3", "u2", "u1"], "last week's news goes, and the rest is oldest first"); // prettier-ignore
+  arrived(Array.from({ length: 30 }, (_, i) => one(i + 4)), false); // prettier-ignore
+  assert.equal(D.reports.news.length, 17, "never more than it can hold");
+  arrived([one(30)], false);
+  assert.equal(D.reports.news.length, 17, "what was let go doesn't come back");
+  arrived([one(-1)], true);
+  assert.equal(D.reports.news.at(-1).url, "u-1");
+  assert.equal(told, 5);
+}
+/* Speed. The slowest step has to stay quick enough for a phone, on a day with thousands of headlines. */
+{
+  const { stories } = await import("../site/intel/stories.js");
+  const { report } = await import("../site/core/text.js");
+  const { ctry } = await import("../site/core/geo.js");
+  let s = 11;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const word = n => [..."bdfglmnprtvz"][n % 12] + [..."aeiou"][n % 5] + [..."klmnprst"][n % 8] + [..."aeiou"][n % 7 % 5] + [..."dgkmnrt"][n % 7] + n.toString(36).replace(/\d/g, "q"); // prettier-ignore
+  const lands = [...ctry.values()].map(c => c.name);
+  const topics = Array.from({ length: 1500 }, () => [
+    lands[Math.floor(rnd() ** 2 * lands.length)],
+    ...Array.from({ length: 5 }, () => word(Math.floor(rnd() * 4000))),
+  ]);
+  const many = Array.from({ length: 3000 }, (_, i) =>
+    report({
+      text: "Flood " + topics[Math.floor(rnd() ** 1.8 * topics.length)].filter(() => rnd() < 0.8).join(" ") + " update",
+      url: "https://x.org/" + i,
+      outlet: "Outlet " + Math.floor(rnd() * 60),
+      time: now - rnd() * 80e6,
+      live: true,
+    }),
+  );
+  stories(many, { now }); // the first time also reads every sentence
+  const t = performance.now();
+  assert.ok(stories(many, { now }).length > 20);
+  const took = performance.now() - t;
+  assert.ok(took < 700, `grouping 3,000 headlines took ${Math.round(took)} ms`);
+}
+/* Busy moments: headlines are grouped once, and again a little later, not on every arrival */
+{
+  const { D } = await import("../site/core/state.js");
+  const { think } = await import("../site/intel/pipeline.js");
+  await new Promise(f => setTimeout(f, 1100));
+  D.markets = [];
+  const say = n => at("Reuters", n, `At least ${n} people killed in airstrike on Kharkiv, officials say`);
+  D.reports.news = [say(12)];
+  assert.equal(think(), 0);
+  D.reports.news = [say(12), say(13)];
+  const left = think();
+  assert.ok(left > 0 && left <= 1100, "put off, with the time to come back: " + left);
+  await new Promise(f => setTimeout(f, left + 20));
+  assert.equal(think(), 0);
+  assert.equal(D.stories.flatMap(x => x.items).length, 2, "nothing is missed");
 }
 console.log("All news checks passed");
