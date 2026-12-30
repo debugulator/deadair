@@ -10,10 +10,11 @@
     "lint": "eslint . && prettier --check .",
     "test": "node tests/unit.mjs && node tests/regions.mjs && node tests/news.mjs && node tests/digest.mjs",
     "test:browser": "node tests/browser.mjs",
+    "test:webkit": "node tests/webkit.mjs",
     "data": "node scripts/deaths.mjs && node scripts/blueprint.mjs && node scripts/travel.mjs",
     "format": "prettier --write .",
     "preload": "node scripts/preload.mjs",
-    "check": "npm run lint && npm test && npm run test:browser"
+    "check": "npm run lint && npm test && npm run test:browser && npm run test:webkit"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -19,7 +19,7 @@ export const readHash = () => {
   const day = h.match(/^digest(?::(top|places|changes))?$/);
   if (day) {
     S.section = "digest";
-    if (day[1]) S.tabs.digest = day[1];
+    S.tabs.digest = day[1] || "top"; // the plain address always means the first tab, whatever this visitor last used
   } else if (m) askHow = { r: m[1] || "", until: Date.now() + 20000 };
   else if (h.startsWith("s:") && Object.hasOwn(SECTIONS, h.slice(2))) {
     S.section = h.slice(2);

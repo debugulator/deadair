@@ -76,7 +76,7 @@ const srv = http
     });
   })
   .listen(0);
-const port = await new Promise(r => srv.on("listening", () => r(srv.address().port)));
+export const port = await new Promise(r => srv.on("listening", () => r(srv.address().port)));
 const N = Date.now();
 const H = 36e5;
 const iso = t => new Date(t).toISOString();
@@ -182,7 +182,7 @@ const js = o => ({
   headers: { "access-control-allow-origin": "*" },
   body: JSON.stringify(o),
 });
-function answer(u, m) {
+export function answer(u, m) {
   if (u.includes("getProfiles"))
     return js({ profiles: Object.entries(dids).map(([handle, did]) => ({ handle, did, displayName: handle })) });
   if (u.includes("2.5_day"))

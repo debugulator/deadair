@@ -1930,7 +1930,7 @@ dialog p + p {
 @media (max-width: 900px) {
   :root {
     --top: 54px;
-    --navh: calc(58px + env(safe-area-inset-bottom));
+    --navh: calc(57px + max(5px, env(safe-area-inset-bottom)));
     --sheet: 46dvh;
   }
   body {
@@ -1940,20 +1940,21 @@ dialog p + p {
     --sheet: 64px;
   }
   body[data-sheet="full"] {
-    --sheet: calc(100dvh - 54px - 58px - env(safe-area-inset-bottom) - 8px);
+    --sheet: calc(100dvh - var(--top) - var(--navh) - 8px);
   }
   .top {
     position: fixed;
     inset: 0 0 auto;
     height: var(--top);
     gap: 6px;
-    padding: 0 6px 0 10px;
+    padding: 0 6px 0 15px; /* so the logo's edge lines up with the text below */
   }
   .wordmark {
     display: none;
   }
   .mini {
     display: block;
+    margin-right: 4px;
   }
   .search {
     flex: 1;
@@ -2007,7 +2008,7 @@ dialog p + p {
     inset: auto 0 0;
     height: var(--navh);
     flex-direction: row;
-    padding: 4px 4px env(safe-area-inset-bottom);
+    padding: 5px 5px max(5px, env(safe-area-inset-bottom));
     border: 0;
     border-top: 1px solid var(--line);
     z-index: 22;
@@ -2015,10 +2016,11 @@ dialog p + p {
     overflow: visible;
   }
   .nav button {
-    flex: 1 1 auto; /* longer names get more room */
-    padding: 6px 0 4px;
+    flex: 1 1 0; /* equal widths, so the icons are evenly spaced */
+    justify-content: center;
+    padding: 5px 0 3px;
     gap: 3px;
-    font-size: 12.5px;
+    font-size: clamp(10.5px, 3.15vw, 12.5px); /* the longest name still fits on the narrowest phones */
   }
   .nav .desk {
     display: none;
@@ -2084,6 +2086,16 @@ dialog p + p {
   .icon {
     width: 44px;
     height: 44px;
+  }
+  .workhead .icon {
+    margin-right: -6px; /* the arrow and cross line up with the edge of the text */
+  }
+  .ihead .icon {
+    margin-right: -8px;
+  }
+  .ihead h2 {
+    align-self: center;
+    padding-top: 3px;
   }
   .mapbar {
     top: 10px;
@@ -2667,13 +2679,16 @@ h3 + .soe {
 }
 .digest .reach {
   display: flex;
+  flex-wrap: wrap;
+  white-space: nowrap;
   align-items: center;
   gap: 12px;
   margin-top: 10px;
   font-size: 15.5px;
 }
 .digest .reach .meter {
-  flex: 0 1 320px;
+  flex: 1 1 130px;
+  max-width: 320px;
   height: 8px;
 }
 .digest .main article ul,

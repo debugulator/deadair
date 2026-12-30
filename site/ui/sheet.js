@@ -20,7 +20,10 @@ export function draggable() {
     from.moved = e.clientY - from.y;
     if (Math.abs(from.moved) > 4) {
       document.body.classList.add("dragging");
-      document.body.style.setProperty("--sheet", Math.max(60, Math.min(innerHeight - 116, from.h - from.moved)) + "px");
+      document.body.style.setProperty(
+        "--sheet",
+        Math.max(60, Math.min(innerHeight - $("#nav").offsetHeight - 62, from.h - from.moved)) + "px",
+      );
     }
   });
   const end = () => {

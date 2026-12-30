@@ -131,6 +131,12 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     await p.click("#insp [data-do=close]");
     assert.match(p.url(), /#digest:places$/, "closing details brings its address back");
     await p.click("#body [data-val=changes]");
+    await p.evaluate(() => {
+      location.hash = "digest";
+    });
+    await p.waitForTimeout(300);
+    has(await text(p, "#body"), "Most covered"); // the plain link means the first tab, not the last one used
+    await p.click("#body [data-val=changes]");
     has(
       await text(p, "#body"),
       "Why they moved",
@@ -733,6 +739,41 @@ for (const [w, h] of [
       }),
     );
     assert.equal(names.join(""), "", "menu names fit on one line");
+    if (w < 901) {
+      const edge = await p.evaluate(() => {
+        const box = s => document.querySelector(s).getBoundingClientRect();
+        const nav = box("#nav");
+        const b = [...document.querySelectorAll("#nav button")]
+          .map(x => x.getBoundingClientRect())
+          .filter(x => x.width);
+        const mark = document.querySelector("#nav [aria-current]").getBoundingClientRect();
+        document.querySelector("#insp [data-do=close]").click();
+        return {
+          widths: Math.max(...b.map(x => x.width)) - Math.min(...b.map(x => x.width)),
+          above: mark.top - nav.top,
+          below: nav.bottom - mark.bottom,
+          logo: box(".mini path").left,
+          title: box("#worktitle").left,
+          arrow: innerWidth - box("#fold path").right,
+          list: innerWidth - box("#body .story").right,
+        };
+      });
+      assert.ok(edge.widths < 1, "menu buttons are the same width");
+      assert.ok(
+        Math.abs(edge.above - edge.below) <= 1.5,
+        `the highlight is centred: ${edge.above} above, ${edge.below} below`,
+      );
+      assert.ok(
+        Math.abs(edge.logo - edge.title) < 3,
+        `the logo starts where the text does: ${edge.logo}, ${edge.title}`,
+      );
+      assert.ok(
+        Math.abs(edge.arrow - edge.list) < 3,
+        `the arrow ends where the text does: ${edge.arrow}, ${edge.list}`,
+      );
+      await p.locator(".risk").first().click();
+      await p.waitForTimeout(300);
+    }
     if (w === 390) {
       await p.evaluate(() => {
         location.hash = "region:MEX-2711";

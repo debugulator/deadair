@@ -53,6 +53,8 @@ npm run check
 
 That runs the linter, the logic tests and the browser tests, the same as every deploy. `npm run format` fixes layout.
 
+On Linux with `webkit2gtk-driver` and `xvfb` installed, it also opens the site in WebKit, the engine every iPhone browser uses. Elsewhere that part skips itself.
+
 `npm run data` downloads the conflict deaths and tracker data, which a local copy otherwise lacks.
 
 ## Common changes
