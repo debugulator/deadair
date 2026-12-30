@@ -334,16 +334,18 @@ function changes(now) {
         f.over.map(e => row("event:" + e.id, `State of emergency in ${where(e)}`, `Lifted ${ago(e.declared.ended)}`)),
       )}
     </div>
-    <h3>Conflict reports per day</h3>
-    <p class="meta">From Wikipedia's daily log. Today isn't over yet.</p>
-    ${bars(
-      days.map((d, i) => ({
-        n: d.conflict,
-        name: i === 6 ? "Today" : wd(d.day),
-        long: i === 6 ? "Today so far" : wd(d.day),
-      })),
-      "Conflict reports per day",
-    )}
+    <section class="daily">
+      <h3>Conflict reports per day</h3>
+      <p class="meta">From Wikipedia's daily log. Today isn't over yet.</p>
+      ${bars(
+        days.map((d, i) => ({
+          n: d.conflict,
+          name: i === 6 ? "Today" : wd(d.day),
+          long: i === 6 ? "Today so far" : wd(d.day),
+        })),
+        "Conflict reports per day",
+      )}
+    </section>
     <p class="note">
       Changes leave out live headlines and official weather warnings, because yesterday’s can’t be looked up to
       compare.${still.length ? " Thin lines are countries rated severe that barely moved." : ""} Stories are new for 12

@@ -660,3 +660,6 @@
     min-width: 0;
   }
 }
+.digest .daily {
+  margin-top: 36px;
+}

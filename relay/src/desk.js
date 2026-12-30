@@ -1,6 +1,7 @@
 // Keeps one copy of every group for everybody. Each source is asked once, however many people are looking, and its last good copy covers for it when it stops answering.
 const MOST = 12e6; // characters. In a bad storm, Switzerland alone sends more than four million
 const AT_ONCE = 5;
+const PATIENCE = 25000; // milliseconds. The longest lists take a while to arrive, and nobody waits for them, because the last copy is sent meanwhile
 
 export class Desk {
   /** store has get(key) and put(key, value). get is fetch. */
@@ -55,7 +56,7 @@ export class Desk {
         "user-agent": "DeadAir/1.0 (+https://deadair.radiozaza.com)",
         accept: "application/json, application/xml, text/xml, */*;q=0.5",
       },
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(PATIENCE),
     });
     if (!r.ok) throw new Error("answered " + r.status);
     if (+r.headers.get("content-length") > MOST) throw new Error("too large");
