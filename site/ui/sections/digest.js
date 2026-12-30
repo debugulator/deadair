@@ -341,14 +341,14 @@ export function digest() {
   const now = Date.now();
   const all = Object.values(HEALTH);
   const good = all.filter(h => h.state === "good").length;
-  const wait = all.some(h => h.state === "wait");
+  const wait = !all.length || all.some(h => h.state === "wait"); // at first, no feed has been set up yet
   const t = new Date(now);
   return html`<div class="digest">
     <header>
       <h2>${t.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</h2>
       <p class="soft">
-        The past 24 hours, as of ${t.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}. ${good} of
-        ${all.length} feeds ${wait ? "so far, so numbers may still shift" : "answered"}.
+        The past 24 hours, as of ${t.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.
+        ${all.length ? `${good} of ${all.length} feeds ${wait ? "so far, so numbers may still shift" : "answered"}.` : ""}
       </p>
       <div class="bar">
         ${seg(

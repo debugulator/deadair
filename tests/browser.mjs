@@ -647,6 +647,27 @@ for (const [w, h] of [
       });
       await p.waitForTimeout(1500);
       assert.ok(!(await p.locator("#splash").isVisible()));
+      const first = await p.evaluate(async () => {
+        const { HEALTH } = await import("/core/state.js");
+        const { paint } = await import("/ui/paint.js");
+        const { section } = await import("/ui/actions.js");
+        const { D } = await import("/core/state.js");
+        const was = [{ ...HEALTH }, D.ratings, D.stories];
+        for (const k in HEALTH) delete HEALTH[k];
+        D.ratings = [];
+        D.stories = [];
+        section("digest");
+        const said = document.querySelector("#body").innerText;
+        Object.assign(HEALTH, was[0]);
+        [D.ratings, D.stories] = was.slice(1);
+        paint();
+        return said;
+      });
+      has(first, "Reading the feeds.");
+      assert.ok(
+        !/can't be reached|0 of 0/.test(first),
+        "the digest doesn't report a failure before it has asked anyone",
+      );
       assert.deepEqual(errs, []);
     });
   await b.close();
