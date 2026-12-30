@@ -3,7 +3,7 @@ import { memo } from "../core/memo.js";
 import { mentions, ctry } from "../core/geo.js";
 
 // Armed groups that aren't governments: name | pattern | country they're based in | longitude | latitude
-export const GROUPS = `Houthis|houthis?|YE|44|15.6
+const GROUPS = `Houthis|houthis?|YE|44|15.6
 Hezbollah|hezbollah|LB|35.6|33.5
 Hamas|hamas|PS|34.4|31.4
 Islamic State|islamic state|isis|isil|SY|40|35

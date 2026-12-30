@@ -625,4 +625,34 @@ assert.deepEqual(found, ["Táchira, Venezuela", "Venezuela"]);
     .filter(x => x && !/^(@|\(|\.digest|\.wide|\.nav)/.test(x));
   assert.deepEqual(loose, []);
 }
+// No two files import each other, directly or in a longer loop.
+{
+  const files = fs.readdirSync(site, { recursive: true }).filter(f => f.endsWith(".js") && !f.startsWith("vendor"));
+  const uses = Object.fromEntries(
+    files.map(f => [
+      f,
+      [...fs.readFileSync(new URL(f, site), "utf8").matchAll(/from "(\.[^"]+\.js)"/g)].map(m =>
+        new URL(m[1], new URL(f, site)).pathname.slice(site.pathname.length),
+      ),
+    ]),
+  );
+  const done = new Set();
+  const walk = (f, path) => {
+    assert.ok(!path.includes(f), "import loop: " + [...path.slice(path.indexOf(f)), f].join(" > "));
+    if (done.has(f)) return;
+    uses[f].forEach(g => walk(g, [...path, f]));
+    done.add(f);
+  };
+  files.forEach(f => walk(f, []));
+}
+// A feed that failed once is asked again soon. One that keeps failing is left alone for longer and longer.
+{
+  const { wait } = await import(new URL("core/state.js", site));
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5, 6, 9, 50].map(n => wait(300, n)),
+    [300, 40, 80, 160, 300, 600, 900, 1800, 1800],
+  );
+  assert.equal(wait(60, 1), 40);
+  assert.equal(wait(21600, 50), 21600, "a slow feed never gets faster by failing");
+}
 console.log("All checks passed");

@@ -10,7 +10,7 @@ let loading = null;
 
 // A few specks, such as districts of Nauru, are too small to survive simplifying. They keep a name and a spot, but no outline.
 /** Undo TopoJSON's packing: borders shared by two places are stored once, as small steps on a grid. */
-export function unpack(topo) {
+function unpack(topo) {
   const {
     scale: [sx, sy],
     translate: [tx, ty],

@@ -43,7 +43,11 @@ export default [
       ],
     },
   },
-  { files: ["site/**/*.js"], languageOptions: { globals: globals.browser } },
+  {
+    files: ["site/**/*.js"],
+    languageOptions: { globals: globals.browser },
+    rules: { complexity: ["error", 36], "max-depth": ["error", 5] }, // when one trips, split the function instead of raising the number
+  },
   { files: ["site/sw.js"], languageOptions: { globals: globals.serviceworker } },
   { files: ["site/core/html.js"], rules: { "no-restricted-syntax": "off" } },
   {

@@ -217,6 +217,12 @@ function inside(x, y, ring) {
   }
   return c;
 }
+/** A spot as the map wants it. */
+export const pt = (o, properties) => ({
+  type: "Feature",
+  geometry: { type: "Point", coordinates: [o.lon, o.lat] },
+  properties,
+});
 /** Country code at a point, or null at sea. */
 export function ccAt(lon, lat) {
   for (const f of countries.features) {

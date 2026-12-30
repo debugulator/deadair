@@ -216,13 +216,19 @@ const SAYS = {
   "merit-nt": "less background traffic than usual",
 };
 const entity = Object.assign(Object.create(null), store.get("ioda-places", {}));
-// This server drops the odd request, so ask up to three times.
+// This server drops the odd request, so ask up to three times. Once it has refused all three, ask once at a time until it answers again.
+let tries = 3;
 async function askIoda(path) {
   for (let i = 1; ; i++)
     try {
-      return (await getJSON(IODA + path)).data || [];
+      const { data } = await getJSON(IODA + path);
+      tries = 3;
+      return data || [];
     } catch (e) {
-      if (i === 3) throw e;
+      if (i >= tries) {
+        tries = 1;
+        throw e;
+      }
       await new Promise(f => setTimeout(f, 700 * i));
     }
 }
@@ -316,7 +322,7 @@ export async function regionSignal(code) {
   };
   return { pings: line("ping-slash24"), routes: line("bgp") };
 }
-export async function gcp() {
+async function gcp() {
   const d = await getJSON("https://status.cloud.google.com/incidents.json");
   return d
     .filter(i => !i.end)

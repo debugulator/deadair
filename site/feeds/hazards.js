@@ -108,7 +108,7 @@ async function eonet() {
       ];
     });
 }
-export function middle(g) {
+function middle(g) {
   const pts = g.type === "Polygon" ? g.coordinates[0] : g.coordinates.flatMap(p => p[0]);
   return pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
 }

@@ -63,7 +63,7 @@ const SHORT =
   /^(bit\.ly|dlvr\.it|youtu\.be|(?:m\.)?youtube\.com|share\.google|reddit\.com|t\.co|buff\.ly|ow\.ly|trib\.al|x\.com|twitter\.com|facebook\.com|instagram\.com|(?:share\.)?newsbreak\.com|news\.google\.com|msn\.com|(?:news\.)?yahoo\.com|lnkd\.in|flip\.it|tiktok\.com)$/;
 const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 /** The state or province a headline is about. The first one named wins, so "Kansas joins Missouri" is about Kansas. */
-export function stateOf(text) {
+function stateOf(text) {
   const t = text.replace(
     /\b(Kansas City|New York Times|Washington Post|Washington,? D\.?C\.?|Lake Ontario|Virginia Beach)\b/g,
     " ",
@@ -85,7 +85,7 @@ const causeOf = (...texts) => {
   return ["other", null, "", "incident"];
 };
 /** An end date given in words, such as "in effect through March 31". */
-export function untilOf(text, since) {
+function untilOf(text, since) {
   const m =
     /\b(?:emergency|order|effect|declaration|remains?)\b[^.]{0,80}\b(?:through|until|expires?(?: on)?|expiring)\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\.?\s+(\d{1,2})(?:,?\s+(20\d\d))?/i.exec(
       text,

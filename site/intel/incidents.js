@@ -28,7 +28,7 @@ const FAMILY = { foreign: 2, strike: 2, seize: 2, armed: 1, tension: 0 }; // kin
 
 const family = r => (r.kind === "conflict" || r.kind === "incident" ? r.kind : disasterCat(r.text));
 /** What kind of event one report describes, as a key of RULES.kinds. */
-export function kindOf(r, cat = family(r)) {
+function kindOf(r, cat = family(r)) {
   let k = known.get(r);
   if (!k) known.set(r, (k = work(r, cat)));
   return k;

@@ -69,7 +69,7 @@ export const blueprint = async () => {
 };
 
 /** Travel warning levels from the US and Canada, with anything malformed left out. */
-export function cleanTravel(d) {
+function cleanTravel(d) {
   const fit = (p, ok) =>
     p && /^\d{4}-\d\d-\d\d$/.test(p.made)
       ? {

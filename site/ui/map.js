@@ -18,11 +18,6 @@ export let ready = false;
 let popup;
 let open = () => {};
 const setData = (id, features) => map.getSource(id)?.setData({ type: "FeatureCollection", features });
-export const pt = (o, properties) => ({
-  type: "Feature",
-  geometry: { type: "Point", coordinates: [o.lon, o.lat] },
-  properties,
-});
 const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
 export const phone = () => innerWidth <= 900;
 const HOT = ["events", "chokes", "plants", "check", "blot-rings", "regions", "pops", "tips", "arcs"];
@@ -165,7 +160,7 @@ export function paintMap() {
     "events",
     on("events")
       ? shown().map(e =>
-          pt(e, {
+          geo.pt(e, {
             id: e.id,
             icon: `${e.cat}-${e.sev}`,
             o: e.sev * 10 + (e.cat === "conflict" ? 5 : 0),
@@ -180,7 +175,7 @@ export function paintMap() {
       key,
       live && on(key)
         ? D[key].map(r =>
-            pt(r, {
+            geo.pt(r, {
               id: r.id,
               state: r.state,
               title: `${r.net}, ${r.name}`,
@@ -198,7 +193,7 @@ export function paintMap() {
       ? D.quiet
           .filter(q => live || q.since <= now())
           .map(q =>
-            pt(q, {
+            geo.pt(q, {
               id: q.id,
               title: q.name + " has gone quiet",
               sub: q.signals[0].says,
@@ -208,7 +203,7 @@ export function paintMap() {
           )
       : [],
   );
-  setData("check", D.check ? D.check.map(c => pt(c, { ...c, title: c.name, sub: c.words })) : []);
+  setData("check", D.check ? D.check.map(c => geo.pt(c, { ...c, title: c.name, sub: c.words })) : []);
   const risky = new Set(D.near.map(n => n.plant.id));
   setData(
     "plants",
@@ -216,7 +211,7 @@ export function paintMap() {
       ? D.plants
           .filter(p => on("plants") || risky.has(p.id))
           .map(p =>
-            pt(p, {
+            geo.pt(p, {
               id: p.id,
               icon: risky.has(p.id) ? "plant-1" : "plant-0",
               o: risky.has(p.id) ? 1 : 0,
@@ -230,7 +225,7 @@ export function paintMap() {
     "chokes",
     on("chokes")
       ? D.chokes.map(c =>
-          pt(c, {
+          geo.pt(c, {
             id: c.name,
             icon: "choke-" + c.sev,
             title: c.name,
@@ -294,7 +289,7 @@ export function paintMap() {
       ? [{ type: "Feature", geometry: { type: "MultiPolygon", coordinates: focus.area.polygons }, properties: {} }]
       : [],
   );
-  setData("picked", focus?.at ? [pt(focus.at, {})] : []);
+  setData("picked", focus?.at ? [geo.pt(focus.at, {})] : []);
   setData(
     "track",
     focus?.track
@@ -419,7 +414,7 @@ function paintAreas(cut) {
     map.getSource("areas").setData(all);
     map.getSource("area-names").setData({
       type: "FeatureCollection",
-      features: areas.map(a => pt(a, { cc: a.cc, name: a.name, one: alone(a) })),
+      features: areas.map(a => geo.pt(a, { cc: a.cc, name: a.name, one: alone(a) })),
     });
   }
   const mine = ["in", ["get", "cc"], ["literal", [...cut.split]]];

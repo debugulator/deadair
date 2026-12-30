@@ -15,7 +15,7 @@ const wiki = page =>
     return readPage(d.parse.text);
   });
 const MONTHS = "January February March April May June July August September October November December".split(" ");
-export function parseCurrentEvents(doc, day) {
+function parseCurrentEvents(doc, day) {
   const out = [];
   let section = "";
   for (const el of doc.querySelector(".current-events-content")?.children || []) {
@@ -58,7 +58,7 @@ export function parseCurrentEvents(doc, day) {
   return out;
 }
 /** The portal page shows a week: [[midnight UTC, that day's box], ...] */
-export const splitDays = doc =>
+const splitDays = doc =>
   [...doc.querySelectorAll(".current-events-content")]
     .map(c => {
       const box = c.parentElement;

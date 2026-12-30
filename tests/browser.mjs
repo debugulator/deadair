@@ -519,6 +519,40 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     ]);
   });
   await step("hostile text and scripts are stopped", async () => {
+    await p.evaluate(async () => {
+      const { D } = await import("/core/state.js");
+      const { paint } = await import("/ui/paint.js");
+      const bad = "<img src=x onerror=window.__w=1>\"'><script>window.__w=1</script>";
+      const was = { ...D };
+      D.stories = [
+        {
+          ...D.stories[0],
+          id: bad,
+          title: bad,
+          outlets: [bad, "B"],
+          items: [{ text: bad + bad + bad, outlet: bad, time: Date.now() }],
+        },
+      ];
+      D.quiet = [{ ...D.quiet[0], id: bad, name: bad }];
+      D.markets = [{ ...D.markets[0], title: bad, day: 0.4 }];
+      D.services = [{ name: bad, level: "major", words: bad, url: "javascript:alert(1)" }];
+      D.ratings = D.ratings.map(r => ({
+        ...r,
+        name: bad,
+        change: 9,
+        moves: [{ part: "conflict", by: 9, items: [{ why: bad, by: 9, fresh: true }] }],
+      }));
+      for (const tab of ["", ":places", ":changes"]) {
+        location.hash = "digest" + tab;
+        await new Promise(f => setTimeout(f, 200));
+        paint();
+        window.__seen = (window.__seen || 0) + document.querySelector("#body").innerText.includes("<img src=x onerror");
+      }
+      Object.assign(D, was);
+      location.hash = "s:overview";
+      paint();
+    });
+    assert.equal(await p.evaluate(() => window.__seen), 3, "hostile text is shown as plain words in every digest tab");
     assert.equal(
       await p.evaluate(() => {
         try {

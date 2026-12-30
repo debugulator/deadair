@@ -18,7 +18,7 @@ const cap = (n, max) => Math.min(max, n);
 const days = t => Math.max(0.25, (t - Date.now()) / DAY);
 
 /** A chance over any period, restated as the chance over the next 30 days, so short and long bets compare fairly. */
-export const monthly = m => 1 - (1 - Math.min(0.995, m.p)) ** (30 / Math.min(365, Math.max(10, days(m.end))));
+const monthly = m => 1 - (1 - Math.min(0.995, m.p)) ** (30 / Math.min(365, Math.max(10, days(m.end))));
 
 /** Names the long-running conflict instead of saying "at war", because the source list also covers cartel and gang violence. */
 export function standing({ tier, names = [] }) {
@@ -266,83 +266,105 @@ export const end = s => (/[.?!…]$/.test(s) ? s : s + ".");
 const list = a => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a.at(-1));
 const pct = p => (p < 0.01 ? "under 1%" : p > 0.99 ? "over 99%" : Math.round(p * 100) + "%");
 export { pct };
-/** The points a person would want first, each with something to open. */
-export function brief(
-  { ratings, events, quiet, markets, near: atRisk = [], advice = {}, home = [] },
-  now = Date.now(),
-) {
-  const out = [];
-  const say = (text, go) => out.push({ text, go });
-  const severe = ratings.filter(r => r.level.sev === 3);
-  const up = ratings.filter(r => r.change >= 8 && r.level.sev > 0).sort((a, b) => b.change - a.change);
-  if (up[0])
-    say(
-      `${up[0].name} is rising fastest, up ${up[0].change} points in a day to ${up[0].score}. ${because(up[0])}`.trim(),
-      { cc: up[0].cc },
+const SHAKY = { quake: "a strong earthquake", storm: "a storm", flood: "a flood", conflict: "conflict" };
+/** The points a person would want first. Each rule gives [text, what it opens], or nothing. */
+const POINTS = [
+  function rising({ ratings }) {
+    const [r] = ratings.filter(x => x.change >= 8 && x.level.sev > 0).sort((a, b) => b.change - a.change);
+    return (
+      r && [
+        `${r.name} is rising fastest, up ${r.change} points in a day to ${r.score}. ${because(r)}`.trim(),
+        { cc: r.cc },
+      ]
     );
-  if (severe.length)
-    say(
-      `${severe.length === 1 ? "One country is" : severe.length + " countries are"} rated severe: ${list(
-        severe
-          .slice(0, 5)
-          .map(r => r.name)
-          .concat(severe.length > 5 ? [`${severe.length - 5} more`] : []),
-      )}.`,
-      { cc: severe[0].cc },
+  },
+  function severe({ ratings }) {
+    const l = ratings.filter(r => r.level.sev === 3);
+    const names = l.slice(0, 5).map(r => r.name);
+    if (l.length > 5) names.push(`${l.length - 5} more`);
+    return (
+      l.length && [
+        `${l.length === 1 ? "One country is" : l.length + " countries are"} rated severe: ${list(names)}.`,
+        { cc: l[0].cc },
+      ]
     );
-  const h = home.find(c => c.kinds.length >= 2 && now - c.last < 3 * DAY);
-  if (h)
-    say(
-      `${h.name}'s government is showing ${h.kinds.length} of 5 warning signs at home: ${list(h.kinds.map(k => SIGNS[k].name.toLowerCase()))}.`,
-      { cc: h.cc },
+  },
+  function home({ home = [] }, now) {
+    const h = home.find(c => c.kinds.length >= 2 && now - c.last < 3 * DAY);
+    return (
+      h && [
+        `${h.name}'s government is showing ${h.kinds.length} of 5 warning signs at home: ${list(h.kinds.map(k => SIGNS[k].name.toLowerCase()))}.`,
+        { cc: h.cc },
+      ]
     );
-  const worst = events
-    .filter(e => e.items)
-    .flatMap(e => e.items.map(i => ({ i, e })))
-    .filter(({ i }) => now - i.time < 2 * DAY && i.deaths >= 5)
-    .sort((a, b) => b.i.deaths - a.i.deaths)[0];
-  if (worst)
-    say(
-      `Deadliest report in two days: ${worst.i.text.length > 150 ? worst.i.text.slice(0, 149).replace(/\s+\S*$/, "") + "…" : worst.i.text}`,
-      { id: worst.e.id },
+  },
+  function deadliest({ events }, now) {
+    const [w] = events
+      .filter(e => e.items)
+      .flatMap(e => e.items.map(i => ({ i, e })))
+      .filter(({ i }) => now - i.time < 2 * DAY && i.deaths >= 5)
+      .sort((a, b) => b.i.deaths - a.i.deaths);
+    if (!w) return null;
+    const t = w.i.text.length > 150 ? w.i.text.slice(0, 149).replace(/\s+\S*$/, "") + "…" : w.i.text;
+    return [`Deadliest report in two days: ${t}`, { id: w.e.id }];
+  },
+  function quake({ events }, now) {
+    const [q] = events.filter(e => e.cat === "quake" && e.mag && now - e.time < DAY).sort((a, b) => b.mag - a.mag);
+    return q && [`Strongest earthquake today: magnitude ${q.mag.toFixed(1)}, ${q.place}.`, { id: q.id }];
+  },
+  function storms({ events }) {
+    const l = events.filter(e => e.cat === "storm" && e.ongoing && !e.declared); // a state of emergency over a storm isn't a tropical storm
+    return (
+      l.length && [
+        `${l.length === 1 ? "One tropical storm is" : l.length + " tropical storms are"} active: ${list(l.slice(0, 3).map(s => s.title.replace(/^Tropical Cyclone /i, "")))}.`,
+        { id: l[0].id },
+      ]
     );
-  const quake = events.filter(e => e.cat === "quake" && e.mag && now - e.time < DAY).sort((a, b) => b.mag - a.mag)[0];
-  const storms = events.filter(e => e.cat === "storm" && e.ongoing && !e.declared); // a state of emergency over a storm isn't a tropical storm
-  if (quake) say(`Strongest earthquake today: magnitude ${quake.mag.toFixed(1)}, ${quake.place}.`, { id: quake.id });
-  if (storms.length)
-    say(
-      `${storms.length === 1 ? "One tropical storm is" : storms.length + " tropical storms are"} active: ${list(storms.slice(0, 3).map(s => s.title.replace(/^Tropical Cyclone /i, "")))}.`,
-      { id: storms[0].id },
+  },
+  function quiet({ quiet }) {
+    const l = quiet.filter(x => !x.known);
+    const odd = l.find(x => !x.causes.length);
+    return (
+      l.length && [
+        `${l.length === 1 ? "One place has" : l.length + " places have"} gone quiet online.${odd ? ` ${odd.name} has no reported cause.` : ""}`,
+        { id: (odd || l[0]).id },
+      ]
     );
-  const q = quiet.filter(x => !x.known);
-  const odd = q.find(x => !x.causes.length);
-  if (q.length)
-    say(
-      `${q.length === 1 ? "One place has" : q.length + " places have"} gone quiet online.${odd ? ` ${odd.name} has no reported cause.` : ""}`,
-      { id: (odd || q[0]).id },
+  },
+  function nuclear({ near = [] }) {
+    const [p] = near;
+    if (!p) return null;
+    const [h] = p.hits;
+    const more = near.length - 1;
+    return [
+      `${p.plant.name} nuclear plant: ${h ? `${SHAKY[h.e.cat]} reported ${h.d} km away` : "the internet nearby has gone quiet"}.${more ? ` ${more} more ${more === 1 ? "plant has" : "plants have"} danger nearby.` : ""}`,
+      { plant: p.plant.id },
+    ];
+  },
+  function travel({ advice = {} }, now) {
+    const [w] = Object.values(advice)
+      .filter(a => a.level >= 3 && now - a.changed < 2 * DAY)
+      .sort((a, b) => b.changed - a.changed);
+    return (
+      w && [`The UK changed its travel warning for ${ctry.get(w.cc)?.name}: ${end(w.note || w.words[0])}`, { cc: w.cc }]
     );
-  if (atRisk.length)
-    say(
-      `${atRisk[0].plant.name} nuclear plant: ${atRisk[0].hits[0] ? `${atRisk[0].hits[0].e.cat === "conflict" ? "conflict" : "a " + { quake: "strong earthquake", storm: "storm", flood: "flood" }[atRisk[0].hits[0].e.cat]} reported ${atRisk[0].hits[0].d} km away` : "the internet nearby has gone quiet"}.${atRisk.length > 1 ? ` ${atRisk.length - 1} more ${atRisk.length === 2 ? "plant has" : "plants have"} danger nearby.` : ""}`,
-      { plant: atRisk[0].plant.id },
+  },
+  function odds({ markets }) {
+    const [m] = markets
+      .filter(x => Math.abs(x.day) >= 0.03)
+      .sort((a, b) => Math.abs(b.day) * Math.log(b.vol) - Math.abs(a.day) * Math.log(a.vol));
+    return (
+      m && [
+        `Biggest market move: “${m.title}” is ${m.day > 0 ? "up" : "down"} ${Math.round(Math.abs(m.day) * 100)} points in a day to ${pct(m.p)}.`,
+        { tab: "markets" },
+      ]
     );
-  const warned = Object.values(advice)
-    .filter(a => a.level >= 3 && now - a.changed < 2 * DAY)
-    .sort((a, b) => b.changed - a.changed)[0];
-  if (warned)
-    say(`The UK changed its travel warning for ${ctry.get(warned.cc)?.name}: ${end(warned.note || warned.words[0])}`, {
-      cc: warned.cc,
-    });
-  const move = markets
-    .filter(m => Math.abs(m.day) >= 0.03)
-    .sort((a, b) => Math.abs(b.day) * Math.log(b.vol) - Math.abs(a.day) * Math.log(a.vol))[0];
-  if (move)
-    say(
-      `Biggest market move: “${move.title}” is ${move.day > 0 ? "up" : "down"} ${Math.round(Math.abs(move.day) * 100)} points in a day to ${pct(move.p)}.`,
-      { tab: "markets" },
-    );
-  return out;
-}
+  },
+];
+export const brief = (data, now = Date.now()) =>
+  POINTS.map(rule => rule(data, now))
+    .filter(Boolean)
+    .map(([text, go]) => ({ text, go }));
 
 /** Reports logged per day for the last seven days, oldest first. Uses only the daily log, whose coverage is steady. */
 export function perDay(reports, now = Date.now()) {

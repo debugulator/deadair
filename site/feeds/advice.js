@@ -4,7 +4,7 @@ import { countryByName } from "../core/geo.js";
 import { getJSON } from "./http.js";
 
 /* ---------- Official travel warnings, from the UK Foreign Office ---------- */
-export const ADVICE = {
+const ADVICE = {
   avoid_all_travel_to_whole_country: [4, "Avoid all travel"],
   avoid_all_but_essential_travel_to_whole_country: [3, "Avoid all but essential travel"],
   avoid_all_travel_to_parts: [2, "Avoid all travel to parts of the country"],

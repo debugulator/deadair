@@ -10,7 +10,7 @@ import { ctry } from "../core/geo.js";
 import { standing } from "../intel/stories.js";
 import { describe, backing, naming, supporters } from "../intel/incidents.js";
 
-export const EXT = "noopener noreferrer";
+const EXT = "noopener noreferrer";
 export const glyph = c =>
   html`<svg class="g${CATS[c].fill ? " f" : ""}" viewBox="0 0 24 24" aria-hidden="true">
     <path d="${CATS[c].d}" />
@@ -178,7 +178,7 @@ export const quietRow = q =>
     ${q.known ? html`<p class="meta">${q.known}</p>` : q.causes.length ? html`<p class="why">Possibly: ${q.causes[0].e.title}, ${when(q.causes[0].e)}</p>` : html`<p class="why none">Nothing reported nearby yet</p>`}
   </button>`;
 /** The five warning signs as a ladder: which are reported and which aren't. */
-export const ladder = h =>
+const ladder = h =>
   html`<div class="ladder" role="img" aria-label="${h.kinds.length} of 5 warning signs">
     ${Object.entries(SIGNS).map(([k, s]) => html`<i class="${h.signs[k] ? "on" : ""}" title="${s.name}"></i>`)}
   </div>`;

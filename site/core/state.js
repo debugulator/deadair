@@ -23,7 +23,7 @@ const some = (v, allowed, d) => (Array.isArray(v) ? [...new Set(v)].filter(x => 
 const one = (v, allowed, d) => (allowed.includes(v) ? v : d);
 const yes = (v, d) => (typeof v === "boolean" ? v : d);
 const str = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
-export const cleanCase = v =>
+const cleanCase = v =>
   (Array.isArray(v) ? v : [])
     .filter(x => x && typeof x === "object")
     .slice(0, 200)
@@ -124,6 +124,9 @@ export const emit = (name, x) =>
     }
   });
 
+/** Seconds until a feed is asked again. After one failure it's soon, in case that was a blip. A source that keeps failing is asked less and less, down to every half hour, so it can recover. */
+export const wait = (every, fails) =>
+  !fails ? every : fails <= 4 ? Math.min(every, 20 * 2 ** fails) : Math.max(every, Math.min(1800, every * (fails - 3)));
 export const HEALTH = {};
 export function feed(id, name, every, run, whenHidden = true) {
   HEALTH[id] = { name, state: "wait", every };
@@ -143,7 +146,7 @@ export function feed(id, name, every, run, whenHidden = true) {
     }
     emit("health");
     emit("data");
-    setTimeout(go, (fails ? Math.min(every, 20 * 2 ** fails) : every) * (950 + Math.random() * 100));
+    setTimeout(go, wait(every, fails) * (950 + Math.random() * 100));
   };
   go();
 }

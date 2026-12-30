@@ -87,6 +87,11 @@ export function openRef(r, { move = true } = {}) {
   document.body.classList.add("has-insp");
   draw();
   el.scrollTop = 0;
+  if (v.until)
+    v.until().then(
+      () => ref === r && openRef(r, { move }),
+      () => {},
+    );
   if (move && v.frame) frame(...v.frame);
   else if (move && v.fly) fly(...v.fly);
   paintMap();

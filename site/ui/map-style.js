@@ -1,7 +1,6 @@
 // How the map looks: symbols drawn in code, colours and layers.
 import { CATS, SEV } from "../config.js";
 import * as geo from "../core/geo.js";
-import { pt } from "./map.js";
 
 const none = { type: "FeatureCollection", features: [] };
 const INK = "#141d30";
@@ -143,7 +142,7 @@ export function style() {
           type: "FeatureCollection",
           features: geo.countries.features
             .filter(f => f.properties.pop > 0)
-            .map(f => pt(f.properties, { name: f.properties.short, pop: f.properties.pop })),
+            .map(f => geo.pt(f.properties, { name: f.properties.short, pop: f.properties.pop })),
         },
       },
       seas: { type: "geojson", data: new URL("data/seas.json", document.baseURI).href },
