@@ -14,8 +14,8 @@ const has = c => {
     return false;
   }
 };
-const MINI = "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser";
-if (!has("WebKitWebDriver") || !has("Xvfb") || !fs.existsSync(MINI)) {
+const [MINI] = fs.globSync("/usr/{lib,libexec}/{*/,}webkit*/MiniBrowser"); // where it lives depends on the Ubuntu version
+if (!has("WebKitWebDriver") || !has("Xvfb") || !MINI) {
   console.log("skipped: WebKit isn't installed here");
   process.exit(0);
 }

@@ -41,7 +41,9 @@ jobs:
       - name: Test in a real browser
         run: npm run test:browser
       - name: Get WebKit, the engine iPhones use
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends webkit2gtk-driver xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb webkitgtk-webdriver || sudo apt-get install -y -qq xvfb webkit2gtk-driver # the name depends on the Ubuntu version
         continue-on-error: true # if the package server is down, the next step skips itself
       - name: Test in WebKit
         run: npm run test:webkit
