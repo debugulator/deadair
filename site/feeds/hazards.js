@@ -108,7 +108,8 @@ async function eonet() {
       ];
     });
 }
-function middle(g) {
+/** Roughly the middle of a shape. */
+export function middle(g) {
   const pts = g.type === "Polygon" ? g.coordinates[0] : g.coordinates.flatMap(p => p[0]);
   return pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
 }
@@ -143,6 +144,7 @@ async function nws() {
         {
           id: "nws:" + p.id,
           src: "US National Weather Service",
+          warning: true,
           cat: CIVIL.includes(p.event) ? "incident" : "weather",
           sev: /tornado warning|tsunami warning|flash flood warning/i.test(p.event) || GRAVEST.test(p.event) ? 3 : 2,
           title: p.event,
@@ -223,6 +225,7 @@ export async function canadaWeather() {
         {
           id: "eccc:" + f.id,
           src: "Environment Canada",
+          warning: true,
           cat: "weather",
           sev: i ? 3 : 2,
           title: name[0].toUpperCase() + name.slice(1),

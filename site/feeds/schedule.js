@@ -1,6 +1,7 @@
 // Which feeds run and how often. Each one puts what it reads into D, and a failed one keeps its last good copy.
 import { S, D, HEALTH, feed, store, emit } from "../core/state.js";
 import { EVENT_FEEDS, canadaWeather, bcEvacuations } from "./hazards.js";
+import { EUROPE } from "./europe.js";
 import { wars, rising } from "./wikipedia.js";
 import { headlines, shared, trends, pizza, chatter } from "./social.js";
 import { markets } from "./markets.js";
@@ -149,6 +150,17 @@ export function startFeeds(changed) {
   feed("eccc", "Environment Canada warnings", 300, async () => {
     D.feeds.eccc = await canadaWeather();
   });
+  D.feeds.europe = {};
+  for (const f of EUROPE)
+    feed(
+      "eu-" + f.id,
+      f.name,
+      f.every,
+      async () => {
+        D.feeds.europe[f.id] = await f.run();
+      },
+      false,
+    );
   feed(
     "bc",
     "BC evacuation orders",

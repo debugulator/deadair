@@ -23,6 +23,8 @@ const WIDE =
 // A new attack on a place already hit, as opposed to talk of one. And news that only exists because of an earlier attack.
 const FRESH =
   /\b(?:another|fresh|second|third|new|more)\s+(?:\w+\s+){0,2}(?:strikes?|attacks?|air ?strikes?|raids?|wave|barrage|shelling)\b|\bovernight\b/i;
+// "The death toll rises to 50" is the same disaster as yesterday's, not another one.
+const UPDATE = /\b(death toll|more bodies|(?:rises|rose|increases|increased|climbs|climbed) to \d)/i;
 const MAYBE = /\b(warn\w*|threat\w*|would|could|may|might|plans?|vows?|fears?|if|possible)\b/i;
 const AFTER =
   /\b(after|following|in (?:the )?(?:wake|response|aftermath)|amid|over|since)\b[^.]{0,60}\b(strikes?|attacks?|bombings?|air ?strikes?|raids?|invasion|military action)\b/i;
@@ -68,25 +70,38 @@ const outletsOf = r => [
 /** Everyone who reported something, without repeats. Wikipedia counts as one more. */
 export const supporters = items => [...new Set(items.flatMap(outletsOf))];
 
+const loose = r => r.kind === "conflict" && !r.deaths && AFTER.test(plain(r.text));
+const update = r => r.deaths > 0 && UPDATE.test(r.text);
+const counts = r => r.place && !r.talk && !r.aside && r.kind && r.kind !== "outage" && r.kind !== "civic";
+/** How alike two death tolls are. A very different one means another event. */
+const tolls = (a, b) => (!a || !b ? 0 : a === b ? 3 : Math.max(a, b) / Math.min(a, b) <= 1.6 ? 1 : -4);
+/** How well a report of this kind fits an event already found, higher being better, or 0 when it can't be the same one. */
+function fit(r, kind, i) {
+  const gap = (r.time - i.first) / H;
+  const near = !r.place.rough && !i.place.rough;
+  const away = near ? km(r.place, i.place) : 0;
+  if (away > 60) return 0;
+  if (update(r) && near && gap >= 0 && gap < 240 && kind === i.kind) return 100;
+  if (gap < (i.day ? -18 : -1) || gap > 72 || (gap > 12 && FRESH.test(r.text) && !MAYBE.test(r.text))) return 0;
+  // A shooting and a road crash in the same place are two events, unless they give the same toll.
+  if (i.cat === "incident" && kind !== i.kind && !(r.deaths && r.deaths === i.deaths)) return 0;
+  const vague = !near && kind in FAMILY && (FAMILY[kind] === FAMILY[i.kind] || !FAMILY[kind]);
+  return (
+    (near ? 3 : 0) +
+    (kind === i.kind ? 2.5 : vague ? 2 : 0) +
+    (i.kind === "foreign" ? 0.3 : 0) +
+    tolls(r.deaths, i.deaths) -
+    gap / 48
+  );
+}
 /** Sort reports into events: [{cat, place, items}]. Wikipedia logs each event once, so its entries come first and headlines join them. */
 export function incidents(reports) {
   const told = new Set();
   const out = [];
   const by = new Map();
-  const loose = r => r.kind === "conflict" && !r.deaths && AFTER.test(plain(r.text));
   const order = r => (loose(r) ? 3 : r.via ? 0 : r.place.rough ? 2 : 1);
   const list = reports
-    .filter(
-      r =>
-        r.place &&
-        !r.talk &&
-        !r.aside &&
-        r.kind &&
-        r.kind !== "outage" &&
-        r.kind !== "civic" &&
-        !told.has(r.text) &&
-        told.add(r.text),
-    )
+    .filter(r => counts(r) && !told.has(r.text) && told.add(r.text))
     .sort((a, b) => order(a) - order(b) || a.time - b.time);
   for (const r of list) {
     const cat = family(r);
@@ -95,33 +110,13 @@ export function incidents(reports) {
     const mates = by.get(key) || by.set(key, []).get(key);
     let best = null;
     let top = 0.5;
-    if (!r.via || loose(r))
+    if (!r.via || loose(r) || update(r))
       for (const i of mates) {
-        const gap = (r.time - i.first) / H;
-        if (gap < (i.day ? -18 : -1) || gap > 72 || (gap > 12 && FRESH.test(r.text) && !MAYBE.test(r.text))) continue;
-        const near = !r.place.rough && !i.place.rough;
-        if (near && km(r.place, i.place) > 60) continue;
-        const a = r.deaths || 0;
-        const b = i.deaths;
-        // A shooting and a road crash in the same place are two events, unless they give the same toll.
-        if (cat === "incident" && kind !== i.kind && !(a && a === b)) continue;
-        const s =
-          (near ? 3 : 0) +
-          (kind === i.kind
-            ? 2.5
-            : !near && kind in FAMILY && (FAMILY[kind] === FAMILY[i.kind] || !FAMILY[kind])
-              ? 2
-              : 0) +
-          (i.kind === "foreign" ? 0.3 : 0) +
-          (a && b ? (a === b ? 3 : Math.max(a, b) / Math.min(a, b) <= 1.6 ? 1 : -4) : 0) -
-          gap / 48;
-        if (s > top) {
-          top = s;
-          best = i;
-        }
+        const s = fit(r, kind, i);
+        if (s > top || (s === 100 && top === 100)) [top, best] = [s, i];
       }
     if (!best) {
-      best = { cat, kind, place: r.place, first: r.time, day: r.dayOnly, deaths: r.deaths || 0, items: [] };
+      best = { cat, kind, place: r.place, first: r.time, day: r.dayOnly, deaths: 0, items: [] };
       mates.push(best);
       out.push(best);
     }
@@ -150,12 +145,13 @@ export function describe(items, cat) {
     pool.filter(([, v]) => v * 3 >= n).sort((a, b) => RULES.kinds[b[0]].base - RULES.kinds[a[0]].base)[0]?.[0] ||
     "tension";
   // With three or more newsrooms giving a toll, one of them alone can't set it.
-  const tolls = [
+  const given = [
     ...items
       .reduce((m, r) => (r.deaths ? m.set(r.outlet, Math.max(m.get(r.outlet) || 0, r.deaths)) : m), new Map())
       .values(),
   ].sort((a, b) => b - a);
-  const deaths = tolls[tolls.length > 2 ? 1 : 0] || 0;
+  const logged = items.filter(r => r.via && r.deaths).sort((a, b) => b.time - a.time)[0]?.deaths;
+  const deaths = Math.max(logged || 0, given[given.length > 2 ? 1 : 0] || 0);
   const claims = items.filter(i => claimed(i.text)).length > items.length / 2;
   const support = claims ? Math.min(1, outlets.length) : outlets.length;
   const ours = items.filter(r => kindOf(r, cat) === type);

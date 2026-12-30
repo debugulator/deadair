@@ -330,7 +330,7 @@ function changes(now) {
       )}
     </div>
     <p class="note">
-      Changes leave out live headlines and US and Canadian weather alerts, because yesterday’s can’t be looked up to
+      Changes leave out live headlines and official weather warnings, because yesterday’s can’t be looked up to
       compare.${still.length ? " Thin lines are countries rated severe that barely moved." : ""} Stories are new for 12
       hours.
     </p>`;

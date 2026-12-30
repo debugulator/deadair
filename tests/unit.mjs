@@ -160,6 +160,7 @@ assert.equal(
           cat: "weather",
           sev: 3,
           src: "US National Weather Service",
+          warning: true,
           cc: "US",
           title: "Blizzard Warning",
           time: now - h,
@@ -180,6 +181,7 @@ assert.equal(
     cat: "weather",
     sev: 2,
     src: "US National Weather Service",
+    warning: true,
     cc: "US",
     title: "Blizzard Warning",
     time: now - h,
@@ -540,10 +542,15 @@ assert.ok(
 assert.ok(!/<script(?![^>]*src=)/.test(page) && !/\son\w+=/.test(page), "no inline script");
 const allowed = csp.match(/connect-src ([^;]+)/)[1].split(" ");
 const ok = u => {
-  const { protocol, hostname } = new URL(u);
+  const { protocol, hostname, pathname } = new URL(u);
   return allowed.some(a => {
-    const m = a.match(/^(\w+:)\/\/(\*\.)?(.+)$/);
-    return m && m[1] === protocol && (m[2] ? hostname.endsWith("." + m[3]) : hostname === m[3]);
+    const m = a.match(/^(\w+:)\/\/(\*\.)?([^/]+)(\/.*)?$/); // an entry can be limited to one folder
+    return (
+      m &&
+      m[1] === protocol &&
+      pathname.startsWith(m[4] || "/") &&
+      (m[2] ? hostname.endsWith("." + m[3]) : hostname === m[3])
+    );
   });
 };
 for (const c of cfg.CLOUDS) for (const r of c.regions) assert.ok(ok(c.url(r.id)), r.id);
@@ -554,7 +561,7 @@ for (const f of reached().filter(f => /^(feeds\/|ui\/map)/.test(f)))
   for (const m of fs
     .readFileSync(new URL(f, site), "utf8")
     .matchAll(
-      /(?:getJSON|getText|fetch|WebSocket|IODA =|GIBS =|GOV =|BSKY =)\(?\s*["'`]((?:https|wss):\/\/[a-z0-9.$ {}+%()-]+)/gi,
+      /(?:getJSON|getText|fetch|WebSocket|IODA =|GIBS =|GOV =|BSKY =)\(?\s*["'`]((?:https|wss):\/\/[a-z0-9.$ {}+%()/_-]+)/gi,
     )) {
     const u = m[1].replace(/\$\{[^}]*\}/g, "1");
     assert.ok(ok(u), `${f}: ${u} isn't on the allow list`);

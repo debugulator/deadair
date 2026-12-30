@@ -97,6 +97,17 @@ export const about = () =>
       news articles and government pages linked on Bluesky, and only lists one when a trusted site or two separate sites
       report it. Some will be missed. This product uses the FEMA OpenFEMA API, but is not endorsed by FEMA.
     </p>
+    <h3>Europe</h3>
+    <p>
+      Official warnings at the two highest levels from the ${ext("https://www.nl-alert.nl", "Netherlands")},
+      ${ext("https://www.dwd.de", "Germany")}, ${ext("https://www.gov.uk/check-flooding", "England")} (Environment
+      Agency flood data, Open Government Licence), ${ext("https://www.smhi.se", "Sweden")}, Norway
+      (${ext("https://www.met.no", "MET")} and ${ext("https://www.varsom.no", "Varsom")}),
+      ${ext("https://www.met.ie", "Ireland")}, ${ext("https://www.geosphere.at", "Austria")},
+      ${ext("https://www.ipma.pt", "Portugal")}, ${ext("https://meteo.imgw.pl", "Poland")} (source: IMGW-PIB) and
+      ${ext("https://www.protezionecivile.gov.it", "Italy")} (CC BY 4.0). Other countries publish warnings too, but
+      don’t let a web page read them, so quiet elsewhere in Europe doesn’t mean that no warning is in force.
+    </p>
     <h3>Conflict and incidents</h3>
     <p>
       ${ext("https://en.wikipedia.org/wiki/Portal:Current_events", "Wikipedia's current events")} and

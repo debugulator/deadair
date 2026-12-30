@@ -109,7 +109,7 @@ export const CATS = {
     name: "Tropical storms",
     d: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M8.5 11.5C8 6 13 2.5 19.5 3.5M15.5 12.5C16 18 11 21.5 4.5 20.5",
   },
-  weather: { name: "Severe weather (US and Canada)", fill: 1, d: "M13.5 1.5 4.5 14h6.2L9 22.5 19.5 9.5h-6.7z" },
+  weather: { name: "Severe weather warnings", fill: 1, d: "M13.5 1.5 4.5 14h6.2L9 22.5 19.5 9.5h-6.7z" },
   flood: { name: "Floods", d: "M2 8.5c3.3-3.4 5.5 2.6 10 0s6.7 2.4 10 0M2 15.5c3.3-3.4 5.5 2.6 10 0s6.7 2.4 10 0" },
   fire: {
     name: "Wildfires",

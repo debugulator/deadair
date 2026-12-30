@@ -34,7 +34,7 @@ export const RULES = {
   fire: 0.3,
   drought: 4,
   quake: 5, // small wildfires are common, droughts are slow, and weak earthquakes don't count
-  warning: { 2: 2, 3: 8, share: 1 / 4, most: 5 }, // US weather warnings: repeats add a quarter each, up to five zones in all
+  warning: { 2: 2, 3: 8, share: 1 / 4, most: 5 }, // official weather warnings: repeats add a quarter each, up to five zones in all
   declared: { state: 15, local: 5, nation: 2, most: 5 }, // an emergency in force: for that state, for a town in it, and for the country, counting up to five
   disease: { 1: 2, 2: 6 },
   internet: 6,

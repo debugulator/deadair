@@ -134,7 +134,7 @@ ${part(
       ["The same, for the whole country", `${R.declared.nation} each, up to ${R.declared.most}`],
       ["Local emergency, for its state or province", R.declared.local],
       ["Tornado, flash flood, tsunami, evacuation or red-level warning", R.warning[3]],
-      ["Other weather warning at the higher levels, US or Canada", R.warning[2]],
+      ["Other official warning at the two highest levels", R.warning[2]],
     ])}
     <p><b>Only in the news</b></p>
     ${table([...kinds("blast", "emergency", "crash", "natural"), ...toll])}
@@ -281,8 +281,8 @@ export const how = () =>
     </p>
     <h3>What “in a day” means</h3>
     <p>
-      It compares now with 24 hours ago, using only sources with a full history. Live headlines and US weather warnings
-      are left out of that comparison.
+      It compares now with 24 hours ago, using only sources with a full history. Live headlines and official weather
+      warnings are left out of that comparison.
     </p>
     <h3>What the number can't tell you</h3>
     <p>

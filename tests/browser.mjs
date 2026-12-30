@@ -655,7 +655,7 @@ for (const [w, h] of [
   const gone = () => p.waitForFunction(() => document.querySelector("#splash").hidden, null, { timeout: 12000 });
   await step(`the opening tunes in to the feeds, then lands in the header at ${w} wide`, async () => {
     await p.waitForFunction(() => document.querySelectorAll("#splash .dial .good").length > 4, null, { timeout: 9000 });
-    has(await text(p, "#splash"), /\d+ of 2\d feeds/, "Skip");
+    has(await text(p, "#splash"), /\d+ of 3\d feeds/, "Skip");
     assert.ok(
       await p.evaluate(() => document.querySelector("#body").closest("[inert]") !== null),
       "the page behind can't be reached yet",

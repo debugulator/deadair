@@ -127,6 +127,21 @@ for (const [kind, t, want] of [
   assert.match(got, want, t);
 }
 
+assert.deepEqual(
+  events(
+    ...[
+      "fifteen more bodies are found, bringing the death toll to 33",
+      "the death toll rises to 42",
+      "the death toll rises to 50",
+    ].map((t, i) => ({
+      ...log("incident", `After an explosion in a coal mine in Asansol, India, ${t}.`),
+      time: now - (6 - 2 * i) * 864e5,
+    })),
+  ),
+  ["Explosion in Asansol, 50 deaths"],
+  "a rising toll is one disaster",
+);
+
 /* Who attacked whom */
 const pair = t => {
   const r = say(t);

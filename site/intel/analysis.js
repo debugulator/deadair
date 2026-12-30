@@ -45,7 +45,7 @@ export function weigh(e, now, trend, region) {
           `${e.title}, ${d.support > 2 && d.sources.length < 2 ? "from an official source" : d.sources.length === 1 ? `only ${d.sources[0]} so far` : `${d.sources.length} sites`}`,
         ];
   }
-  const official = e.src.startsWith("US National") || e.src === "Environment Canada";
+  const official = !!e.warning;
   if ((e.began ?? e.time) > now || (!e.ongoing && now - e.time > RULES.days * DAY)) return null;
   if (trend && official) return null; // expired warnings leave the feed, so any warning would look like a rise
   if (e.cat === "health") return ["health", RULES.disease[e.sev === 2 ? 2 : 1], e.title];
