@@ -161,8 +161,9 @@ const say = (p, blind = () => null) =>
 
 /* Stories that could reach a place need a reason, and local news has to be local */
 {
-  const story = (title, n, place) => ({
+  const story = (title, n, place, kind) => ({
     id: title,
+    kind,
     title,
     place,
     items: [{ text: title }],
@@ -170,7 +171,13 @@ const say = (p, blind = () => null) =>
   });
   D.links = [{ from: "c:US", to: "c:CU", type: "attack" }];
   D.stories = [
-    story("Cuba arrests dissident hours after attack", 9, { cc: "CU", lat: 22, lon: -79, rough: true, name: "Cuba" }),
+    story(
+      "Cuba arrests dissident hours after attack",
+      9,
+      { cc: "CU", lat: 22, lon: -79, rough: true, name: "Cuba" },
+      "conflict",
+    ),
+    story("Storm floods streets in Cuba", 9, { cc: "CU", lat: 22, lon: -79, rough: true, name: "Cuba" }, "disaster"),
     story("Election results announced in Chad", 20, { cc: "TD", lat: 15, lon: 19, rough: true, name: "Chad" }),
     story("Oil prices jump after tanker attack", 5, { cc: "YE", lat: 15, lon: 44, rough: true, name: "Yemen" }),
     story("Tacoma warehouse fire spreads", 5, { cc: "US", lat: 47.25, lon: -122.44, name: "Tacoma, United States" }),

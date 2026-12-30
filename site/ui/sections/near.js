@@ -158,8 +158,15 @@ function lead(p, list, all, tz) {
   const n = k => all.filter(c => k.includes(c.state)).length;
   const bad = n(["alert", "look"]);
   const blind = n(["none"]);
-  const second = `Of ${word(all.length)} other checks, ${word(n(["ok"]))} ${n(["ok"]) === 1 ? "is" : "are"} clear${bad ? `, ${word(bad)} ${bad === 1 ? "needs" : "need"} a look` : ""}${blind ? ` and ${word(blind)} can’t be made` : ""}.`;
-  return [first, second].filter(Boolean).join(" ");
+  // Danger that has already happened comes before any forecast.
+  const alarm = all.find(c => c.state === "alert");
+  const news = alarm
+    ? alarm.name === "Violence and accidents"
+      ? `${end(alarm.say)} ${cap(alarm.more).split(/(?<=\.) /)[0]}`
+      : end(`${alarm.name}: ${alarm.say[0].toLowerCase()}${alarm.say.slice(1)}`)
+    : "";
+  const second = `Of ${word(all.length)} ${first ? "other " : ""}checks, ${word(n(["ok"]))} ${n(["ok"]) === 1 ? "is" : "are"} clear${bad ? `, ${word(bad)} ${bad === 1 ? "needs" : "need"} a look` : ""}${blind ? ` and ${word(blind)} can’t be made` : ""}.`;
+  return [news, first, second].filter(Boolean).join(" ");
 }
 
 /** Choose a place, by device or by name. */

@@ -125,10 +125,11 @@ function violence({ place, D, blind }) {
     name,
     state: x.d.type === "foreign" || x.d.type === "strike" || x.d.deaths >= 10 ? "alert" : "look",
     say: naming(x.d, x.e.place, x.e.rough),
-    more: `${far(km(place, x.e), place)} ${way(place, x.e)}, ${ago(x.d.last)}.${l.length > 1 ? ` ${plural(l.length - 1, "other")} within ${far(CLOSE, place)}.` : ""}`,
+    more: `${far(km(place, x.e), place)} ${way(place, x.e)}, first reported ${ago(x.d.first)}.${l.length > 1 ? ` ${plural(l.length - 1, "other")} within ${far(CLOSE, place)}.` : ""}`,
     ref: "event:" + x.e.id,
   };
 }
+const SHUT = new Set(["DE", "TW"]); // closed every reactor after the list of plants was made
 function plants({ place, D }) {
   const name = "Nuclear plants";
   const n = nearest(place, D.plants);
@@ -146,7 +147,7 @@ function plants({ place, D }) {
     name,
     state: "ok",
     say: "Nothing dangerous near one",
-    more: `The closest is ${n.x.name}, ${far(n.d, place)} ${way(place, n.x)}.`,
+    more: `The closest is ${n.x.name}, ${SHUT.has(n.x.cc) ? "now shut down, " : ""}${far(n.d, place)} ${way(place, n.x)}.`,
     ref: "plant:" + n.x.id,
   };
 }
@@ -302,7 +303,7 @@ export function reaches(place, D, n = 4) {
           ? at.rough
             ? `Affects ${land(place)} as a whole.`
             : `In ${land(place)}, ${far(km(place, at), place)} ${way(place, at)}.`
-          : at && foes.has(at.cc)
+          : at && foes.has(at.cc) && s.kind === "conflict"
             ? `${cap(land(place))} is involved.`
             : EFFECT.find(([re]) => re.test(s.title))?.[1] || (at ? "" : EFFECT.find(([re]) => re.test(text))?.[1]);
       return why ? [{ s, why }] : [];
