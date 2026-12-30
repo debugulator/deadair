@@ -1,4 +1,4 @@
-// The World Map section: the lists shown beside the map.
+// The Overview section: the lists shown beside the map.
 import { SEV, WATCHSETS } from "../../config.js";
 import { S, D, T, waiting, dead } from "../../core/state.js";
 import { html } from "../../core/html.js";

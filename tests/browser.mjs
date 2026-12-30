@@ -37,10 +37,10 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
     assert.ok(await p.locator(".maplibregl-canvas").count());
     await shot(p, "overview");
   });
-  await step("the menu starts with the digest's split D, then the world map", async () => {
+  await step("the menu starts with the digest's split D, then the overview", async () => {
     assert.deepEqual(
       (await p.locator("#nav button").allInnerTexts()).map(t => t.replace(/\s+/g, " ").trim()),
-      ["Digest", "World Map", "Countries", "News", "Network 3 quiet spots", "Links", "Case file"],
+      ["Digest", "Overview", "Countries", "News", "Network 3 quiet spots", "Links", "Case file"],
     );
     const d = await p.locator("#nav .mark").boundingBox();
     assert.ok(d.width > 30 && d.height > 30);
@@ -48,7 +48,7 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - in
       await p.evaluate(() => getComputedStyle(document.querySelector("#split-d .slip")).fill),
       "rgb(183, 155, 255)",
     );
-    assert.equal(await text(p, "#worktitle"), "World Map");
+    assert.equal(await text(p, "#worktitle"), "Overview");
     for (const c of ["lamp", "lamp part", "lamp bad", "lamp good"]) {
       const size = await p.evaluate(v => {
         const l = document.querySelector(".lamp");

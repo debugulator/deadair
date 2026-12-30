@@ -282,7 +282,7 @@ export const CHECK_FROM =
 export const SECTIONS = {
   digest: { name: "Digest", mark: "split-d" }, // shown as a drawing from the page's sprite, without its name
   overview: {
-    name: "World Map",
+    name: "Overview",
     icon: "M3.5 6.8 9 4.2l6 2.6 5.5-2.6v13L15 19.8l-6-2.6-5.5 2.6zM9 4.2v13M15 6.8v13",
   },
   countries: {
