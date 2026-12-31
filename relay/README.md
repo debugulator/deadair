@@ -24,7 +24,7 @@ src/route.js     decides who gets an answer
 src/index.js     joins it to Cloudflare
 ```
 
-To add a source, add it to a group in `src/sources.js`. A newsroom also needs a line in `WIRES` in `site/config.js`. Check that its terms and `robots.txt` allow this first.
+To add a source, add it to a group in `src/sources.js`. A newsroom also needs a line in `WIRES` in `site/config/sources.js`. Check that its terms and `robots.txt` allow this first.
 
 The tests are in `tests/relay.mjs`, and run with everything else.
 

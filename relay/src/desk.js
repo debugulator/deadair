@@ -1,6 +1,30 @@
 // Keeps one copy of every group for everybody. Each source is asked once, however many people are looking, and its last good copy covers for it when it stops answering.
 const MOST = 12e6; // characters. In a bad storm, Switzerland alone sends more than four million
 const AT_ONCE = 5;
+const HOPS = 5; // redirects to follow, all within the source's own site
+/** Where a redirect leads, or an error if it leaves the site it came from. Otherwise a source could send the relay anywhere. */
+function follow(from, to) {
+  const next = new URL(to || "", from);
+  const own = new URL(from).hostname.replace(/^www\./, "");
+  if (next.protocol !== "https:" || !("." + next.hostname).endsWith("." + own)) throw new Error("sent us elsewhere");
+  return next.href;
+}
+/** Reads a reply while counting it, because a source doesn't have to say how much it's sending. */
+async function readCapped(r) {
+  if (!r.body) return "";
+  const from = r.body.getReader();
+  const text = new TextDecoder();
+  let out = "";
+  for (;;) {
+    const { done, value } = await from.read();
+    if (done) return out + text.decode();
+    out += text.decode(value, { stream: true });
+    if (out.length > MOST) {
+      await from.cancel();
+      throw new Error("too large");
+    }
+  }
+}
 const PATIENCE = 25000; // milliseconds. The longest lists take a while to arrive, and nobody waits for them, because the last copy is sent meanwhile
 
 export class Desk {
@@ -51,18 +75,24 @@ export class Desk {
     return this.jobs.get(name);
   }
   async fetch(url) {
-    const r = await this.get(url, {
-      headers: {
-        "user-agent": "DeadAir/1.0 (+https://deadair.radiozaza.com)",
-        accept: "application/json, application/xml, text/xml, */*;q=0.5",
-      },
-      signal: AbortSignal.timeout(PATIENCE),
-    });
-    if (!r.ok) throw new Error("answered " + r.status);
-    if (+r.headers.get("content-length") > MOST) throw new Error("too large");
-    const t = await r.text();
-    if (t.length > MOST) throw new Error("too large");
-    return t;
+    const signal = AbortSignal.timeout(PATIENCE); // for the whole journey, not each step
+    for (let hops = 0; hops <= HOPS; hops++) {
+      const r = await this.get(url, {
+        headers: {
+          "user-agent": "DeadAir/1.0 (+https://deadair.radiozaza.com)",
+          accept: "application/json, application/xml, text/xml, */*;q=0.5",
+        },
+        redirect: "manual",
+        signal,
+      });
+      if (r.status > 299 && r.status < 400) {
+        url = follow(url, r.headers.get("location"));
+        continue;
+      }
+      if (!r.ok) throw new Error("answered " + r.status);
+      return await readCapped(r);
+    }
+    throw new Error("too many redirects");
   }
   shape(name, c) {
     const now = this.clock();

@@ -101,6 +101,29 @@ console.warn = console.error = () => {};
   );
   saved.clear();
   assert.deepEqual((await flood.read("g")).sources, {}, "a reply that's far too large is refused");
+
+  // Redirects: followed within a source's own site, never away from it, and not for ever
+  const go = async (...stops) => {
+    const seen = [];
+    const d = new Desk(
+      { g: { ...groups.g, sources: [groups.g.sources[0]] } },
+      { get: async () => {}, put: async () => {} },
+      async (url, o) => {
+        assert.equal(o.redirect, "manual");
+        seen.push(url);
+        const to = stops[seen.length - 1];
+        return to ? new Response(null, { status: 302, headers: { location: to } }) : new Response("a,b");
+      },
+      () => t,
+    );
+    const got = (await d.read("g")).sources.one?.items;
+    return [got, seen.length];
+  };
+  assert.deepEqual(await go("https://www.a.test/feed", "/feed/"), [["a", "b"], 3], "moves within the site are fine");
+  assert.deepEqual(await go("https://evil.test/"), [undefined, 1], "never to another site");
+  assert.deepEqual(await go("https://nota.test/"), [undefined, 1], "or one that only looks the same");
+  assert.deepEqual(await go("http://a.test/"), [undefined, 1], "or an unencrypted address");
+  assert.deepEqual(await go(...Array(9).fill("/again")), [undefined, 6], "or round and round");
 }
 
 /* Who gets an answer */
