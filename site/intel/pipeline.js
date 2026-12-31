@@ -1,5 +1,5 @@
 // The order everything is worked out in: feeds become events, then stories, then ratings, links and warnings.
-import { D, now } from "../core/state.js";
+import { D, HEALTH, now } from "../core/state.js";
 import { mergeEvents } from "./merge.js";
 import { groupReports, eventOf } from "./incidents.js";
 import { quietSpots } from "./quiet.js";
@@ -10,14 +10,22 @@ import { links, activity } from "./relations.js";
 import { pressure } from "./home.js";
 import { lasting } from "./blueprint.js";
 
-/** Work out one thing. If it fails, the last good answer stays, so one strange record can't freeze the whole page. */
-function keep(name, run) {
+/** Work out one thing. If it fails, the last good answer stays, so one strange record can't freeze the whole page. The feed status says so until it works again. */
+export function keep(name, run) {
+  const id = "calc-" + name;
   try {
     D[name] = run();
+    delete HEALTH[id];
   } catch (e) {
     console.error("working out " + name, e);
+    HEALTH[id] = {
+      name: `Working out ${CALLED[name] || name}`,
+      state: "bad",
+      why: "Failed, so this is an older answer",
+    };
   }
 }
+const CALLED = { quiet: "quiet spots", regional: "regional ratings", home: "warning signs", near: "nuclear plants near danger", chokes: "shipping chokepoints", brief: "the briefing" }; // prettier-ignore
 const reports = () => [...D.reports.wiki, ...D.reports.news];
 
 /** Outages people are reporting, as events. The same sentence counts once. */

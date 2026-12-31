@@ -1,5 +1,5 @@
 // The Digest: the past 24 hours on one page, as top stories, by location, by what changed, or near one place. It covers the map, and is redrawn from live data like every other section.
-import { S, D, HEALTH, waiting, dead } from "../../core/state.js";
+import { S, D, HEALTH, waiting, dead, fine } from "../../core/state.js";
 import { html } from "../../core/html.js";
 import { ago, plural, updown } from "../../core/time.js";
 import { ctry } from "../../core/geo.js";
@@ -357,7 +357,7 @@ const VIEW = { near, top, places, changes };
 export function digest() {
   const now = Date.now();
   const all = Object.values(HEALTH);
-  const good = all.filter(h => h.state === "good").length;
+  const good = all.filter(fine).length;
   const wait = !all.length || all.some(h => h.state === "wait"); // at first, no feed has been set up yet
   const t = new Date(now);
   const day = t.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });

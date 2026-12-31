@@ -9,6 +9,7 @@ import { headlines, shared, trends, pizza, chatter } from "./social.js";
 import { papers } from "./papers.js";
 import { relay } from "./relay.js";
 import { RELAY } from "../config.js";
+import { norm } from "../core/geo.js";
 import { markets } from "./markets.js";
 import { adviceIndex, adviceFor } from "./advice.js";
 import { spaceWeather, radar } from "./context.js";
@@ -21,9 +22,13 @@ function viaRelay(arrived, changed) {
   let last = 0;
   D.feeds.relay = { events: {}, warned: [] };
   feed("relay", "Extra sources (relay)", 600, async () => {
+    let n = 0;
     try {
       await relay({
-        onNews: l => arrived(l, false),
+        onNews(l) {
+          n += l.length;
+          arrived(l, false);
+        },
         onEvents(part, events, countries) {
           D.feeds.relay.events[part] = events;
           if (countries) D.feeds.relay.warned = countries;
@@ -31,21 +36,32 @@ function viaRelay(arrived, changed) {
           changed();
         },
       });
+      return n;
     } catch (e) {
       if (Date.now() - last > 2 * 36e5) D.feeds.relay = { events: {}, warned: [] };
       throw e;
     }
   });
 }
+// Some newsrooms post the same headline again under a new link. The start of it is enough to tell, and short ones are left alone.
+const said = i => {
+  const t = norm(i.text).slice(0, 80);
+  return t.length > 24 ? i.outlet + "|" + t : null;
+};
 /** Collects headlines from every source into D.reports.news, once each, and lets go of the oldest. */
 export function gather(changed, most = 4000) {
   const seen = new Set();
+  const note = i => {
+    seen.add(i.url);
+    const s = said(i);
+    if (s) seen.add(s);
+  };
   let floor = 0; // nothing older than this comes back once it has been let go
   return (items, fresh) => {
     const { news } = D.reports;
     for (const i of items)
-      if (!seen.has(i.url) && i.time >= floor) {
-        seen.add(i.url);
+      if (!seen.has(i.url) && !seen.has(said(i)) && i.time >= floor) {
+        note(i);
         i.isNew = fresh;
         news.push(i);
       }
@@ -59,7 +75,7 @@ export function gather(changed, most = 4000) {
         .slice(0, most * 0.85)
         .reverse();
       seen.clear();
-      for (const n of D.reports.news) seen.add(n.url);
+      D.reports.news.forEach(note);
       floor = full ? D.reports.news[0].time : week;
     }
     changed();
@@ -74,6 +90,7 @@ export function startFeeds(changed) {
         changed();
       });
       f.reports ? (D.reports.wiki = r) : (D.feeds[f.id] = r);
+      return r;
     });
   HEALTH.news = { name: "Live headlines (Bluesky)", state: "wait" };
   const arrived = gather(changed);
@@ -93,17 +110,23 @@ export function startFeeds(changed) {
   news();
   feed("papers", "Local newsrooms", 1200, async () => {
     await new Promise(f => setTimeout(f, 3000)); // let the map and the official feeds go first
-    await papers(l => arrived(l, false));
+    let n = 0;
+    await papers(l => {
+      n += l.length;
+      arrived(l, false);
+    });
+    return n;
   });
   feed("wars", "Deadliest conflicts (Wikipedia)", 43200, async () => {
     await new Promise(f => setTimeout(f, 2500));
     D.wars = await wars();
+    return Object.keys(D.wars).length;
   });
   feed("ioda", "Internet outage detection (IODA)", 600, async () => {
     D.drops = await ioda();
   });
   feed("cloudflare", "Cloudflare locations", 120, async () => {
-    D.pops = await cloudflare();
+    return (D.pops = await cloudflare());
   });
   feed(
     "clouds",
@@ -128,7 +151,7 @@ export function startFeeds(changed) {
     "Betting odds (Polymarket)",
     600,
     async () => {
-      D.markets = await markets();
+      return (D.markets = await markets());
     },
     false,
   );
@@ -194,20 +217,20 @@ export function startFeeds(changed) {
     "States of emergency (US and Canada)",
     1800,
     async () => {
-      D.feeds.declared = await emergencies();
+      return (D.feeds.declared = await emergencies());
     },
     false,
   );
   if (RELAY) viaRelay(arrived, changed);
   feed("eccc", "Environment Canada warnings", 300, async () => {
-    D.feeds.eccc = await canadaWeather();
+    return (D.feeds.eccc = await canadaWeather());
   });
   feed(
     "ifrc",
     "Red Cross emergencies",
     10800,
     async () => {
-      D.feeds.ifrc = await redCross();
+      return (D.feeds.ifrc = await redCross());
     },
     false,
   );
@@ -218,7 +241,7 @@ export function startFeeds(changed) {
       f.name,
       f.every,
       async () => {
-        D.feeds.national[f.id] = await f.run();
+        return (D.feeds.national[f.id] = await f.run());
       },
       false,
     );
@@ -227,7 +250,7 @@ export function startFeeds(changed) {
     "BC evacuation orders",
     900,
     async () => {
-      D.feeds.bc = await bcEvacuations();
+      return (D.feeds.bc = await bcEvacuations());
     },
     false,
   );
@@ -236,7 +259,7 @@ export function startFeeds(changed) {
     "News shared on Mastodon",
     600,
     async () => {
-      D.shared = await shared();
+      return (D.shared = await shared());
     },
     false,
   );
@@ -245,7 +268,7 @@ export function startFeeds(changed) {
     "Trending topics (Bluesky)",
     600,
     async () => {
-      D.trends = await trends();
+      return (D.trends = await trends());
     },
     false,
   );
@@ -264,7 +287,7 @@ export function startFeeds(changed) {
     "Wikipedia reading spikes",
     21600,
     async () => {
-      D.rising = await rising();
+      return (D.rising = await rising());
     },
     false,
   );

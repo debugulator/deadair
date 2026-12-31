@@ -10,7 +10,8 @@ It's a static page with no keys. Each visitor's browser reads the public feeds d
 
 ```
 site/app.js            starts everything
-site/config.js         the name, sources, map layers, sections and presets
+site/config.js         the name and the relay
+site/config/           sources.js: news accounts and newsrooms   map.js: event types, layers, presets   network.js: services and cloud regions
 site/core/             settings and live data, safe page rendering, places, reading sentences, time
 site/feeds/            reads the outside world
   schedule.js          which feeds run and how often: start here
@@ -62,13 +63,13 @@ On Linux with `webkit2gtk-driver` and `xvfb` installed, it also opens the site i
 ## Common changes
 
 - **Rename it:** change `NAME` in `site/config.js`, and the title in `site/index.html`.
-- **Add a news account:** add its Bluesky handle to `OUTLETS` in `site/config.js`.
-- **Add a local newsroom:** if `https://SITE/wp-json/wp/v2/posts` answers other sites' pages, add it to `PAPERS` in `site/config.js` and run `npm run page`, which also lets the page contact it.
+- **Add a news account:** add its Bluesky handle to `OUTLETS` in `site/config/sources.js`.
+- **Add a local newsroom:** if `https://SITE/wp-json/wp/v2/posts` answers other sites' pages, add it to `PAPERS` in `site/config/sources.js` and run `npm run page`, which also lets the page contact it.
 - **Turn the relay on or off:** set `RELAY` in `site/config.js`, or empty it.
 - **Change the scoring:** edit `site/intel/rules.js`. The "How ratings work" page reads the same numbers.
 - **Add a feed:** write a function in the file in `site/feeds/` that fits, add it to `site/feeds/schedule.js`, and add its host to the policy in `site/index.html`. The feed has to allow requests from browsers (CORS) and need no key. For events, return objects like the others in `hazards.js` and list them in `site/intel/pipeline.js`.
-- **Add, move or delete a script:** run `npm run page` afterwards. It updates the list in `site/index.html` that makes the page start faster.
-
+- **Add, move or delete a script, or change the cloud regions:** run `npm run page` afterwards. It updates the lists in `site/index.html`.
+- **A town that never shows up:** reports from a war often leave out the country, and a town of under 400,000 people is then ignored. Add it, with each spelling newsrooms use, to `AREAS` in `site/core/gazetteer.js`.
 - **Fix a wrong label:** add the headline to `tests/labels.mjs` with what it should become, then change the rule in `site/core/happened.js` or `site/core/text.js` until the tests pass.
 
 ## Keeping it quick

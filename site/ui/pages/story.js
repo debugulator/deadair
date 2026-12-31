@@ -76,6 +76,7 @@ export function eventPage(id) {
       fire: "fire",
       volcano: "volcano",
       drought: "drought",
+      heat: "heat wave",
       health: "outbreak",
     }[e.cat] || "";
   const plants = D.near.filter(n => n.hits.some(h => h.e.id === id));

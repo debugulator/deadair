@@ -18,6 +18,7 @@ function fresh() {
   const feeds = Object.entries(HEALTH)
     .filter(([id]) => id !== "news" && id !== "blueprint" && id !== "travel")
     .map(([, h]) => h)
+    .filter(h => h.every) // the rest are calculations that failed
     .sort((a, b) => a.every - b.every);
   for (const h of feeds) {
     const k = often(h.every);

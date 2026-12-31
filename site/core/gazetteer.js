@@ -108,6 +108,8 @@ export const DEMONYM = {
   XK: "kosovan",
 };
 // Areas in the news that aren't countries or cities: name, country, longitude, latitude.
+// Also towns close to fighting. A town of under 400,000 people is otherwise believed only when its country is named too, and reports from a war often don't bother.
+// Give each spelling that newsrooms use its own line, with the most common one first. The first is the name shown.
 export const AREAS = `Gaza|PS|34.43|31.48
 Lake Chad|TD|14.2|13
 Gaza Strip|PS|34.43|31.48
@@ -119,6 +121,14 @@ Golan Heights|SY|35.8|33
 Crimea|UA|34.2|45.2
 Donbas|UA|38|48.3
 Darfur|SD|25|13.5
+North Darfur|SD|25.1|15.8
+South Darfur|SD|24.9|11.5
+East Darfur|SD|26.3|11.5
+West Darfur|SD|22.6|13.2
+Central Darfur|SD|23.5|12.9
+North Kordofan|SD|29.8|14
+South Kordofan|SD|30|11.1
+West Kordofan|SD|28.3|12
 El Fasher|SD|25.35|13.63
 Tigray|ET|39|14
 Amhara|ET|38|11.6
@@ -142,7 +152,51 @@ Belgorod|RU|36.59|50.6
 Rakhine|MM|93.6|20
 Balochistan|PK|66|28.5
 Khyber Pakhtunkhwa|PK|71.5|34
-Tenerife|ES|-16.5|28.3`;
+Tenerife|ES|-16.5|28.3
+Odesa|UA|30.72|46.48
+Odessa|UA|30.72|46.48|Odesa
+Zaporizhzhia|UA|35.17|47.84
+Zaporizhzhya|UA|35.17|47.84|Zaporizhzhia
+Zaporizhia|UA|35.17|47.84|Zaporizhzhia
+Kherson|UA|32.62|46.64
+Sumy|UA|34.8|50.91
+Poltava|UA|34.55|49.59
+Mykolaiv|UA|32|46.97
+Chernihiv|UA|31.29|51.5
+Kryvyi Rih|UA|33.39|47.91
+Kramatorsk|UA|37.56|48.74
+Sloviansk|UA|37.6|48.85
+Kostiantynivka|UA|37.71|48.53
+Pokrovsk|UA|37.18|48.28
+Enerhodar|UA|34.66|47.5
+Lgov|RU|35.27|51.66
+Nyala|SD|24.88|12.05
+El Obeid|SD|30.22|13.18
+El Geneina|SD|22.45|13.45
+El Gedaref|SD|35.39|14.04
+Gedaref|SD|35.39|14.04|El Gedaref
+Kadugli|SD|29.72|11.01
+Goma|CD|29.23|-1.68
+Uvira|CD|29.14|-3.4
+Metema|ET|36.16|12.96
+Mekelle|ET|39.48|13.5
+Baidoa|SO|43.65|3.11
+Kismayo|SO|42.55|-0.36
+Kidal|ML|1.41|18.44
+Khan Yunis|PS|34.3|31.35|Khan Younis
+Nabatieh|LB|35.48|33.38
+Sidon|LB|35.37|33.56
+Daraa|SY|36.1|32.62
+Quneitra|SY|35.82|33.13
+Suwayda|SY|36.57|32.71
+Sweida|SY|36.57|32.71|Suwayda
+Lashio|MM|97.75|22.93
+Myawaddy|MM|98.51|16.69
+Loikaw|MM|97.21|19.67
+Cap-Haitien|HT|-72.2|19.76
+Bandar Abbas|IR|56.28|27.18`;
+// Towns that share a name with a bigger one abroad. The bigger one is meant unless this country is named: name, country, longitude, latitude.
+export const TWINS = `Tripoli|LB|35.85|34.44`;
 // Parts of the US that news names without a state. They place a story in the country, not at a spot.
 export const WIDE =
   "East Coast|West Coast|Gulf Coast|Midwest|Northeast|Pacific Northwest|New England|Great Plains|Great Lakes|Deep South".split(

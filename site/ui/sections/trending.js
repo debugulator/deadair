@@ -2,12 +2,13 @@
 import { D, dead, waiting } from "../../core/state.js";
 import { html } from "../../core/html.js";
 import { ago, plural } from "../../core/time.js";
+import { relevant } from "../../intel/stories.js";
 import { ext, bars, empty } from "../parts.js";
 
 /** has(...texts) says whether something matches what was typed in the filter. */
 export function trending(has) {
-  const sh = D.shared.filter(x => has(x.title, x.outlet)).slice(0, 8);
-  const tr = D.trends.filter(x => has(x.name, x.about)).slice(0, 8);
+  const sh = D.shared.filter(x => has(x.title, x.outlet) && relevant(x.title, D.stories)).slice(0, 8);
+  const tr = D.trends.filter(x => has(x.name, x.about) && relevant(`${x.name}. ${x.about}`, D.stories)).slice(0, 8);
   const rising = D.rising.filter(t => has(t.title)).slice(0, 8);
   const chat = Object.entries(D.chat).filter(([t]) => has(t));
   const pz = has("Pentagon Pizza Index") && pizza(D.pizza);
@@ -15,6 +16,7 @@ export function trending(has) {
     return empty(waiting("shared", "trends", "rising") ? "Reading what people are sharing." : "Nothing matches.");
   return html`<p class="meta">
       What people are paying attention to. Being popular doesn't make something true, so none of it affects a rating.
+      Links and topics that have nothing to do with danger or a current story are left out.
     </p>
     ${
       sh.length

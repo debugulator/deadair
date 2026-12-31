@@ -19,7 +19,9 @@ export const labour = t => PAY.test(t) && !WEAPON.test(t) && !HARM.test(t);
 const HARM =
   /\b(kills|killed|killing|dead|died|dies|deaths|wounds|wounded|injures|injured|injuring|hospitali[sz]ed|casualties)\b/i;
 const DEED =
-  /\b(struck|hit (?!back|out|record|by the)|bombed|bombs fell|shots? (?:were |was )?fired|shelled|attacked|targeted|storms|stormed|explodes?|exploded|detonate[sd]|shot|opens fire|opened fire|gunfire|abducts|abducted|kidnaps|kidnapped|invades|invaded|seizes|seized|captures|captured|intercepts|intercepted|shoots down|downs|downed|crossed into|strayed|violates|violated|(?:heavy|fierce|deadly) fighting|fighting (?:erupts|erupted|breaks out|broke out|rages|raged)|clash(?:es|ed)?|crash(?:es|ed)?|collapse[sd]|derails|derailed|sank|sinks|sunk|capsizes|capsized|evacuat\w+|destroys|destroyed|damages|damaged|fell (?:in|on)|launches|launched|fired (?:at|on|into|at least|\d+|dozens|several|missiles|rockets|drones)|entered \w+(?:'s|’s)? airspace|declare[sd])\b/i;
+  /\b(struck|used .{0,60}\bto strike|hit (?!back|out|record|by the)|bombed|bombs fell|shots? (?:were |was )?fired|shelled|attacked|targeted|storms|stormed|explodes?|exploded|detonate[sd]|shot|opens fire|opened fire|gunfire|abducts|abducted|kidnaps|kidnapped|invades|invaded|seizes|seized|captures|captured|intercepts|intercepted|shoots down|downs|downed|crossed into|strayed|violates|violated|(?:heavy|fierce|deadly) fighting|fighting (?:erupts|erupted|breaks out|broke out|rages|raged)|clash(?:es|ed)?|crash(?:es|ed)?|collapse[sd]|derails|derailed|sank|sinks|sunk|capsizes|capsized|evacuat\w+|destroys|destroyed|damages|damaged|fell (?:in|on)|launches|launched|fired (?:at|on|into|at least|\d+|dozens|several|missiles|rockets|drones)|enter(?:s|ed) \w+(?:'s|’s)? airspace|(?:explosions?|blasts?|gunfire|sirens) (?:is |are |was |were )?(?:heard|reported|rocks?|rocked|shakes?|shook)|trapped|displaced|caught fire|paraly[sz]e[sd]|(?:sen(?:ds?|t|ding)|mass(?:es|ed)|mobili[sz]e[sd]) (?:[\w,]+ ){0,3}troops|declare[sd])\b/i;
+/** Where in a text something is said to have been done, or -1. */
+export const deedAt = t => t.search(DEED);
 const NOW =
   /\b(?:strikes|attacks|hits|targets|raids|bombs|shells|rocks|slams)\s+(?:(?:the|a|an|\p{Ll}+ern)\s+)*(?:\p{Lu}|\p{Ll}+ (?:base|port|city|town|village|plant|facility|building|market|hospital|school))/u;
 const THEY =
@@ -28,7 +30,7 @@ const NAMED =
   /\b(attack|air ?strikes?|strikes?|raids?|bombings?|shootings?|stabbings?|blasts?|explosions?|shelling|ambush|stampede|crowd crush|crash|collapse|shipwreck|attacks)\s+(?:on|in|at|near|against|across|outside|south|north|east|west|overnight|kills?|leaves?)\b/i;
 // Old news, round-ups and running totals. They have places and death tolls, but the event isn't new.
 const BEFORE =
-  /\b(?:19|20)\d\d\b|\b(anniversary|decades? ago|years? (?:ago|later|after)|a year (?:ago|on)|last (?:week|month|year|spring|summer|autumn|winter)|earlier this (?:month|year)|(?:second|third|fourth|fifth|\w+th) year of|look(?:s|ing)? back|main stories|drawing to a close|since the (?:start|beginning|outbreak) of|(?:death )?toll from the .{0,40}\bwar\b|gone cold|cold case|every (?:day|week|month|year)|(?:a|per) (?:day|week|month))\b/i;
+  /\b(?:19|20)\d\d\b|\b9\/11\b|\b(anniversary|decades? ago|years? (?:ago|later|after)|a year (?:ago|on)|last (?:week|month|year|spring|summer|autumn|winter)|earlier this (?:month|year)|year in review|in review:|(?:you|we) read most|most[- ]read|timeline|recap|(?:second|third|fourth|fifth|\w+th) year of|look(?:s|ing)? back|main stories|drawing to a close|since the (?:start|beginning|outbreak) of|(?:death )?toll from the .{0,40}\bwar\b|gone cold|cold case|every (?:day|week|month|year)|(?:a|per) (?:day|week|month)(?!['’]s))\b/i;
 const SPARED =
   /\b(escape[sd]|avoided|spared|averted|foil(?:s|ed)|thwart(?:s|ed)|narrowly miss\w*|drills?|exercises?|simulat\w+)\b/i;
 // Getting ready for a disaster, or helping after one somewhere else.
@@ -40,6 +42,8 @@ const SWAP =
 const CROWD =
   /\b(?:rall(?:y|ies|ied|ying)|march(?:es|ed|ing)?|vigils?|gather(?:s|ed)?)\b.{0,60}\b(?:against|over|in support|to oppose)\b/i;
 
+// "A New Year ceasefire began after both sides accused each other of deadly strikes": the news is the ceasefire, and the strikes are older.
+const TRUCE = /^(?:an? |the )?(?:[\w.'’-]+ ){0,5}(?:cease-?fire|truce)\b/i;
 const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 /** True when the text gives a date more than three days before it was posted. */
 export function dated(t, time) {
@@ -50,6 +54,32 @@ export function dated(t, time) {
   const d = at(y) > time + 3 * 864e5 ? at(y - 1) : at(y);
   return time - d > 3 * 864e5 && time - d < 330 * 864e5;
 }
+/** Old news: a round-up, an anniversary or an old case. It doesn't need to know what kind of news it is, so every live headline can be asked. */
+export const past = (text, time) => {
+  const t = plain(text);
+  return BEFORE.test(t) || dated(t, time);
+};
+// What people say or do about an event, and the words that lead back to the event itself.
+const REACTS =
+  /\b(recall(?:s|ed|ing)? .{0,30}\b(?:ambassador|envoy)|condemn\w*|denounc\w*|decr(?:y|ies|ied)|vow(?:s|ed)|defends?|defended|defending|voic(?:e|es|ed) .{0,25}\b(?:support|alarm|concern)|express(?:es|ed)? .{0,25}\b(?:concern|support|solidarity)|(?:show|renew)(?:s|ed)? .{0,25}\b(?:support|opposition)|scrutiny|questions?|slam(?:s|med)|applauds?|backs|rationales?|justification|assessment|what happens next|dilemma|stance|statement)\b/i;
+const BACK = /\b(?:after|over|following|on|about|against|to|of|for|amid)\s/i;
+/**
+ * True for a headline that only reacts to something. The part that reacts is taken out, along with what it leads back to ("over the strikes on Cuba"),
+ * and the question is whether anything is left that happened. "Israel strikes Beirut as Netanyahu vows more" is still news.
+ */
+export function reacts(text, r = {}) {
+  const t = plain(text);
+  if (!REACTS.test(t)) return false;
+  const left = t
+    .split(/[.;:]\s+|,?\s+(?:as|while|and|but)\s+(?=\p{Lu})/u)
+    .filter(part => {
+      const m = REACTS.exec(part);
+      return !m || (BACK.test(part.slice(0, m.index)) && happened(part.slice(0, m.index), { ...r, live: true }));
+    })
+    .join(". ")
+    .replace(/\b(?:after|following|in (?:the )?(?:wake|aftermath) of|in response to|over)\s.*$/i, ""); // what it's a reaction to
+  return !left || !happened(left, { ...r, live: true });
+}
 const total = t =>
   /\b(?:death toll|toll|deaths)\b.{0,80}\bsince\b|\bsince the (?:start|beginning) of the war\b/i.test(t);
 
@@ -57,10 +87,12 @@ const total = t =>
 export function happened(text, { kind, live, time }) {
   const t = plain(text);
   if (!live) return !total(t);
-  if (BEFORE.test(t) || SPARED.test(t) || dated(t, time)) return false;
+  if (past(text, time) || SPARED.test(t)) return false;
+  if (kind === "conflict" && TRUCE.test(t)) return false;
   if (kind === "disaster" && READY.test(t) && !HARM.test(t)) return false;
   if (kind === "disaster" || kind === "outage") return true;
-  if ((CROWD.test(t) || SWAP.test(t)) && !HARM.test(t)) return false;
+  const other = [CROWD, SWAP].map(re => t.search(re)).filter(i => i >= 0);
+  if (other.length && !HARM.test(t) && !(deedAt(t) >= 0 && deedAt(t) < Math.min(...other))) return false;
   return (
     HARM.test(t) ||
     DEED.test(t) ||

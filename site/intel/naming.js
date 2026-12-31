@@ -80,6 +80,7 @@ const NATURAL = {
   storm: "Storm",
   volcano: "Eruption",
   drought: "Drought",
+  heat: "Heat wave",
 };
 const RISK = { flood: "Flood risk", storm: "Storm forecast", fire: "Fire risk" };
 
