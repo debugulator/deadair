@@ -2,7 +2,7 @@
 import { SECTIONS, SHADES, PRESETS, CATS, WATCHSETS } from "../config.js";
 import { S, D, T, HEALTH, save, emit, cleanPlace } from "../core/state.js";
 import { html } from "../core/html.js";
-import { ago } from "../core/time.js";
+import { ago, plural } from "../core/time.js";
 import { loadRegional } from "../feeds/local.js";
 import { locate } from "../feeds/here.js";
 import { nearCc, townNear } from "../core/geo.js";
@@ -230,8 +230,8 @@ export const DO = {
           h =>
             html`<tr>
               <td>${h.name}</td>
-              <td class="${h.state === "bad" ? "bad" : ""}">
-                ${h.state === "good" ? "Updated " + ago(h.at) : h.state === "wait" ? "Connecting" : (h.why || "Not answering") + (h.at ? `, last updated ${ago(h.at)}` : "")}
+              <td class="${h.state === "bad" || h.odd ? "bad" : ""}">
+                ${h.odd ? `${h.odd}, ${ago(h.at)}` : h.state === "good" ? `Updated ${ago(h.at)}${h.n ? `, ${plural(h.n, "item")}` : ""}` : h.state === "wait" ? "Connecting" : (h.why || "Not answering") + (h.at ? `, last updated ${ago(h.at)}` : "")}
               </td>
             </tr>`,
         )}

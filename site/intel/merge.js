@@ -2,6 +2,7 @@
 import { ccAt, km } from "../core/geo.js";
 
 const DAY = 864e5;
+const SLIDE = /avalanche|landslide|mudslide|rockslide/i;
 /** The Red Cross gives a day and often only a country, so what it reports is matched to an agency's event more loosely. */
 const loosely = (e, o) =>
   e.dayOnly &&
@@ -54,6 +55,7 @@ export function mergeEvents(lists) {
         .filter(
           o =>
             o.cat === e.cat &&
+            SLIDE.test(o.title) === SLIDE.test(e.title) && // an avalanche isn't part of a flood somewhere else in the country
             !o.items &&
             !o.declared &&
             Math.abs(o.time - e.time) < 2 * 864e5 &&

@@ -95,6 +95,13 @@ for (const [t, want] of [
   ["Gunmen in northwestern Nigeria killed at least 18 people over the weekend", "Shooting in Nigeria, 18 deaths"],
 ])
   assert.deepEqual(events(t), [want], t);
+assert.deepEqual(
+  events(
+    "Powerful explosions rock Kyiv as Russia launches a massive missile attack, hours after Zelensky warned of renewed strikes and ahead of a planned New Year ceasefire.",
+  ),
+  ["Attack by Russia in Kyiv"],
+  "a warning that came first doesn't calm it down",
+);
 assert.equal(
   say(
     "Donald Trump's embrace of Chinese claims over Taiwan and attack on neighbor Cuba are rattling officials in Taipei",
@@ -110,6 +117,134 @@ assert.equal(
   2,
   "a shooting and a road crash aren't one event",
 );
+
+/* One event stays one, and separate ones stay apart. Each list is what newsrooms really wrote, with the hours since they did. */
+const hours = (...list) => list.map(([h, text, o]) => ({ ...say(text, o), time: now - h * 36e5, outlet: text }));
+const wiki = (kind, h, text) => ({ ...log(kind, text), time: now - h * 36e5, dayOnly: true });
+assert.deepEqual(
+  events(
+    wiki(
+      "conflict",
+      47,
+      "Kursk Oblast governor Alexander Khinshtein reports at least 18 deaths from a Ukrainian strike in Lgov, Russia.",
+    ),
+    ...hours(
+      [
+        35,
+        "A Ukrainian strike on the town of Lgov in Russia’s Kursk region killed at least 10 people and injured 27, according to the regional governor.",
+      ],
+      [
+        19,
+        "A U.S.-brokered New Year ceasefire between Russia and Ukraine began late Wednesday after Moscow and Kyiv accused each other of deadly strikes that killed over 20 people.",
+      ],
+      [
+        12,
+        "The death toll from Ukraine's attack on the Kursk region on Wednesday has risen to 21, local officials said in an update.",
+      ],
+      [
+        6,
+        "On the eve of a two-day New Year’s truce, a Ukrainian strike killed 23 people and injured 39 in Lgov, a Russian town near the Ukrainian border. The news outlet Agentstvo says only one other air attack on a Russian city has killed more people during the war.",
+      ],
+    ),
+  ),
+  ["Attack by Ukraine in Lgov, 21 deaths"],
+  "one strike, told five ways",
+);
+assert.deepEqual(
+  events(
+    wiki(
+      "incident",
+      71,
+      "At least 23 people are killed when a record-breaking 75-hour continuous snowfall causes multiple snow avalanches in Jammu and Kashmir, India.",
+    ),
+    wiki(
+      "incident",
+      23,
+      "At least 65 people are killed and dozens are reported missing after an avalanche struck in Gurez, Jammu and Kashmir, India.",
+    ),
+    ...hours(
+      [14, "At least 60 people feared buried under avalanche in Indian Kashmir valley"],
+      [
+        11,
+        "At least 65 people were killed after an avalanche buried a remote village in Indian-controlled Kashmir, an Indian minister said Thursday.",
+      ],
+      [
+        9,
+        "At least 34 people were killed and dozens more feared trapped after a massive avalanche buried a remote Himalayan village in the Indian-controlled part of Kashmir, officials said Thursday.",
+      ],
+      [9.2, "At least 28 dead and 60 missing after Kashmir Avalanche", { home: "LK", local: true }],
+    ),
+  ),
+  ["Avalanche in Jammu and Kashmir, 65 deaths"],
+  "one avalanche, whichever name the place goes by and however slowly the news travels",
+);
+assert.deepEqual(
+  events(
+    ...hours(
+      [6.4, "Pakistan says 45 militants, 23 soldiers killed in two separate clashes"],
+      [4.6, "23 soldiers killed, 45 terrorists neutralised in security operations in Pakistan: Army"],
+      [1.1, "Pakistan says 23 soldiers, 45 fighters killed in two provinces"],
+    ),
+  ).length,
+  1,
+  "the same clashes, counted from either side",
+);
+const SIX = ["Kharkiv", "Dnipro", "Kherson", "Zaporizhzhia", "Odesa", "Kyiv"];
+for (const tolls of [
+  [4, 6, 3, 5, 7, 8],
+  [12, 12, 13, 12, 13, 12],
+  [14, 16, 23, 35, 27, 18],
+])
+  assert.equal(
+    events(...hours(...SIX.map((city, i) => [60 - 9 * i, `Russian strike on ${city} kills ${tolls[i]}`]))).length,
+    6,
+    "strikes on six cities aren't one event: " + tolls,
+  );
+assert.deepEqual(
+  events(
+    wiki(
+      "conflict",
+      23,
+      "Three civilians, including an Al Jazeera cameraman, are killed following an airstrike on a hotel in Gedaref, Sudan.",
+    ),
+    ...hours(
+      [19, "Drone attack on Sudan near Ethiopia border kills cameraman"],
+      [11, "Al Jazeera cameraman killed in drone attack on hotel in eastern Sudan"],
+    ),
+  ),
+  ["Drone attack in El Gedaref, 3 deaths"],
+  "a border nearby doesn't make its country the attacker",
+);
+{
+  const { groupReports } = await import("../site/intel/incidents.js");
+  const [cuba] = groupReports(
+    hours(
+      [
+        84,
+        "OVERNIGHT: U.S. fighter jets destroyed four facilities in Havana, Cuba, suspected of housing attack drones",
+      ],
+      [
+        21,
+        "The U.S. strikes on Havana have dealt another blow to the America First approach on which the vice president built his reputation.",
+      ],
+      [2, "Nigeria recalls UN ambassador over reported remarks on US strikes on Havana"],
+    ),
+  );
+  assert.match(cuba.title, /fighter jets destroyed/, "an event is titled by what happened, not by the latest reaction");
+}
+/* Places near fighting, however newsrooms spell them and whether or not they name the country */
+for (const [t, place] of [
+  ["Russian missiles strike Odesa port, oil prices jump", "Odesa, Ukraine"],
+  ["Russian shelling of Kherson kills 3", "Kherson, Ukraine"],
+  ["Drones hit Zaporizhzhya overnight, wounding five", "Zaporizhzhia, Ukraine"],
+  ["Rebels attack Goma airport, killing six", "Goma, Democratic Republic of the Congo"],
+  ["Shelling kills 12 in Nyala market", "Nyala, Sudan"],
+  ["Fighting erupts in North Darfur’s Karnoi Locality", "North Darfur, Sudan"],
+  ["Israel strikes southern Lebanon hours after hitting a bus in northern Tripoli", "Tripoli, Lebanon"],
+  ["Rockets fired at Tripoli airport, killing three", "Tripoli, Libya"],
+  ["23 dead in strike on Lgov, a town in Russia's Kursk region", "Lgov, Russia"],
+])
+  assert.equal(say(t).place?.name, place, "place: " + t);
 
 /* Local newsrooms leave out what their readers know: which country, and sometimes which kind of trouble */
 for (const [home, t, place, kind, n] of [

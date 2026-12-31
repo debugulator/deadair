@@ -34,7 +34,7 @@ on("time", () => {
 on("radar", () => S.layers.includes("radar") && radar());
 on("health", () => {
   const h = Object.values(HEALTH);
-  const bad = h.filter(x => x.state === "bad").length;
+  const bad = h.filter(x => x.state === "bad" || x.odd).length;
   const wait = h.filter(x => x.state === "wait").length;
   const ok = h.length - bad - wait;
   $(".lamp").className = "lamp " + (bad > h.length / 2 ? "bad" : bad ? "part" : wait ? "" : "good");

@@ -69,6 +69,8 @@ const UNDONE =
 // The same goes for "Pakistani nationals are killed" and "Israeli media describe a bombing".
 const APART =
   /\b(and|in an?|by an?|during an?|after|over|from|are|is|was|were|been|nationals?|citizens?|tourists?|workers?|media|press|newspapers?|officials? sa\w+|ambassador|embassy)\b/i;
+// "Drone attack near Ethiopia border kills one", "sites in Ethiopia also struck": where it happened, not who did it.
+const AT = /\b(?:in|near|inside|across|around) (?:the )?(?:\w+ern )?$/i;
 /** One sentence to at most one link: {from, to, type}, or null when it isn't clear. */
 export const link = memo(
   (raw, place) => {
@@ -82,7 +84,7 @@ export const link = memo(
             text.slice(0, x.i),
           ),
       )
-      .map(x => ({ id: "c:" + x.cc, i: x.i, e: x.e }));
+      .map(x => ({ id: "c:" + x.cc, i: x.i, e: x.e, spot: !x.demonym && AT.test(text.slice(0, x.i)) }));
     for (const g of GROUPS)
       for (const x of text.matchAll(g.re)) {
         const i = x.index;
@@ -136,7 +138,9 @@ export const link = memo(
     if (SUPPLY.test(text) && !KILLS.test(text)) return null;
     // The attacker is named just before a violent word: "Russian drone", "Ukraine strikes", "US military action".
     for (const h of text.matchAll(new RegExp(HOSTILE.source, "gi"))) {
-      const a = m.filter(x => x.e <= h.index && h.index - x.e < 32 && !/[.;:,]/.test(text.slice(x.e, h.index))).at(-1);
+      const a = m
+        .filter(x => !x.spot && x.e <= h.index && h.index - x.e < 32 && !/[.;:,]/.test(text.slice(x.e, h.index)))
+        .at(-1);
       if (!a || APART.test(text.slice(a.e, h.index)) || UNDONE.test(text.slice(0, h.index))) continue;
       const b =
         other(

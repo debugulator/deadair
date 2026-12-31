@@ -963,6 +963,43 @@ assert.throws(() => V.check({ us: { list: {} } }));
   arrived([one(-1)], true);
   assert.equal(D.reports.news.at(-1).url, "u-1");
   assert.equal(told, 5);
+
+  // The same words under a new link are one headline, but only from the same newsroom
+  D.reports.news = [];
+  const twice = gather(() => {});
+  const say = (outlet, url, text) => ({ outlet, url, text, time: Date.now() });
+  const hoax =
+    "Japanese man arrested over suspected bomb hoax that prompted partial closure of Kowloon Tong MTR station";
+  twice([say("A", "1", hoax), say("A", "2", hoax + " In full: Photo"), say("B", "3", hoax), say("A", "4", "Fire"), say("A", "5", "Fire")]); // prettier-ignore
+  assert.deepEqual(
+    D.reports.news.map(n => n.url),
+    ["1", "3", "4", "5"],
+    "reposts are dropped",
+  );
+}
+/* A feed that suddenly has nothing to say, and a calculation that fails, both show up in the feed status */
+{
+  const { size, fine, HEALTH, D } = await import("../site/core/state.js");
+  const known = {};
+  for (let i = 0; i < 5; i++) assert.equal(size("x", Array(40).fill(1), known).odd, "");
+  assert.match(size("x", [], known).odd, /nothing in it/);
+  assert.equal(size("quiet", [], known).odd, "", "one that's often empty is fine");
+  assert.deepEqual(size("x", undefined, known), {}, "not every feed counts");
+  for (let i = 0; i < 100; i++) size("x", 0, known);
+  assert.equal(size("x", 0, known).odd, "", "after hours of it, that's the new normal");
+  assert.ok(fine({ state: "good" }) && !fine({ state: "good", odd: "?" }) && !fine({ state: "bad" }));
+
+  const { keep } = await import("../site/intel/pipeline.js");
+  const { error } = console;
+  console.error = () => {};
+  D.trial = 1;
+  keep("trial", () => {
+    throw new Error("odd record");
+  });
+  console.error = error;
+  assert.deepEqual([D.trial, HEALTH["calc-trial"].state], [1, "bad"], "the old answer stays, and the status says so");
+  keep("trial", () => 2);
+  assert.deepEqual([D.trial, HEALTH["calc-trial"]], [2, undefined], "until it works again");
 }
 /* Speed. The slowest step has to stay quick enough for a phone, on a day with thousands of headlines. */
 {

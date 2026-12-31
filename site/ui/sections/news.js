@@ -4,8 +4,10 @@ import { S, D, waiting, dead } from "../../core/state.js";
 import { html } from "../../core/html.js";
 import { ago, plural } from "../../core/time.js";
 import { ctry, norm } from "../../core/geo.js";
+import { isNews } from "../../core/text.js";
 import { shown } from "../filters.js";
 import { ext, seg, eventRow, market, empty, storyRow } from "../parts.js";
+import { openParts } from "../pages/shared.js";
 import { local } from "./shared.js";
 import { trending } from "./trending.js";
 
@@ -37,9 +39,18 @@ export function feed() {
   </div>`;
   if (tab === "breaking") {
     const l = D.stories.filter(x => has(x.title, x.place?.name, ...x.outlets, ...x.items.map(i => i.text)));
+    const now = l.filter(x => x.urgent || x.kind);
+    const wide = l.filter(x => !x.urgent && !x.kind).slice(0, 20);
     return html`${bar}${
       l.length
-        ? html`${l.slice(0, 40).map((x, i) => storyRow(x, !i && !q))}
+        ? html`${now.slice(0, 40).map((x, i) => storyRow(x, !i && !q))}${
+              wide.length
+                ? html`<details class="plain" data-part="wide" ${q || openParts.has("wide") ? "open" : ""}>
+                    <summary>Widely covered, not urgent (${wide.length})</summary>
+                    ${wide.map(x => storyRow(x))}
+                  </details>`
+                : ""
+            }
             <p class="meta">
               The past 24 hours, from ${NEWSROOMS} newsrooms and agencies. Software groups their posts into stories,
               leaving out opinion, sport and anything that doesn't look urgent, which is under All. Several newsrooms
@@ -97,7 +108,7 @@ export function feed() {
       ${l.length ? l.map(market) : empty(waiting("markets") ? "Loading odds." : dead("markets") ? "Polymarket can't be reached right now. Trying again shortly." : "No matching markets.")}`;
   }
   const l = D.reports.news
-    .filter(r => (!S.only || (r.kind && !r.talk)) && has(r.text, r.place?.name))
+    .filter(r => (!S.only || isNews(r)) && has(r.text, r.place?.name))
     .sort((a, b) => b.time - a.time)
     .slice(0, 120);
   return html`${bar}<label class="opt"

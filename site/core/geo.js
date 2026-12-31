@@ -1,6 +1,6 @@
 // Reference data, distances, and finding places inside headlines.
 import { memo } from "./memo.js";
-import { ALIAS, DEMONYM, AREAS, WIDE } from "./gazetteer.js";
+import { ALIAS, DEMONYM, AREAS, TWINS, WIDE } from "./gazetteer.js";
 export let countries;
 export let airports;
 let cities = [];
@@ -34,6 +34,12 @@ const add = (k, p) => {
   k = norm(k);
   if (k) byKey.has(k) ? byKey.get(k).push(p) : byKey.set(k, [p]);
 };
+function addAreas() {
+  for (const l of AREAS.split("\n")) {
+    const [key, cc, lon, lat, name = key] = l.split("|");
+    byKey.set(norm(key), [{ kind: "area", name, cc, lon: +lon, lat: +lat, pop: 1e6 }]);
+  }
+}
 export async function loadGeo() {
   const get = f => fetch(`data/${f}.json`).then(r => r.json());
   [countries, cities, regions, airports] = await Promise.all(["countries", "cities", "regions", "airports"].map(get));
@@ -59,10 +65,7 @@ export async function loadGeo() {
     s.split("|").forEach(k => ctry.has(cc) && !byKey.has(k) && add(k, ctry.get(cc)));
   for (const [cc, s] of Object.entries(DEMONYM))
     s.split("|").forEach(k => ctry.has(cc) && add(k, { ...ctry.get(cc), demonym: 1 }));
-  for (const l of AREAS.split("\n")) {
-    const [name, cc, lon, lat] = l.split("|");
-    byKey.set(norm(name), [{ kind: "area", name, cc, lon: +lon, lat: +lat, pop: 1e6 }]);
-  }
+  addAreas();
   for (const w of WIDE) byKey.set(norm(w), [{ ...ctry.get("US"), kind: "wide" }]);
   for (const [name, cc, lon, lat, pop, cap, ascii] of cities) {
     const k = norm(name);
@@ -71,6 +74,10 @@ export async function loadGeo() {
     if (byKey.get(k)?.some(x => x.kind === "area")) continue;
     add(name, p);
     if (ascii && norm(ascii) !== k) add(ascii, p);
+  }
+  for (const l of TWINS.split("\n")) {
+    const [name, cc, lon, lat] = l.split("|");
+    add(name, { kind: "city", name, cc, lon: +lon, lat: +lat, pop: 1e5 });
   }
   for (const [k, [lon, lat]] of Object.entries(regions.US || {}))
     if (k.length > 3 && !k.startsWith("#") && k !== "washington" && k !== "georgia")
@@ -104,7 +111,9 @@ const BEFORE = [
   [/\b(by|from|with|to|between)\s+(the\s+)?$/i, -2],
 ];
 const SPEAKS =
-  /^['’s]*\s+(says?|said|warns?|claims?|vows?|den(y|ies)|urges?|calls?|condemns?|accuses?|threatens?|seeks?|wants?|hints?|calls?|called|insists?|weighs?|considers?|acknowledg\w+|rul(?:es|ed) out|rejects?|agrees?|announces?|expects?|exports?)\b/i;
+  /^['’s]*\s+(says?|said|warns?|claims?|vows?|den(y|ies)|urges?|calls?|condemns?|accuses?|accused|blames?|blamed|threatens?|seeks?|wants?|hints?|calls?|called|insists?|weighs?|considers?|acknowledg\w+|rul(?:es|ed) out|rejects?|agrees?|announces?|expects?|exports?)\b/i;
+// "Moscow and Kyiv accused each other" names two governments, not two places.
+const BOTH = /^\s+and\s+\p{Lu}\p{L}+\s+(?:accus|agree|blam|exchang|swap|trad|sign)\w*/u;
 // "Porto Belo, Santa Catarina, Brazil" isn't Porto, and "Xinjiang County, Shanxi" isn't Xinjiang.
 const PART = /^(?:\s+\p{Lu}[\p{L}'’-]+){1,3},\s+(?:\p{Lu}[\p{L}'’ -]+,\s+)*(?=\p{Lu})/u;
 const LANDS =
@@ -192,7 +201,7 @@ export function findPlace(text, { avoid, strict } = {}) {
         s += v;
         break;
       }
-    if (SPEAKS.test(post)) s -= 5;
+    if (SPEAKS.test(post) || BOTH.test(post)) s -= 5;
     if (p.kind === "country" && /^\s+border\b/i.test(post) && /\bnear (the )?$/i.test(pre)) s -= 6; // "near the Niger border" is on the other side of it
     if (ACTS.test(post)) s -= 3;
     if (/\b(questions?|concerns?|row|dispute|tensions|fears|talks) over (the )?$/i.test(pre)) s -= 9;

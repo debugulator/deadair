@@ -3,6 +3,7 @@ import { memo } from "../core/memo.js";
 import { DAY, HOUR as H } from "../core/time.js";
 import { mentions, norm, countryByName, findPlace } from "../core/geo.js";
 import { labour } from "../core/happened.js";
+import { isNews } from "../core/text.js";
 import { claimed } from "./relations.js";
 
 const STOP = new Set(
@@ -72,6 +73,8 @@ const GRAVE =
 const MONEY =
   /\b(pmi|bonds?|stakes?|ipo|shares|stocks|profits?|earnings|fx|hedging|investors?|manufacturing|gdp|inflation|interest rates?|yuan|rupee|exports?|tariffs?|space launches)\b/i;
 export const grave = memo(t => GRAVE.test(t) && !labour(t) && !soft(t));
+/** A post that makes its story urgent: grave, and about now. An old murder case has the same words as a new one. */
+const pressing = p => !p.old && grave(p.text);
 const stem = w => {
   let s = w;
   if (s.length > 5) s = s.replace(/(?:ing|ies|ied|ed|es|s)$/, m => (m === "ies" || m === "ied" ? "y" : ""));
@@ -127,7 +130,7 @@ export function group(posts) {
       }
   const urgent = k => {
     const l = wide.filter(d => d.t.has(k));
-    return l.filter(d => grave(d.p.text)).length >= l.length * 0.3;
+    return l.filter(d => pressing(d.p)).length >= l.length * 0.3;
   };
   const rolling = [...hot]
     .map(([k, m]) => [k, [...m.values()].reduce((a, b) => a + b, 0), m.size])
@@ -213,6 +216,8 @@ function joined(out, users, add) {
 const WIRE = new Set(["Reuters", "AP"]);
 const EXPLAINS =
   /^a guide to\b|\b(what we know|what to know|what (?:happened|happens) next|how we got here|explained)\b|\b(?:CEO|chief|minister|president|professor|expert) on [^,.]*$|^(?:here[’']s|why|how|what)\b/i;
+/** Round-ups, old cases, talk and reactions. They belong to a story but never speak for it while anything else can. */
+const beside = p => !!(p.old || p.reaction || p.talk) || (!!p.kind && !isNews(p)) || EXPLAINS.test(p.text);
 /** The headline that says it best: close to what everyone is saying, recent, and written as a headline. */
 function lead(g, now) {
   const n = size(g.c);
@@ -223,13 +228,15 @@ function lead(g, now) {
     (p.text.length > 150 ? 0.15 : 0) -
     (/[?…:]\s*$|^["“‘']|\blive$|\b(?:is|are) (?:tracking|following)\b/i.test(p.text) ? 0.2 : 0) -
     (p.talk ? 0.15 : 0) -
-    (EXPLAINS.test(p.text) ? 0.5 : 0) +
+    (beside(p) ? 0.5 : 0) +
     (grave(p.text) ? 0.3 : 0) -
     (MONEY.test(p.text) ? 0.3 : 0);
   const big = g.docs.filter(d => !d.p.home);
+  const all = big.length > 2 ? big : g.docs;
+  const plain = all.filter(d => !beside(d.p));
   let best = null;
   let top = -Infinity;
-  for (const d of big.length > 2 ? big : g.docs) {
+  for (const d of plain.length ? plain : all) {
     const s = rate(d);
     if (s > top) [top, best] = [s, d];
   }
@@ -280,7 +287,7 @@ export function stories(news, { events = [], shared = [], now = Date.now() } = {
       const latest = new Map();
       for (const i of items) if (!latest.has(i.outlet)) latest.set(i.outlet, i.time);
       const first = items.at(-1);
-      const urgent = items.filter(i => grave(i.text)).length >= items.length * 0.4;
+      const urgent = items.filter(pressing).length >= items.length * 0.4;
       // Most groups are one post that never became a story, so stop here before the slower steps.
       if (!(
         latest.size >= 8 ||
@@ -329,6 +336,12 @@ export function stories(news, { events = [], shared = [], now = Date.now() } = {
     })
     .sort((a, b) => b.heat - a.heat)
     .slice(0, 60);
+}
+/** Whether something people are sharing is about danger, or about a story that's already here. Being popular isn't enough. */
+export function relevant(text, list) {
+  if (grave(text)) return true;
+  const mine = [...terms(text).keys()].filter(k => k !== "@US");
+  return list.some(s => s.urgent && mine.filter(k => terms(s.title).has(k)).length >= 3);
 }
 /** How well supported a story is, in words. Several newsrooms can be repeating one source, so this never says "confirmed". */
 export function standing(s) {
