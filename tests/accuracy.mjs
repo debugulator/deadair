@@ -71,6 +71,12 @@ AR| Over 20,000 people evacuated in massive floods in six provinces
 SO| Kinshasa Flood Death Toll Rises to 123 as DR Congo Plans to Resettle Survivors
 ZW| Meteorological Services Department warns of flash floods, thunderstorms from January 2
 IN| Tangkhul student leaders among those killed in Kamjong ambush
+IN| Thlangmoui Coal Mine Blast: East Jaintia Hills Administration Releases Names of Eight Deceased
+ET| Following Arab League Condemnation, Sudan Mobilizes Troops Along Ethiopian Border as Thousands Flee
+EC| Cyberattack paralyzes the Civil Registry and raises questions about security of personal data
+Rio de Janeiro is experiencing a severe heat wave, causing power cuts across the city as it prepares for New Year's Eve celebrations.
+Canadians are being urged to “avoid all travel” to Cuba as airlines are restricting their flights through the Cuban airspace following U.S. strikes on the island nation.
+Bizarre loud explosions and flashing lights rock NYC neighborhood in the middle of the night
 `);
 // Made up, but each once got caught by a filter that was tried and dropped. Words such as contained, cancelled and parade aren't dull by themselves.
 const NEVER = lines(`

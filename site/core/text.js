@@ -90,7 +90,7 @@ const NUM =
 const SOME = "(?:at least |more than |over |about |nearly |around |up to )?";
 const TOLLS = [
   NUM +
-    "(?:\\s+(?!and\\b)[\\w-]+){0,3}\\s+(?:are |were |been |is |was |confirmed )*(?:killed|dead|die|dies|died|deaths)\\b",
+    "(?:\\s+(?!and\\b)[\\w-]+){0,3}\\s+(?:are |were |been |is |was |confirmed )*(?:killed|dead|deceased|die|dies|died|deaths)\\b",
   "\\bkill(?:s|ed|ing)?\\s+" + SOME + NUM,
   "\\bdeaths of " + SOME + NUM,
   "\\bclaim(?:s|ed)?\\s+" + SOME + NUM + "\\+?\\s+lives\\b",
@@ -118,6 +118,12 @@ function answers(t) {
   const said = t.search(RESPONSE);
   const done = deedAt(t);
   return said >= 0 && !(done >= 0 && done < said);
+}
+// "A cyberattack paralyzes the registry and raises questions": what was cut off comes first, so it's news of that.
+const CUT = /\b(?:causing|leaves?|leaving|left|paraly[sz](?:es?|ed|ing)|knock(?:s|ed|ing)? out|cut(?:s|ting)? off)\b/i;
+function cutFirst(t) {
+  const at = t.search(CUT);
+  return at >= 0 && at < t.search(TALK);
 }
 // "Strikes on Havana", "attack against Cuba": what the violence was aimed at. This beats any other place in the sentence.
 const AIMED =
@@ -168,7 +174,9 @@ export function report(h) {
   const kind = h.kind || classify(t);
   const old = !!h.live && past(h.text, h.time);
   if (!kind) return { ...h, kind: null, old, reaction: !!h.live && reacts(h.text) };
-  const talk = !!h.live && (TALK.test(t) || (kind === "conflict" && answers(t) && !deaths(t)));
+  const talk =
+    !!h.live &&
+    ((TALK.test(t) && !(kind === "outage" && cutFirst(t))) || (kind === "conflict" && answers(t) && !deaths(t)));
   let place = kind === "conflict" ? battlefield(t) : findPlace(t, { strict: !!h.live });
   if (!place || place.rough)
     for (const x of h.topics || []) {
@@ -191,9 +199,10 @@ export function report(h) {
     deaths: deaths(t),
   };
 }
-const ORDERS = /\b(?:evacuat\w+|shelter in place|state of emergency)\b/i;
+const ORDERS =
+  /\b(?:evacuat\w+|shelter in place|state of emergency|(?:thousands|hundreds|residents|families|civilians) (?:flee|fled))\b/i;
 const WARNING =
-  /\b(?:tsunami|flood|storm|tornado|hurricane|typhoon|cyclone|avalanche|fire|heat|weather|red|air raid) (?:warnings?|alerts?|emergency)\b|\bwarn(?:s|ed|ing)? of (?:\w+ ){0,3}(?:tsunami|floods?|flooding|storms?|eruption|avalanches?|landslides?)\b/i;
+  /\b(?:tsunami|flood|storm|tornado|hurricane|typhoon|cyclone|avalanche|fire|heat|weather|red|air raid) (?:warnings?|alerts?|emergency)\b|\bwarn(?:s|ed|ing)? of (?:\w+ ){0,3}(?:tsunami|floods?|flooding|storms?|eruption|avalanches?|landslides?)\b|\b(?:avoid all (?:non-?essential )?|do not )travel\b/i;
 /** News that must never be hidden, however it's worded: people have just died, or are being told to leave, or an official warning is out. */
 export const vital = r => !r.old && !r.reaction && (r.deaths > 0 || ORDERS.test(r.text) || WARNING.test(r.text));
 const PAUSE =
